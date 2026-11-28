@@ -1,6 +1,7 @@
 package com.sonchae.category.service;
 
 import com.sonchae.category.controller.dto.response.CategoryResponse;
+import com.sonchae.category.controller.dto.response.SubCategoryResponse;
 import com.sonchae.category.domain.Category;
 import com.sonchae.category.mapper.CategoryMapper;
 import com.sonchae.category.mapper.dto.CategoryProductCount;
@@ -32,12 +33,12 @@ public class CategoryService {
         return categories.stream()
                 .filter(c -> c.getParentId() == null)
                 .map(parent -> {
-                    List<CategoryResponse> children = childrenByParentId.getOrDefault(parent.getId(), List.of()).stream()
-                            .map(child -> new CategoryResponse(child.getId(), child.getName(), child.getDepth(),
-                                    countByCategoryId.getOrDefault(child.getId(), 0L), List.of()))
+                    List<SubCategoryResponse> children = childrenByParentId.getOrDefault(parent.getId(), List.of()).stream()
+                            .map(child -> new SubCategoryResponse(child.getId(), child.getName(),
+                                    countByCategoryId.getOrDefault(child.getId(), 0L)))
                             .toList();
-                    long total = children.stream().mapToLong(CategoryResponse::productCount).sum();
-                    return new CategoryResponse(parent.getId(), parent.getName(), parent.getDepth(), total, children);
+                    long total = children.stream().mapToLong(SubCategoryResponse::productCount).sum();
+                    return new CategoryResponse(parent.getId(), parent.getName(), total, children);
                 })
                 .toList();
     }
