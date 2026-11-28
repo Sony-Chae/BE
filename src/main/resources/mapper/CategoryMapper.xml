@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.category.mapper.CategoryMapper">
+
+    <select id="findAll" resultType="com.sonchae.category.domain.Category">
+        SELECT id, name, parent_id, depth, sort_order
+        FROM category
+        ORDER BY depth, parent_id, sort_order
+    </select>
+</mapper>

@@ -41,3 +41,8 @@ management:
 logging:
   level:
     com.sonchae: info
+
+haccp:
+  service-key: ${HACCP_SERVICE_KEY:}
+  import:
+    enabled: false   # true 로 실행하면 HACCP API -> product 테이블 적재

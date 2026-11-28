@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.product.mapper.ProductMapper">
+
+    <insert id="upsertAll">
+        INSERT INTO product (
+            report_no, name, category_id, raw_category, product_gb, manufacturer, seller, capacity,
+            allergy, raw_materials, nutrient, image_url, meta_image_url, price, stock_quantity
+        ) VALUES
+        <foreach collection="products" item="p" separator=",">
+            (#{p.reportNo}, #{p.name}, #{p.categoryId}, #{p.rawCategory}, #{p.productGb}, #{p.manufacturer}, #{p.seller}, #{p.capacity},
+             #{p.allergy}, #{p.rawMaterials}, #{p.nutrient}, #{p.imageUrl}, #{p.metaImageUrl}, #{p.price}, #{p.stockQuantity})
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+            name           = VALUES(name),
+            category_id    = VALUES(category_id),
+            raw_category   = VALUES(raw_category),
+            product_gb     = VALUES(product_gb),
+            manufacturer   = VALUES(manufacturer),
+            seller         = VALUES(seller),
+            capacity       = VALUES(capacity),
+            allergy        = VALUES(allergy),
+            raw_materials  = VALUES(raw_materials),
+            nutrient       = VALUES(nutrient),
+            image_url      = VALUES(image_url),
+            meta_image_url = VALUES(meta_image_url)
+    </insert>
+
+    <select id="findDistinctRawCategories" resultType="string">
+        SELECT DISTINCT raw_category FROM product
+    </select>
+
+    <!-- raw_category 가 NULL 인 경우도 매칭되도록 NULL-safe 비교(<=>) 사용 -->
+    <update id="updateCategoryIdByRawCategory">
+        UPDATE product
+        SET category_id = #{categoryId}
+        WHERE raw_category &lt;=&gt; #{rawCategory}
+    </update>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM product
+    </select>
+</mapper>
