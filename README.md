@@ -19,4 +19,3 @@ Swagger: http://localhost:8080/swagger-ui.html
 ## 문서
 
 - [프로젝트 구조](docs/project-structure.md): 패키지 구조, 계층별 규칙, 응답·에러 형식, 테이블, 데이터 적재
-- [Git 협업 규칙](docs/git-convention.md): 이슈 → 브랜치 → 커밋 → PR(develop) 흐름과 이름 규칙

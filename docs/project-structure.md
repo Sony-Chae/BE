@@ -12,7 +12,7 @@ SonChae/
 │   ├─ 02_category.sql         category + 대분류/소분류 시드 데이터
 │   └─ 03_product.sql          product (category FK 때문에 category 보다 뒤)
 ├─ k6/                         부하 테스트 스크립트
-├─ docs/                       팀 문서 (이 파일, git-convention.md)
+├─ docs/                       팀 문서
 ├─ .github/                    이슈·PR 템플릿
 ├─ .env.example                환경 변수 목록 (복사해서 .env 로 사용)
 └─ src/main/
