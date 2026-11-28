@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: sonchae
+  config:
+    import: optional:file:.env[.properties]
+
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:sonchae}?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&rewriteBatchedStatements=true
+    username: ${DB_USERNAME:sonchae}
+    password: ${DB_PASSWORD:sonchae}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10        # 1단계에서 커넥션 풀 고갈을 관찰하기 위해 기본값 유지
+      connection-timeout: 3000     # 풀 대기 3초 초과 시 예외
+      pool-name: SonChaeHikariPool
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+mybatis:
+  mapper-locations: classpath:mapper/**/*.xml
+  type-aliases-package: com.sonchae
+  configuration:
+    map-underscore-to-camel-case: true
+    default-statement-timeout: 5
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      percentiles:
+        http.server.requests: 0.5,0.95,0.99
+
+logging:
+  level:
+    com.sonchae: info

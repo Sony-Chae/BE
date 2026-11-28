@@ -1,0 +1,19 @@
+package com.sonchae.global.payload.code.error;
+
+import com.sonchae.global.payload.code.BaseCode;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import org.springframework.http.HttpStatus;
+
+@Getter
+@AllArgsConstructor
+public enum CouponErrorCode implements BaseCode {
+
+    _COUPON_NOT_FOUND(HttpStatus.NOT_FOUND, "COUPON404-NOT_FOUND", "존재하지 않는 쿠폰입니다."),
+    _COUPON_SOLD_OUT(HttpStatus.CONFLICT, "COUPON409-SOLD_OUT", "쿠폰이 모두 소진되었습니다."),
+    _COUPON_ALREADY_ISSUED(HttpStatus.CONFLICT, "COUPON409-ALREADY_ISSUED", "이미 발급받은 쿠폰입니다.");
+
+    private final HttpStatus httpStatus;
+    private final String code;
+    private final String message;
+}
