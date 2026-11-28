@@ -10,8 +10,10 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -46,6 +48,25 @@ public class ExceptionAdvice extends ResponseEntityExceptionHandler {
                 .map(fe -> fe.getCode() != null && fe.getCode().contains("typeMismatch")
                         ? fe.getField() + " 필드의 형식이 올바르지 않습니다."
                         : fe.getDefaultMessage())
+                .orElse(CommonErrorCode._BAD_REQUEST.getMessage());
+        return super.handleExceptionInternal(e, badRequest(message), headers, status, request);
+    }
+
+    /** /api/products/abc 처럼 경로변수·파라미터 타입이 맞지 않는 경우 */
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(
+            TypeMismatchException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        String name = e.getPropertyName() != null ? e.getPropertyName() : "요청 값";
+        return super.handleExceptionInternal(e, badRequest(name + " 의 형식이 올바르지 않습니다."), headers, status, request);
+    }
+
+    /** @RequestParam 등에 직접 붙인 제약조건 위반 (Spring 6.1+ 내장 메서드 검증) */
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(
+            HandlerMethodValidationException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        String message = e.getAllErrors().stream()
+                .findFirst()
+                .map(err -> err.getDefaultMessage())
                 .orElse(CommonErrorCode._BAD_REQUEST.getMessage());
         return super.handleExceptionInternal(e, badRequest(message), headers, status, request);
     }

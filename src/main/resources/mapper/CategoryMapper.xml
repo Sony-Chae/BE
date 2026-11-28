@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.category.mapper.CategoryMapper">
+
+    <sql id="columns">id, name, parent_id, depth, sort_order</sql>
+
+    <select id="findAll" resultType="com.sonchae.category.domain.Category">
+        SELECT <include refid="columns"/>
+        FROM category
+        ORDER BY depth, parent_id, sort_order
+    </select>
+
+    <select id="findById" resultType="com.sonchae.category.domain.Category">
+        SELECT <include refid="columns"/>
+        FROM category
+        WHERE id = #{id}
+    </select>
+
+    <select id="countProductsByCategory" resultType="com.sonchae.category.mapper.dto.CategoryProductCount">
+        SELECT category_id, COUNT(*) AS product_count
+        FROM product
+        WHERE category_id IS NOT NULL
+        GROUP BY category_id
+    </select>
+</mapper>

@@ -1,0 +1,36 @@
+package com.sonchae.product.controller;
+
+import com.sonchae.global.common.PageResponse;
+import com.sonchae.product.controller.dto.request.ProductSearchRequest;
+import com.sonchae.product.controller.dto.response.ProductDetailResponse;
+import com.sonchae.product.controller.dto.response.ProductSummaryResponse;
+import com.sonchae.product.controller.specification.ProductSpecification;
+import com.sonchae.product.service.ProductService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/products")
+@RequiredArgsConstructor
+public class ProductController implements ProductSpecification {
+
+    private final ProductService productService;
+
+    @GetMapping
+    public ResponseEntity<PageResponse<ProductSummaryResponse>> getProducts(
+            @ParameterObject @Valid @ModelAttribute ProductSearchRequest request) {
+        return ResponseEntity.ok(productService.search(request));
+    }
+
+    @GetMapping("/{productId}")
+    public ResponseEntity<ProductDetailResponse> getProduct(@PathVariable Long productId) {
+        return ResponseEntity.ok(productService.getProduct(productId));
+    }
+}

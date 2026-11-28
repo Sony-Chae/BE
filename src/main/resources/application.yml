@@ -41,3 +41,14 @@ management:
 logging:
   level:
     com.sonchae: info
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  default-produces-media-type: application/json
+
+haccp:
+  service-key: ${HACCP_SERVICE_KEY:}
+  import:
+    enabled: false   # true 로 실행하면 HACCP API -> product 테이블 적재
