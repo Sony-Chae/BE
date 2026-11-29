@@ -38,7 +38,9 @@ public class JwtProvider {
 
     public JwtToken createToken(Long userId, Role role) {
         long now = System.currentTimeMillis();
-        return new JwtToken(buildAccessToken(userId, role, now), buildRefreshToken(userId, now));
+        String refreshTokenId = UUID.randomUUID().toString();
+        return new JwtToken(buildAccessToken(userId, role, now), buildRefreshToken(userId, refreshTokenId, now),
+                refreshTokenId);
     }
 
     public String createAccessToken(Long userId, Role role) {
@@ -58,9 +60,9 @@ public class JwtProvider {
     }
 
     /** jti 를 넣어 같은 시각에 발급해도 토큰이 겹치지 않게 하고, Redis 에는 jti 로 저장한다. */
-    private String buildRefreshToken(Long userId, long now) {
+    private String buildRefreshToken(Long userId, String tokenId, long now) {
         return Jwts.builder()
-                .id(UUID.randomUUID().toString())
+                .id(tokenId)
                 .issuer(properties.issuer())
                 .subject(String.valueOf(userId))
                 .claim(TYPE_KEY, TYPE_REFRESH)
