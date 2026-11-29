@@ -1,0 +1,9 @@
+# 부하 테스트 프로필: ./gradlew bootRun --args='--spring.profiles.active=loadtest'
+# - 테스트 도중 토큰이 만료되지 않게 액세스 토큰 유효기간을 늘린다
+# - POST /dev/tokens (DevTokenController) 가 이 프로필에서만 활성화된다
+jwt:
+  access-token-expiration: ${JWT_ACCESS_EXPIRATION:6h}
+
+logging:
+  level:
+    com.sonchae: warn
