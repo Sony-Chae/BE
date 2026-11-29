@@ -27,8 +27,8 @@ docker compose up -d      # MySQL, Redis
 | GET | `/api/products/{productId}` | 상품 상세 |
 | GET | `/ping` | Redis 연결 확인 (세팅 확인용) |
 | POST | `/api/auth/kakao` | 카카오 인가 코드로 로그인 (첫 로그인 시 자동 가입) |
-| POST | `/api/auth/reissue` | 리프레시 토큰으로 토큰 재발급 (리프레시 토큰도 교체) |
-| POST | `/api/auth/logout` | 리프레시 토큰 폐기 |
+| POST | `/api/auth/reissue` | `refreshToken` 쿠키로 액세스 토큰 재발급 (쿠키도 교체) |
+| POST | `/api/auth/logout` | 리프레시 토큰 폐기 + 쿠키 삭제 |
 | GET | `/api/users/me` | 🔒 내 정보 |
 | POST | `/dev/tokens?count=N` | 부하 테스트용 더미 회원 + 액세스 토큰 일괄 발급 (**loadtest 프로필 전용**) |
 
@@ -41,13 +41,29 @@ docker compose up -d      # MySQL, Redis
 [프론트] 카카오 인가 페이지 → redirect_uri 로 인가 코드 수신
    → POST /api/auth/kakao { authorizationCode }
 [서버]  카카오 토큰 교환 → /v2/user/me 조회 → users 조회/가입 → JWT 발급
-   ← { accessToken (15분), refreshToken (14일) }
+   ← body { accessToken (15분) }
+     Set-Cookie: refreshToken (14일); HttpOnly; Secure; SameSite=Lax; Path=/api/auth
 ```
+
+**웹 클라이언트 규칙**
+
+- 액세스 토큰은 **메모리(상태)에만** 두고 `Authorization: Bearer` 헤더로 보냅니다. localStorage 에 저장하지 않습니다.
+- 리프레시 토큰은 HttpOnly 쿠키라 JS 에서 보이지 않습니다. 브라우저가 `/api/auth/**` 요청에만 자동으로 붙입니다.
+- `/api/auth/**` 호출은 `fetch(url, { method: 'POST', credentials: 'include' })` (axios 는 `withCredentials: true`).
+- 새로고침하면 메모리의 액세스 토큰이 사라지므로 앱 시작 시 `/api/auth/reissue` 를 한 번 호출합니다. 401 이면 비로그인 상태입니다.
+- API 가 `AUTH401-EXPIRED_ACCESS_TOKEN` 을 주면 `/api/auth/reissue` 후 원래 요청을 다시 보냅니다.
+- 로그아웃은 `/api/auth/logout` 호출 후 메모리의 액세스 토큰을 버립니다.
+
+| 쿠키 설정 | 기본값 | 언제 바꾸나 |
+|---|---|---|
+| `REFRESH_COOKIE_SECURE` | `true` | Chrome·Firefox 는 `http://localhost` 에서도 Secure 쿠키를 받습니다. 다른 http 환경에서 테스트할 때만 `false` |
+| `REFRESH_COOKIE_SAME_SITE` | `Lax` | 프론트와 API 도메인이 완전히 다른 사이트(`xxx.vercel.app` ↔ `api.yyy.com`)면 `None` |
 
 - **필터는 서명·만료만 검증합니다 (Redis/DB 접근 0회).** 부하 테스트에서 인증 비용이 재고 차감 측정값에 섞이지 않게 하기 위해서입니다.
   - 권한(`ROLE_USER` / `ROLE_ADMIN`)은 액세스 토큰의 `role` claim 에서 읽습니다. 권한 변경은 재발급 때 반영됩니다.
   - 액세스 토큰 블랙리스트가 없어서 로그아웃 후에도 액세스 토큰은 만료(15분)까지 유효합니다. 짧은 TTL 로 감수하는 트레이드오프입니다.
 - 리프레시 토큰은 Redis `auth:refresh:{jti}` → userId 로 저장하고, 재발급할 때마다 교체(rotation)합니다. 이미 쓴 토큰을 다시 보내면 401 입니다.
+- 로그아웃하면 Redis 키를 지우고 `Max-Age=0` 쿠키로 브라우저 쿠키도 지웁니다. 쿠키가 없거나 만료된 토큰이어도 항상 204 입니다.
 - 공개 경로는 `SecurityConfig` 의 `PUBLIC_PATHS`, `PUBLIC_GET_PATHS` 에 있습니다. 그 외는 로그인 필요, `/api/admin/**` 는 `ROLE_ADMIN`.
 - 컨트롤러에서 로그인 회원 id 는 `@LoginUser Long userId` 로 받습니다.
 
@@ -57,6 +73,8 @@ docker compose up -d      # MySQL, Redis
 | 액세스 토큰 만료 | 401 `AUTH401-EXPIRED_ACCESS_TOKEN` → `/api/auth/reissue` 호출 |
 | 위조·형식 오류 | 401 `AUTH401-INVALID_TOKEN` |
 | 권한 부족 | 403 `AUTH403-FORBIDDEN` |
+| 재발급 시 쿠키 없음 | 401 `AUTH401-EMPTY_REFRESH_TOKEN` → 다시 로그인 |
+| 재발급 시 이미 사용·로그아웃된 토큰 | 401 `AUTH401-INVALID_REFRESH_TOKEN` → 다시 로그인 |
 
 ### 부하 테스트 프로필 (`loadtest`)
 

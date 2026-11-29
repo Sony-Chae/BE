@@ -1,6 +1,5 @@
 package com.sonchae.auth.service;
 
-import com.sonchae.auth.controller.dto.response.TokenResponse;
 import com.sonchae.auth.kakao.KakaoClient;
 import com.sonchae.auth.kakao.KakaoUserInfo;
 import com.sonchae.global.payload.code.error.AuthErrorCode;
@@ -32,7 +31,7 @@ public class AuthService {
     private final RefreshTokenStore refreshTokenStore;
 
     /** 카카오 인가 코드로 로그인. 처음 로그인한 회원은 자동 가입. */
-    public TokenResponse loginWithKakao(String authorizationCode) {
+    public JwtToken loginWithKakao(String authorizationCode) {
         // 카카오 API 호출 동안 DB 커넥션을 잡고 있지 않도록 트랜잭션 밖에서 호출한다
         KakaoUserInfo kakaoUser = kakaoClient.getUserInfo(authorizationCode);
         User user = findOrCreate(kakaoUser);
@@ -75,7 +74,10 @@ public class AuthService {
      * 리프레시 토큰 회전(rotation): 쓴 토큰은 지우고 새 토큰을 발급한다.
      * 탈취된 토큰이 재사용되면 Redis 에 없어서 실패한다.
      */
-    public TokenResponse reissue(String refreshToken) {
+    public JwtToken reissue(String refreshToken) {
+        if (!StringUtils.hasText(refreshToken)) {
+            throw new GeneralException(AuthErrorCode._EMPTY_REFRESH_TOKEN);
+        }
         RefreshTokenClaims claims = jwtProvider.parseRefreshToken(refreshToken);
 
         String storedUserId = refreshTokenStore.consume(claims.tokenId());
@@ -89,23 +91,24 @@ public class AuthService {
         return issueToken(user);
     }
 
-    /** 리프레시 토큰을 지운다. 액세스 토큰은 블랙리스트 없이 만료(운영 15분)까지 유효하다. */
+    /**
+     * 리프레시 토큰을 Redis 에서 지운다. 쿠키가 없거나 이미 만료·위조된 토큰이어도 실패시키지 않는다
+     * (컨트롤러는 항상 쿠키를 삭제하고 204). 액세스 토큰은 블랙리스트 없이 만료(운영 15분)까지 유효하다.
+     */
     public void logout(String refreshToken) {
-        RefreshTokenClaims claims;
-        try {
-            claims = jwtProvider.parseRefreshToken(refreshToken);
-        } catch (GeneralException e) {
-            if (e.getCode() == AuthErrorCode._EXPIRED_REFRESH_TOKEN) {
-                return; // 이미 만료돼 Redis 에서도 사라진 토큰
-            }
-            throw e;
+        if (!StringUtils.hasText(refreshToken)) {
+            return;
         }
-        refreshTokenStore.delete(claims.tokenId());
+        try {
+            refreshTokenStore.delete(jwtProvider.parseRefreshToken(refreshToken).tokenId());
+        } catch (GeneralException e) {
+            log.debug("로그아웃: 유효하지 않은 리프레시 토큰 무시 ({})", e.getCode().getCode());
+        }
     }
 
-    private TokenResponse issueToken(User user) {
+    private JwtToken issueToken(User user) {
         JwtToken token = jwtProvider.createToken(user.getId(), user.getRole());
         refreshTokenStore.save(token.refreshTokenId(), user.getId(), jwtProvider.refreshTokenTtlMillis());
-        return new TokenResponse(token.accessToken(), token.refreshToken());
+        return token;
     }
 }

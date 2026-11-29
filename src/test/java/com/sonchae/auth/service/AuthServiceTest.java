@@ -11,7 +11,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.sonchae.auth.controller.dto.response.TokenResponse;
 import com.sonchae.auth.kakao.KakaoClient;
 import com.sonchae.auth.kakao.KakaoUserInfo;
 import com.sonchae.global.config.JwtConfig;
@@ -47,7 +46,7 @@ class AuthServiceTest {
         given(refreshTokenStore.consume(old.refreshTokenId())).willReturn("1");
         given(userMapper.findById(1L)).willReturn(Optional.of(user));
 
-        TokenResponse reissued = authService.reissue(old.refreshToken());
+        JwtToken reissued = authService.reissue(old.refreshToken());
 
         String newTokenId = jwtProvider.parseRefreshToken(reissued.refreshToken()).tokenId();
         assertThat(newTokenId).isNotEqualTo(old.refreshTokenId());
@@ -64,6 +63,31 @@ class AuthServiceTest {
                 .extracting(e -> ((GeneralException) e).getCode())
                 .isEqualTo(AuthErrorCode._INVALID_REFRESH_TOKEN);
         verify(refreshTokenStore, never()).save(anyString(), anyLong(), anyLong());
+    }
+
+    @Test
+    void 쿠키가_없으면_재발급은_EMPTY_REFRESH_TOKEN() {
+        assertThatThrownBy(() -> authService.reissue(null))
+                .isInstanceOf(GeneralException.class)
+                .extracting(e -> ((GeneralException) e).getCode())
+                .isEqualTo(AuthErrorCode._EMPTY_REFRESH_TOKEN);
+    }
+
+    @Test
+    void 로그아웃은_쿠키가_없거나_위조된_토큰이어도_실패하지_않는다() {
+        authService.logout(null);
+        authService.logout("forged.token.value");
+
+        verify(refreshTokenStore, never()).delete(anyString());
+    }
+
+    @Test
+    void 로그아웃하면_Redis_의_리프레시_토큰을_지운다() {
+        JwtToken token = jwtProvider.createToken(1L, Role.USER);
+
+        authService.logout(token.refreshToken());
+
+        verify(refreshTokenStore).delete(token.refreshTokenId());
     }
 
     @Test
@@ -85,14 +109,14 @@ class AuthServiceTest {
                 .willReturn(Optional.of(user));
         given(userMapper.insert(any())).willThrow(new DuplicateKeyException("uk_users_provider"));
 
-        TokenResponse response = authService.loginWithKakao("code");
+        JwtToken response = authService.loginWithKakao("code");
 
         assertThat(jwtProvider.getAuthentication(response.accessToken()).getPrincipal()).isEqualTo(1L);
     }
 
     private static JwtProvider jwtProvider() {
         String secret = Base64.getEncoder().encodeToString("0123456789abcdef0123456789abcdef".getBytes());
-        JwtProperties props = new JwtProperties(secret, "sonchae", Duration.ofMinutes(15), Duration.ofDays(14));
+        JwtProperties props = new JwtProperties(secret, "sonchae", Duration.ofMinutes(15), Duration.ofDays(14), null);
         JwtConfig config = new JwtConfig();
         SecretKey key = config.jwtSigningKey(props);
         return new JwtProvider(key, config.jwtParser(key, props), props);

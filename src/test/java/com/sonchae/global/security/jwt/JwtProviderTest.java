@@ -65,7 +65,7 @@ class JwtProviderTest {
     @Test
     void 다른_키로_서명된_토큰은_거부한다() {
         String otherSecret = Base64.getEncoder().encodeToString("ffffffffffffffffffffffffffffffff".getBytes());
-        JwtProperties otherProps = new JwtProperties(otherSecret, "sonchae", Duration.ofMinutes(15), Duration.ofDays(14));
+        JwtProperties otherProps = new JwtProperties(otherSecret, "sonchae", Duration.ofMinutes(15), Duration.ofDays(14), null);
         JwtConfig config = new JwtConfig();
         SecretKey otherKey = config.jwtSigningKey(otherProps);
         JwtProvider other = new JwtProvider(otherKey, config.jwtParser(otherKey, otherProps), otherProps);
@@ -79,7 +79,7 @@ class JwtProviderTest {
     }
 
     private static JwtProvider providerWith(Duration accessExpiration) {
-        JwtProperties props = new JwtProperties(SECRET, "sonchae", accessExpiration, Duration.ofDays(14));
+        JwtProperties props = new JwtProperties(SECRET, "sonchae", accessExpiration, Duration.ofDays(14), null);
         JwtConfig config = new JwtConfig();
         SecretKey key = config.jwtSigningKey(props);
         JwtParser parser = config.jwtParser(key, props);

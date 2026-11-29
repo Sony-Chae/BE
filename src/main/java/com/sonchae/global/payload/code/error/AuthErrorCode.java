@@ -14,7 +14,8 @@ public enum AuthErrorCode implements BaseCode {
     _EXPIRED_ACCESS_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH401-EXPIRED_ACCESS_TOKEN", "만료된 액세스 토큰입니다."),
     _INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH401-INVALID_TOKEN", "유효하지 않은 토큰입니다."),
 
-    // 리프레시 토큰
+    // 리프레시 토큰 (HttpOnly 쿠키)
+    _EMPTY_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH401-EMPTY_REFRESH_TOKEN", "리프레시 토큰 쿠키가 없습니다. 다시 로그인해 주세요."),
     _EXPIRED_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH401-EXPIRED_REFRESH_TOKEN", "만료된 리프레시 토큰입니다. 다시 로그인해 주세요."),
     _INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH401-INVALID_REFRESH_TOKEN", "유효하지 않거나 이미 사용된 리프레시 토큰입니다."),
 

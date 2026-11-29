@@ -24,6 +24,12 @@ jwt:
   issuer: sonchae
   access-token-expiration: ${JWT_ACCESS_EXPIRATION:15m}
   refresh-token-expiration: ${JWT_REFRESH_EXPIRATION:14d}
+  refresh-cookie:
+    # Chrome·Firefox 는 http://localhost 에서도 Secure 쿠키를 받는다. 다른 환경에서 http 로 테스트할 때만 false
+    secure: ${REFRESH_COOKIE_SECURE:true}
+    # 프론트·API 가 같은 사이트(예: localhost:3000 ↔ localhost:8080, www.x.com ↔ api.x.com)면 Lax.
+    # 완전히 다른 도메인(xxx.vercel.app ↔ api.yyy.com)이면 None (secure 필수)
+    same-site: ${REFRESH_COOKIE_SAME_SITE:Lax}
 
 kakao:
   client-id: ${KAKAO_CLIENT_ID:}          # REST API 키
