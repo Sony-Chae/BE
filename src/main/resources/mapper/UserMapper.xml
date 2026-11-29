@@ -25,4 +25,26 @@
         INSERT INTO users (provider, provider_id, nickname, email, profile_image_url, role)
         VALUES (#{provider}, #{providerId}, #{nickname}, #{email}, #{profileImageUrl}, #{role})
     </insert>
+
+    <!-- ===== loadtest 프로필 /dev/tokens 전용 ===== -->
+
+    <select id="countByProvider" resultType="int">
+        SELECT COUNT(*) FROM users WHERE provider = #{provider}
+    </select>
+
+    <insert id="insertAll">
+        INSERT INTO users (provider, provider_id, nickname, role)
+        VALUES
+        <foreach collection="users" item="u" separator=",">
+            (#{u.provider}, #{u.providerId}, #{u.nickname}, #{u.role})
+        </foreach>
+    </insert>
+
+    <select id="findAllByProvider" resultType="com.sonchae.user.domain.User">
+        SELECT id, role
+        FROM users
+        WHERE provider = #{provider}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
 </mapper>
