@@ -19,12 +19,19 @@ repositories {
 
 ext {
 	set('mybatisVersion', '4.1.0') // Spring Boot 4.1.x 대응
+	set('jjwtVersion', '0.12.6')
 }
 
 dependencies {
 	// Web
 	implementation 'org.springframework.boot:spring-boot-starter-web'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+	// Security + JWT
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
+	runtimeOnly "io.jsonwebtoken:jjwt-impl:${jjwtVersion}"
+	runtimeOnly "io.jsonwebtoken:jjwt-jackson:${jjwtVersion}"
 
 	// Swagger (springdoc 3.1.x = Spring Boot 4.1 대응)
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1'
@@ -46,6 +53,7 @@ dependencies {
 
 	// Test
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 	testImplementation "org.mybatis.spring.boot:mybatis-spring-boot-starter-test:${mybatisVersion}"
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

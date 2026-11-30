@@ -19,6 +19,27 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
 
+jwt:
+  secret: ${JWT_SECRET}        # Base64, 디코딩 후 32바이트 이상 (openssl rand -base64 32)
+  issuer: sonchae
+  access-token-expiration: ${JWT_ACCESS_EXPIRATION:15m}
+  refresh-token-expiration: ${JWT_REFRESH_EXPIRATION:14d}
+  refresh-cookie:
+    # Chrome·Firefox 는 http://localhost 에서도 Secure 쿠키를 받는다. 다른 환경에서 http 로 테스트할 때만 false
+    secure: ${REFRESH_COOKIE_SECURE:true}
+    # 프론트·API 가 같은 사이트(예: localhost:3000 ↔ localhost:8080, www.x.com ↔ api.x.com)면 Lax.
+    # 완전히 다른 도메인(xxx.vercel.app ↔ api.yyy.com)이면 None (secure 필수)
+    same-site: ${REFRESH_COOKIE_SAME_SITE:Lax}
+
+kakao:
+  client-id: ${KAKAO_CLIENT_ID:}          # REST API 키
+  client-secret: ${KAKAO_CLIENT_SECRET:}  # 카카오 앱에서 Client Secret 을 켠 경우에만
+  redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:3000/oauth/kakao}
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml
   type-aliases-package: com.sonchae

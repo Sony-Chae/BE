@@ -2,12 +2,13 @@
 
 재고관리 커머스 서비스 백엔드
 
-Spring Boot 4.1 · Java 21 · MyBatis · MySQL 8.4 · Redis 7.4 · springdoc(Swagger)
+Spring Boot 4.1 · Java 21 · MyBatis · MySQL 8.4 · Redis 7.4 · Spring Security + JWT · springdoc(Swagger)
 
 ## 빠른 시작
 
 ```bash
-cp .env.example .env      # 값 채우기 (HACCP_SERVICE_KEY 는 팀원에게 받기)
+cp .env.example .env      # 값 채우기 (HACCP_SERVICE_KEY, KAKAO_* 는 팀원에게 받기)
+                          # JWT_SECRET 은 openssl rand -base64 32 로 생성
 docker compose up -d      # MySQL, Redis
 ./gradlew bootRun
 ```
@@ -25,8 +26,66 @@ docker compose up -d      # MySQL, Redis
 | GET | `/api/products` | 상품 목록 (`categoryId`, `productGb`, `keyword`, `sort`, `page`, `size`) |
 | GET | `/api/products/{productId}` | 상품 상세 |
 | GET | `/ping` | Redis 연결 확인 (세팅 확인용) |
+| POST | `/api/auth/kakao` | 카카오 인가 코드로 로그인 (첫 로그인 시 자동 가입) |
+| POST | `/api/auth/reissue` | `refreshToken` 쿠키로 액세스 토큰 재발급 (쿠키도 교체) |
+| POST | `/api/auth/logout` | 리프레시 토큰 폐기 + 쿠키 삭제 |
+| GET | `/api/users/me` | 🔒 내 정보 |
+| POST | `/dev/tokens?count=N` | 부하 테스트용 더미 회원 + 액세스 토큰 일괄 발급 (**loadtest 프로필 전용**) |
 
-자세한 파라미터와 응답은 Swagger 를 봅니다.
+🔒 는 `Authorization: Bearer {accessToken}` 이 필요합니다. 자세한 파라미터와 응답은 Swagger 를 봅니다.
+(Swagger 우측 상단 Authorize 에 액세스 토큰을 넣으면 모든 요청에 헤더가 붙습니다.)
+
+## 인증
+
+```
+[프론트] 카카오 인가 페이지 → redirect_uri 로 인가 코드 수신
+   → POST /api/auth/kakao { authorizationCode }
+[서버]  카카오 토큰 교환 → /v2/user/me 조회 → users 조회/가입 → JWT 발급
+   ← body { accessToken (15분) }
+     Set-Cookie: refreshToken (14일); HttpOnly; Secure; SameSite=Lax; Path=/api/auth
+```
+
+**웹 클라이언트 규칙**
+
+- 액세스 토큰은 **메모리(상태)에만** 두고 `Authorization: Bearer` 헤더로 보냅니다. localStorage 에 저장하지 않습니다.
+- 리프레시 토큰은 HttpOnly 쿠키라 JS 에서 보이지 않습니다. 브라우저가 `/api/auth/**` 요청에만 자동으로 붙입니다.
+- `/api/auth/**` 호출은 `fetch(url, { method: 'POST', credentials: 'include' })` (axios 는 `withCredentials: true`).
+- 새로고침하면 메모리의 액세스 토큰이 사라지므로 앱 시작 시 `/api/auth/reissue` 를 한 번 호출합니다. 401 이면 비로그인 상태입니다.
+- API 가 `AUTH401-EXPIRED_ACCESS_TOKEN` 을 주면 `/api/auth/reissue` 후 원래 요청을 다시 보냅니다.
+- 로그아웃은 `/api/auth/logout` 호출 후 메모리의 액세스 토큰을 버립니다.
+
+| 쿠키 설정 | 기본값 | 언제 바꾸나 |
+|---|---|---|
+| `REFRESH_COOKIE_SECURE` | `true` | Chrome·Firefox 는 `http://localhost` 에서도 Secure 쿠키를 받습니다. 다른 http 환경에서 테스트할 때만 `false` |
+| `REFRESH_COOKIE_SAME_SITE` | `Lax` | 프론트와 API 도메인이 완전히 다른 사이트(`xxx.vercel.app` ↔ `api.yyy.com`)면 `None` |
+
+- **필터는 서명·만료만 검증합니다 (Redis/DB 접근 0회).** 부하 테스트에서 인증 비용이 재고 차감 측정값에 섞이지 않게 하기 위해서입니다.
+  - 권한(`ROLE_USER` / `ROLE_ADMIN`)은 액세스 토큰의 `role` claim 에서 읽습니다. 권한 변경은 재발급 때 반영됩니다.
+  - 액세스 토큰 블랙리스트가 없어서 로그아웃 후에도 액세스 토큰은 만료(15분)까지 유효합니다. 짧은 TTL 로 감수하는 트레이드오프입니다.
+- 리프레시 토큰은 Redis `auth:refresh:{jti}` → userId 로 저장하고, 재발급할 때마다 교체(rotation)합니다. 이미 쓴 토큰을 다시 보내면 401 입니다.
+- 로그아웃하면 Redis 키를 지우고 `Max-Age=0` 쿠키로 브라우저 쿠키도 지웁니다. 쿠키가 없거나 만료된 토큰이어도 항상 204 입니다.
+- 공개 경로는 `SecurityConfig` 의 `PUBLIC_PATHS`, `PUBLIC_GET_PATHS` 에 있습니다. 그 외는 로그인 필요, `/api/admin/**` 는 `ROLE_ADMIN`.
+- 컨트롤러에서 로그인 회원 id 는 `@LoginUser Long userId` 로 받습니다.
+
+| 상황 | 응답 |
+|---|---|
+| 토큰 없음 | 401 `AUTH401-EMPTY_TOKEN` |
+| 액세스 토큰 만료 | 401 `AUTH401-EXPIRED_ACCESS_TOKEN` → `/api/auth/reissue` 호출 |
+| 위조·형식 오류 | 401 `AUTH401-INVALID_TOKEN` |
+| 권한 부족 | 403 `AUTH403-FORBIDDEN` |
+| 재발급 시 쿠키 없음 | 401 `AUTH401-EMPTY_REFRESH_TOKEN` → 다시 로그인 |
+| 재발급 시 이미 사용·로그아웃된 토큰 | 401 `AUTH401-INVALID_REFRESH_TOKEN` → 다시 로그인 |
+
+### 부하 테스트 프로필 (`loadtest`)
+
+```bash
+./gradlew bootRun --args='--spring.profiles.active=loadtest'
+curl -X POST 'localhost:8080/dev/tokens?count=1000'   # [{ "userId": 1, "accessToken": "..." }, ...]
+```
+
+- 액세스 토큰 유효기간이 6시간으로 늘어납니다 (`application-loadtest.yml`).
+- `/dev/tokens` 는 `provider = DUMMY` 회원을 count 명까지 만들고 토큰을 돌려줍니다. 다시 호출하면 같은 회원을 재사용합니다.
+- 다른 프로필에서는 컨트롤러 빈이 생성되지 않아 404 입니다. k6 사용법은 [`k6/README.md`](k6/README.md).
 
 ## 프로젝트 구조
 
@@ -38,7 +97,8 @@ SonChae/
 ├─ docker/mysql/init/          DB 최초 생성 시 자동 실행되는 SQL (파일명 순서대로)
 │   ├─ 01_schema.sql           coupon, coupon_history
 │   ├─ 02_category.sql         category + 대분류/소분류 시드 데이터
-│   └─ 03_product.sql          product (category FK 때문에 category 보다 뒤)
+│   ├─ 03_product.sql          product (category FK 때문에 category 보다 뒤)
+│   └─ 04_user.sql             users
 ├─ k6/                         부하 테스트 스크립트
 ├─ .env.example                환경 변수 목록 (복사해서 .env 로 사용)
 └─ src/main/
@@ -46,7 +106,9 @@ SonChae/
     │   ├─ global/             여러 도메인이 함께 쓰는 코드
     │   ├─ category/           카테고리 도메인
     │   ├─ product/            상품 도메인
-    │   └─ coupon/             쿠폰 도메인
+    │   ├─ coupon/             쿠폰 도메인
+    │   ├─ user/               회원 도메인
+    │   └─ auth/               카카오 로그인, 토큰 재발급, /dev/tokens
     └─ resources/
         ├─ application.yml
         └─ mapper/             MyBatis SQL (XxxMapper.xml)
@@ -103,7 +165,13 @@ global/
 ├─ config/
 │   ├─ MyBatisConfig.java       @Mapper 인터페이스 스캔
 │   ├─ RedisConfig.java         StringRedisTemplate
-│   └─ OpenApiConfig.java       Swagger 기본 정보
+│   ├─ SecurityConfig.java      인가 규칙, JWT 필터 등록, CORS
+│   ├─ JwtConfig.java           서명 키, JwtParser
+│   └─ OpenApiConfig.java       Swagger 기본 정보 + Bearer 인증
+├─ security/
+│   ├─ LoginUser.java           @LoginUser Long userId
+│   ├─ jwt/                     JwtProvider(발급·검증), JwtAuthenticationFilter, JwtProperties
+│   └─ handler/                 401 EntryPoint, 403 AccessDeniedHandler
 ├─ common/
 │   └─ PageResponse.java        페이지 응답 공통 형식
 └─ payload/
@@ -153,7 +221,14 @@ throw new GeneralException(ProductErrorCode._PRODUCT_NOT_FOUND);
 category (대분류) 1 ──< N category (소분류)   parent_id → category.id
 category (소분류) 1 ──< N product             product.category_id → category.id
 coupon 1 ──< N coupon_history                 (coupon_id, user_id) 유니크
+users                                         (provider, provider_id) 유니크
 ```
+
+- **users**: 카카오 단일 소셜 로그인이라 소셜 계정 테이블을 분리하지 않고 `provider`, `provider_id` 를 직접 둡니다.
+  - `email` 은 카카오 동의 항목이라 NULL 일 수 있습니다.
+  - `provider = DUMMY` 는 `/dev/tokens` 가 만든 부하 테스트 회원입니다.
+  - 테이블명은 MySQL 키워드 `USER` 를 피해 `users` 입니다.
+  - 다른 테이블과 FK 를 걸지 않습니다. INSERT 마다 부모 행 확인·공유 락이 붙어 부하 테스트 측정에 섞이기 때문입니다.
 
 - **category**: 대분류 11개, 소분류 45개 (2단계 고정)
   - id 규칙: 대분류 `1~11`, 소분류 `대분류 id × 100 + 순번` (예: `101` = 과자·간식 > 과자·쿠키)
