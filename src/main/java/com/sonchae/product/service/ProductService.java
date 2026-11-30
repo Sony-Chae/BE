@@ -29,9 +29,7 @@ public class ProductService {
             Category category = categoryService.getCategory(request.categoryId()); // 없으면 404
             subCategoryOnly = category.getDepth() == 2;
         }
-        ProductSearchCondition condition = new ProductSearchCondition(
-                request.categoryId(), subCategoryOnly, request.productGb(), request.keyword(), request.sort(),
-                request.size(), (long) request.page() * request.size());
+        ProductSearchCondition condition = ProductSearchCondition.of(request, subCategoryOnly);
 
         long total = productMapper.countBySearch(condition);
         List<ProductSummaryResponse> content = total == 0 ? List.of()

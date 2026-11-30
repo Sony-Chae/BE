@@ -1,6 +1,7 @@
 package com.sonchae.product.mapper.dto;
 
 import com.sonchae.product.constants.ProductSort;
+import com.sonchae.product.controller.dto.request.ProductSearchRequest;
 
 /**
  * Mapper 에 넘기는 검색 조건.
@@ -15,4 +16,8 @@ public record ProductSearchCondition(
         int limit,
         long offset
 ) {
+    public static ProductSearchCondition of(ProductSearchRequest request, boolean subCategoryOnly) {
+        return new ProductSearchCondition(request.categoryId(), subCategoryOnly, request.productGb(),
+                request.keyword(), request.sort(), request.size(), (long) request.page() * request.size());
+    }
 }

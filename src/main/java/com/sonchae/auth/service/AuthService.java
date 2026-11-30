@@ -9,7 +9,6 @@ import com.sonchae.global.security.jwt.JwtProvider;
 import com.sonchae.global.security.jwt.JwtProvider.RefreshTokenClaims;
 import com.sonchae.global.security.jwt.JwtToken;
 import com.sonchae.user.constants.Provider;
-import com.sonchae.user.constants.Role;
 import com.sonchae.user.domain.User;
 import com.sonchae.user.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
@@ -45,14 +44,8 @@ public class AuthService {
     }
 
     private User register(KakaoUserInfo kakaoUser, String providerId) {
-        User user = User.builder()
-                .provider(Provider.KAKAO)
-                .providerId(providerId)
-                .nickname(nicknameOf(kakaoUser, providerId))
-                .email(kakaoUser.email())
-                .profileImageUrl(kakaoUser.profileImageUrl())
-                .role(Role.USER)
-                .build();
+        User user = User.createKakaoUser(providerId, nicknameOf(kakaoUser, providerId),
+                kakaoUser.email(), kakaoUser.profileImageUrl());
         try {
             userMapper.insert(user);
             return user;

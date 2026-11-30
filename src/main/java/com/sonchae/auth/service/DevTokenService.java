@@ -3,7 +3,6 @@ package com.sonchae.auth.service;
 import com.sonchae.auth.controller.dto.response.DevTokenResponse;
 import com.sonchae.global.security.jwt.JwtProvider;
 import com.sonchae.user.constants.Provider;
-import com.sonchae.user.constants.Role;
 import com.sonchae.user.domain.User;
 import com.sonchae.user.mapper.UserMapper;
 import java.util.ArrayList;
@@ -39,19 +38,14 @@ public class DevTokenService {
         }
 
         return userMapper.findAllByProvider(Provider.DUMMY, count).stream()
-                .map(u -> new DevTokenResponse(u.getId(), jwtProvider.createAccessToken(u.getId(), u.getRole())))
+                .map(u -> DevTokenResponse.of(u.getId(), jwtProvider.createAccessToken(u.getId(), u.getRole())))
                 .toList();
     }
 
     private List<User> dummyUsers(int from, int to) {
         List<User> users = new ArrayList<>(to - from + 1);
         for (int n = from; n <= to; n++) {
-            users.add(User.builder()
-                    .provider(Provider.DUMMY)
-                    .providerId("loadtest-" + n)
-                    .nickname("loadtest-" + n)
-                    .role(Role.USER)
-                    .build());
+            users.add(User.createDummyUser("loadtest-" + n));
         }
         return users;
     }
