@@ -18,10 +18,11 @@
     </sql>
 
     <select id="search" resultType="com.sonchae.product.mapper.dto.ProductSummaryRow">
-        SELECT p.id, p.name, p.price, p.stock_quantity, p.image_url, p.product_gb,
+        SELECT p.id, p.name, p.price, COALESCE(st.quantity, 0) AS stock_quantity, p.image_url, p.product_gb,
                p.category_id, s.name AS category_name
         FROM product p
         JOIN category s ON s.id = p.category_id
+        LEFT JOIN stock st ON st.product_id = p.id
         <include refid="searchWhere"/>
         ORDER BY
         <choose>
@@ -41,7 +42,7 @@
     </select>
 
     <select id="findDetailById" resultType="com.sonchae.product.mapper.dto.ProductDetailRow">
-        SELECT p.id, p.report_no, p.name, p.price, p.stock_quantity, p.product_gb,
+        SELECT p.id, p.report_no, p.name, p.price, COALESCE(st.quantity, 0) AS stock_quantity, p.product_gb,
                p.category_id, s.name AS category_name,
                b.id AS parent_category_id, b.name AS parent_category_name,
                p.manufacturer, p.seller, p.capacity, p.allergy, p.raw_materials, p.nutrient,
@@ -49,17 +50,18 @@
         FROM product p
         JOIN category s ON s.id = p.category_id
         JOIN category b ON b.id = s.parent_id
+        LEFT JOIN stock st ON st.product_id = p.id
         WHERE p.id = #{id}
     </select>
 
     <insert id="upsertAll">
         INSERT INTO product (
             report_no, name, category_id, raw_category, product_gb, manufacturer, seller, capacity,
-            allergy, raw_materials, nutrient, image_url, meta_image_url, price, stock_quantity
+            allergy, raw_materials, nutrient, image_url, meta_image_url, price
         ) VALUES
         <foreach collection="products" item="p" separator=",">
             (#{p.reportNo}, #{p.name}, #{p.categoryId}, #{p.rawCategory}, #{p.productGb}, #{p.manufacturer}, #{p.seller}, #{p.capacity},
-             #{p.allergy}, #{p.rawMaterials}, #{p.nutrient}, #{p.imageUrl}, #{p.metaImageUrl}, #{p.price}, #{p.stockQuantity})
+             #{p.allergy}, #{p.rawMaterials}, #{p.nutrient}, #{p.imageUrl}, #{p.metaImageUrl}, #{p.price})
         </foreach>
         ON DUPLICATE KEY UPDATE
             name           = VALUES(name),

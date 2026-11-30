@@ -18,12 +18,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-/**
- * 인가 코드 → 카카오 액세스 토큰 → 회원 정보 조회.
- * <p>
- * Sodosiro 는 id_token(OIDC) 을 JWKS 로 검증했지만, 여기서는 서버가 client_secret 으로 카카오와 직접 통신해
- * 받은 토큰만 쓰므로 별도 서명 검증이 필요 없다. (OIDC 활성화·JWKS 라이브러리 불필요)
- */
+
 @Slf4j
 @Component
 @EnableConfigurationProperties(KakaoProperties.class)

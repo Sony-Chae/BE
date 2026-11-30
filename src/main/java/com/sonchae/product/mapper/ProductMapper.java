@@ -18,7 +18,7 @@ public interface ProductMapper {
 
     Optional<ProductDetailRow> findDetailById(@Param("id") Long id);
 
-    /** report_no 기준 upsert. 이미 있으면 API 정보만 갱신하고 price/stock 은 유지한다. */
+    /** report_no 기준 upsert. 이미 있으면 API 정보만 갱신하고 price 는 유지한다. (재고는 StockMapper) */
     int upsertAll(@Param("products") List<Product> products);
 
     List<String> findDistinctRawCategories();

@@ -69,10 +69,13 @@ public final class PricePolicy {
         return Math.max(100, Math.round(value / 100f) * 100); // 100원 단위
     }
 
-    /** 0 ~ 300개. 약 5%는 품절(0)로 둬서 품절 처리 화면/로직도 테스트할 수 있게 한다. */
+    /** 상품마다 최소 재고. 적재 직후 바로 주문할 수 있도록 품절 상품은 만들지 않는다. */
+    public static final int MIN_STOCK = 5;
+    private static final int MAX_STOCK = 300;
+
+    /** MIN_STOCK ~ MAX_STOCK 개. */
     public static int stock(String reportNo) {
-        Random random = random(reportNo, 2);
-        return random.nextInt(100) < 5 ? 0 : 1 + random.nextInt(300);
+        return MIN_STOCK + random(reportNo, 2).nextInt(MAX_STOCK - MIN_STOCK + 1);
     }
 
     private static Range findRange(String category) {

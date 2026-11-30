@@ -25,6 +25,13 @@ class PricePolicyTest {
     }
 
     @Test
+    void 재고는_최소_5개_이상() {
+        for (int i = 0; i < 1000; i++) {
+            assertThat(PricePolicy.stock("R" + i)).isBetween(PricePolicy.MIN_STOCK, 300);
+        }
+    }
+
+    @Test
     void 세트상품은_더_비싸다() {
         assertThat(PricePolicy.price("X1", "과자", "쿠키 세트"))
                 .isGreaterThan(PricePolicy.price("X1", "과자", "쿠키"));

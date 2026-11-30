@@ -98,7 +98,8 @@ SonChae/
 │   ├─ 01_schema.sql           coupon, coupon_history
 │   ├─ 02_category.sql         category + 대분류/소분류 시드 데이터
 │   ├─ 03_product.sql          product (category FK 때문에 category 보다 뒤)
-│   └─ 04_user.sql             users
+│   ├─ 04_user.sql             users
+│   └─ 05_stock.sql            stock (product FK 때문에 product 보다 뒤)
 ├─ k6/                         부하 테스트 스크립트
 ├─ .env.example                환경 변수 목록 (복사해서 .env 로 사용)
 └─ src/main/
@@ -220,6 +221,7 @@ throw new GeneralException(ProductErrorCode._PRODUCT_NOT_FOUND);
 ```
 category (대분류) 1 ──< N category (소분류)   parent_id → category.id
 category (소분류) 1 ──< N product             product.category_id → category.id
+product 1 ── 1 stock                          stock.product_id → product.id
 coupon 1 ──< N coupon_history                 (coupon_id, user_id) 유니크
 users                                         (provider, provider_id) 유니크
 ```
@@ -235,7 +237,11 @@ users                                         (provider, provider_id) 유니크
 - **product**: HACCP 제품 정보 14,602건
   - 상품은 소분류에만 연결됩니다. 원래 API 의 유형명은 `raw_category` 에 그대로 보관합니다.
   - `product_gb` (식품 / 축산물) 는 카테고리가 아니라 필터 조건으로 씁니다.
-  - `price`, `stock_quantity` 는 원본 데이터에 없어서 생성한 더미 값입니다 (`PricePolicy`).
+  - `price` 와 `stock.quantity` 는 원본 데이터에 없어서 생성한 더미 값입니다 (`PricePolicy`).
+- **stock**: 상품별 재고 (product 와 1:1)
+  - 주문·입고마다 바뀌는 값이라 거의 안 바뀌는 상품 정보와 행을 나눴습니다. 재고 차감 락이 상품 행에 걸리지 않습니다.
+  - 적재 시 모든 상품에 최소 5개(`PricePolicy.MIN_STOCK`) ~ 300개를 넣습니다. `quantity >= 0` CHECK 제약으로 음수 재고는 DB 에서도 막습니다.
+  - 볼륨이 이미 있는 기존 DB 는 `docker/mysql/migration/20261130_split_stock.sql` 을 한 번 실행하세요.
 
 ### 상품 데이터 적재 (`product/importer`)
 

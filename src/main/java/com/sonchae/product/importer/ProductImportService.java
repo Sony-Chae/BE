@@ -5,6 +5,8 @@ import com.sonchae.product.domain.Product;
 import com.sonchae.product.importer.haccp.HaccpClient;
 import com.sonchae.product.importer.haccp.HaccpResponse;
 import com.sonchae.product.mapper.ProductMapper;
+import com.sonchae.stock.mapper.StockMapper;
+import com.sonchae.stock.mapper.dto.InitialStock;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,9 +27,10 @@ public class ProductImportService {
 
     private final HaccpClient haccpClient;
     private final ProductMapper productMapper;
+    private final StockMapper stockMapper;
     private final CategoryClassifier categoryClassifier;
 
-    /** HACCP API 전체 페이지를 받아 가격/재고를 붙여 product 테이블에 upsert 한다. */
+    /** HACCP API 전체 페이지를 받아 가격을 붙여 product 에 upsert 하고, 재고가 없는 상품은 stock 에 초기 재고를 넣는다. */
     public void importAll() {
         HaccpResponse first = fetchWithRetry(1);
         int totalCount = Integer.parseInt(first.body().totalCount());
@@ -72,6 +75,9 @@ public class ProductImportService {
             return 0;
         }
         productMapper.upsertAll(List.copyOf(products.values()));
+        stockMapper.insertInitialIfAbsent(products.keySet().stream()
+                .map(reportNo -> InitialStock.of(reportNo, PricePolicy.stock(reportNo)))
+                .toList());
         return products.size();
     }
 
@@ -97,7 +103,6 @@ public class ProductImportService {
                 .imageUrl(clean(item.imgurl1()))
                 .metaImageUrl(clean(item.imgurl2()))
                 .price(PricePolicy.price(reportNo, rawCategory, name))
-                .stockQuantity(PricePolicy.stock(reportNo))
                 .build();
     }
 
