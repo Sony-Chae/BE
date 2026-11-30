@@ -46,6 +46,7 @@ public class AuthController implements AuthSpecification {
     }
 
     private ResponseEntity<TokenResponse> withRefreshCookie(JwtToken token) {
+
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.create(token.refreshToken()))
                 .body(new TokenResponse(token.accessToken()));

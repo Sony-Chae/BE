@@ -27,7 +27,6 @@ public class Product {
     private String imageUrl;
     private String metaImageUrl;
     private Integer price;
-    private Integer stockQuantity;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }
