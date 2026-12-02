@@ -2,13 +2,11 @@ package com.sonchae.cart.controller;
 
 import com.sonchae.cart.controller.dto.request.CartItemAddRequest;
 import com.sonchae.cart.controller.dto.request.CartItemQuantityRequest;
-import com.sonchae.cart.controller.dto.response.CartItemResponse;
 import com.sonchae.cart.controller.dto.response.CartResponse;
 import com.sonchae.cart.controller.specification.CartSpecification;
 import com.sonchae.cart.service.CartService;
 import com.sonchae.global.security.LoginUser;
 import jakarta.validation.Valid;
-import java.net.URI;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,10 +26,9 @@ public class CartController implements CartSpecification {
     private final CartService cartService;
 
     @PostMapping("/items")
-    public ResponseEntity<CartItemResponse> addCartItem(@LoginUser Long userId,
-                                                        @Valid @RequestBody CartItemAddRequest request) {
-        CartItemResponse response = cartService.add(userId, request);
-        return ResponseEntity.created(URI.create("/api/cart/items/" + response.cartItemId())).body(response);
+    public ResponseEntity<CartResponse> addCartItem(@LoginUser Long userId,
+                                                    @Valid @RequestBody CartItemAddRequest request) {
+        return ResponseEntity.ok(cartService.add(userId, request));
     }
 
     @GetMapping
@@ -40,7 +37,7 @@ public class CartController implements CartSpecification {
     }
 
     @PatchMapping("/items/{cartItemId}")
-    public ResponseEntity<CartItemResponse> changeCartItemQuantity(
+    public ResponseEntity<CartResponse> changeCartItemQuantity(
             @LoginUser Long userId,
             @PathVariable Long cartItemId,
             @Valid @RequestBody CartItemQuantityRequest request) {

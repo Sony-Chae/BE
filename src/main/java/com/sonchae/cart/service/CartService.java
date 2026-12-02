@@ -2,7 +2,6 @@ package com.sonchae.cart.service;
 
 import com.sonchae.cart.controller.dto.request.CartItemAddRequest;
 import com.sonchae.cart.controller.dto.request.CartItemQuantityRequest;
-import com.sonchae.cart.controller.dto.response.CartItemResponse;
 import com.sonchae.cart.controller.dto.response.CartResponse;
 import com.sonchae.cart.domain.CartItem;
 import com.sonchae.cart.mapper.CartItemMapper;
@@ -27,9 +26,13 @@ public class CartService {
 
     private final CartItemMapper cartItemMapper;
 
-    /** 담기. 같은 상품이면 행이 늘지 않고 수량이 더해진다. */
+    /**
+     * 담기. 같은 상품이면 행이 늘지 않고 수량이 더해진다.
+     * 장바구니 전체를 돌려준다 — 담기 버튼은 장바구니를 띄우지 않은 화면(상품 목록·상세)에 있어서,
+     * 헤더 배지(itemCount)를 갱신하려면 집합 수준 값이 필요하다. 항목 하나만 주면 프론트가 GET 을 한 번 더 부른다.
+     */
     @Transactional
-    public CartItemResponse add(Long userId, CartItemAddRequest request) {
+    public CartResponse add(Long userId, CartItemAddRequest request) {
         CartAddTarget target = cartItemMapper.findAddTarget(userId, request.productId())
                 .orElseThrow(() -> new GeneralException(ProductErrorCode._PRODUCT_NOT_FOUND));
 
@@ -39,9 +42,7 @@ public class CartService {
 
         cartItemMapper.upsert(CartItem.create(userId, request.productId(), request.quantity()));
 
-        return cartItemMapper.findByUserAndProduct(userId, request.productId())
-                .map(CartItemResponse::from)
-                .orElseThrow(() -> new GeneralException(CartErrorCode._CART_ITEM_NOT_FOUND));
+        return CartResponse.from(cartItemMapper.findAllByUserId(userId));
     }
 
     @Transactional(readOnly = true)
@@ -49,9 +50,9 @@ public class CartService {
         return CartResponse.from(cartItemMapper.findAllByUserId(userId));
     }
 
-    /** 수량 변경 — 증감이 아니라 최종값을 받는다. */
+    /** 수량 변경 — 증감이 아니라 최종값을 받는다. 담기와 같은 모양으로 장바구니 전체를 돌려준다. */
     @Transactional
-    public CartItemResponse changeQuantity(Long userId, Long cartItemId, CartItemQuantityRequest request) {
+    public CartResponse changeQuantity(Long userId, Long cartItemId, CartItemQuantityRequest request) {
         CartItemRow row = cartItemMapper.findByIdAndUserId(cartItemId, userId)
                 .orElseThrow(() -> new GeneralException(CartErrorCode._CART_ITEM_NOT_FOUND));
 
@@ -61,9 +62,7 @@ public class CartService {
 
         cartItemMapper.updateQuantity(cartItemId, userId, request.quantity());
 
-        return cartItemMapper.findByIdAndUserId(cartItemId, userId)
-                .map(CartItemResponse::from)
-                .orElseThrow(() -> new GeneralException(CartErrorCode._CART_ITEM_NOT_FOUND));
+        return CartResponse.from(cartItemMapper.findAllByUserId(userId));
     }
 
     @Transactional
