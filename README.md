@@ -222,9 +222,33 @@ throw new GeneralException(ProductErrorCode._PRODUCT_NOT_FOUND);
 category (대분류) 1 ──< N category (소분류)   parent_id → category.id
 category (소분류) 1 ──< N product             product.category_id → category.id
 product 1 ── 1 stock                          stock.product_id → product.id
+product 1 ──< N stock_history                 재고 변동 이력 (논리적 FK)
 coupon 1 ──< N coupon_history                 (coupon_id, user_id) 유니크
 users                                         (provider, provider_id) 유니크
+
+users 1 ──< N cart_item                       (user_id, product_id) 유니크, 논리적 FK
+users 1 ──< N orders                          논리적 FK
+orders 1 ──< N order_item                     (order_id, product_id) 유니크
+orders 1 ── 1 coupon_history                  orders.coupon_history_id 유니크 → 쿠폰 1회 사용 보장
+orders 1 ──< N order_payment                  결제 시도. 실패 재시도가 쌓인다
+
+users 1 ── 1 wallet                           잔액 (논리적 FK)
+users 1 ──< N wallet_ledger                   잔액 변화 이력 (논리적 FK)
+users 1 ──< N wallet_charge                   충전 (논리적 FK)
+wallet_charge 1 ── 1 pg_transaction           충전은 항상 PG 를 거친다
+order_payment 1 ── 1 pg_transaction           method = TOSS 일 때만 (WALLET 은 NULL)
+pg_webhook_log                                웹훅 원문. FK 없음 (의도적)
 ```
+
+**FK 정책 — 핫 로우를 가리키는 FK 는 걸지 않습니다 (논리적 FK).**
+
+| 참조 | 물리 FK | 이유 |
+|---|---|---|
+| `users` | **없음** | `user_id` 는 토큰에서 꺼낸 값이라 위조 경로가 없습니다. FK 가 있으면 결제 1건(`orders`·`wallet`·`wallet_ledger`)에 `users` 행에 공유 락이 3번 걸려 부하 측정에 섞입니다 |
+| `product` | **없음** | 인기 상품 1개에 요청이 몰리면 그 행에 공유 락이 쌓입니다. 상품 존재 검증은 가격·재고를 조회할 때 자연히 일어납니다 |
+| `orders`·`pg_transaction`·`coupon_history` | **있음** | 요청마다 다른 행이라 경합이 없고, 클라이언트가 보내는 값이라 검증이 필요합니다 |
+
+FK 유무가 처리량에 미치는 영향은 부하 테스트에서 측정해 결정합니다. 고아 행은 검증 쿼리로 확인합니다.
 
 - **users**: 카카오 단일 소셜 로그인이라 소셜 계정 테이블을 분리하지 않고 `provider`, `provider_id` 를 직접 둡니다.
   - `email` 은 카카오 동의 항목이라 NULL 일 수 있습니다.
