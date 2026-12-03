@@ -16,29 +16,14 @@ com.sonchae.{domain}
 └── constants/                                     # enum
 ```
 
-## Controller
+## Controller · 응답 상태 코드
 
-- **Swagger 어노테이션은 `{Domain}Specification` 인터페이스에만** 둔다. 컨트롤러는 `implements {Domain}Specification` 하고 `@Operation`, `@ApiResponse`, `@Tag`, `@Parameter(description=...)` 를 직접 붙이지 않는다.
-  - Specification 에는 `@Tag`, 메서드별 `@Operation(summary, description)`, 성공·실패 `@ApiResponse` 를 모두 적는다.
-  - 실패 응답은 `content = @Content(schema = @Schema(implementation = ReasonDTO.class))` 와 에러 코드(`USER404-NOT_FOUND` 등)를 description 에 명시한다.
-  - Swagger 에 노출하지 않을 파라미터(쿠키, `@LoginUser`)는 Specification 쪽에서 `@Parameter(hidden = true)`.
-- Spring MVC 어노테이션(`@GetMapping`, `@RequestBody`, `@Valid`, `@PathVariable`, `@LoginUser` 등)은 컨트롤러에 둔다.
-- 컨트롤러에는 비즈니스 로직을 두지 않는다. 서비스 호출 → `ResponseEntity` 로 감싸서 반환만 한다.
-- 반환 타입은 항상 `ResponseEntity<T>`.
+컨트롤러 작성 규칙과 상태 코드 표는 `.claude/rules/api-controller.md` 에 있다 (컨트롤러 파일을 다룰 때 자동 로드).
 
-## 응답 형식
+## 에러 처리
 
-- **성공**: 응답 DTO(record)를 래퍼 없이 그대로 body 에 담는다. 목록 페이징은 `PageResponse<T>`.
-- **실패**: 컨트롤러에서 직접 만들지 않는다. 서비스에서 `throw new GeneralException({Domain}ErrorCode.XXX)` → `ExceptionAdvice` 가 `ReasonDTO` 로 변환한다.
+- 실패 응답은 컨트롤러에서 직접 만들지 않는다. 서비스에서 `throw new GeneralException({Domain}ErrorCode.XXX)` → `ExceptionAdvice` 가 `ReasonDTO` 로 변환한다.
 - 에러 코드는 `global/payload/code/error/{Domain}ErrorCode` enum (`implements BaseCode`), 코드 형식 `{DOMAIN}{STATUS}-{REASON}` (예: `PRODUCT404-NOT_FOUND`).
-
-| 상황 | 상태 코드 | 컨트롤러 반환 |
-|---|---|---|
-| 조회 (GET) | 200 | `ResponseEntity.ok(body)` |
-| 리소스 생성 (POST) | 201 + `Location` | `ResponseEntity.created(uri).body(body)` (body 없으면 `.build()`) |
-| 행위/처리 결과를 돌려주는 POST (로그인, 재발급 등) | 200 | `ResponseEntity.ok(body)` |
-| 돌려줄 body 가 없는 POST·PUT·PATCH·DELETE | 204 | `ResponseEntity.noContent().build()` |
-| 수정 후 변경된 리소스를 돌려줄 때 (PUT/PATCH) | 200 | `ResponseEntity.ok(body)` |
 
 ## RESTful URI
 
