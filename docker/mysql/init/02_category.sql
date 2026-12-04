@@ -1,3 +1,7 @@
+-- 컨테이너의 mysql 클라이언트는 로케일이 비어 있어 default-character-set 이 latin1 로 잡힌다.
+-- 그대로 두면 아래 한글 리터럴이 이중 인코딩되어 들어간다 (과자·간식 → ê³¼ìžÂ·ê°„ì‹).
+SET NAMES utf8mb4;
+
 -- 카테고리: 대분류(parent_id NULL) / 소분류(parent_id = 대분류 id) 2단계
 CREATE TABLE IF NOT EXISTS category (
     id         BIGINT      NOT NULL,

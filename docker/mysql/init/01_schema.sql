@@ -1,3 +1,7 @@
+-- 컨테이너의 mysql 클라이언트는 로케일이 비어 있어 default-character-set 이 latin1 로 잡힌다.
+-- 그대로 두면 아래 한글 리터럴이 이중 인코딩되어 들어간다 (과자·간식 → ê³¼ìžÂ·ê°„ì‹).
+SET NAMES utf8mb4;
+
 -- 쿠폰(재고) 마스터: total_quantity = 총 재고, issued_quantity = 발급된 수량
 CREATE TABLE IF NOT EXISTS coupon (
     id               BIGINT       NOT NULL AUTO_INCREMENT,
