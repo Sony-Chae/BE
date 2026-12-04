@@ -69,6 +69,14 @@ springdoc:
     operations-sorter: method
   default-produces-media-type: application/json
 
+product:
+  discount:
+    enabled: ${PRODUCT_DISCOUNT_ENABLED:true}   # 매일 자정 + 앱 시작 시 회차 종료 여부를 확인해 할인 상품 교체
+    size: 3000          # 회차당 할인 상품 수 (재고 있는 상품 중 무작위, 직전 회차 상품 제외)
+    period-days: 3      # 회차 길이 (일)
+    min-rate: 10        # 할인율 % (min~max 사이 정수 무작위)
+    max-rate: 20
+
 haccp:
   service-key: ${HACCP_SERVICE_KEY:}
   import:

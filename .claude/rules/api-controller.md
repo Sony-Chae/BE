@@ -20,7 +20,12 @@ paths:
 
 - 생성 시 `ResponseEntity.created(URI)` 로 `Location` 헤더를 조립하지 않는다.
 - 수정 후에는 프론트엔드가 별도 `GET` 재호출 없이 화면을 갱신할 수 있도록 최신 데이터를 반환한다. 204 는 위 표의 예외 경우에만 쓴다.
-- 성공 응답은 DTO 를 래퍼 없이 그대로 body 에 담는다. 목록 페이징은 `PageResponse<T>`.
+- 성공 응답은 DTO 를 래퍼 없이 그대로 body 에 담는다.
+- 목록은 무한스크롤 커서 방식으로 `CursorResponse<T>` (`content`, `nextCursor`, `hasNext`) 를 반환한다. offset(`page`) 페이징은 쓰지 않는다.
+  - 요청은 `cursor`(직전 응답의 `nextCursor`, 첫 페이지는 비움) + `size`. 커서는 (정렬 키, id) 를 Base64URL 로 감싼 불투명 문자열이고, 형식 오류·정렬 불일치는 서비스에서 `{DOMAIN}400-INVALID_CURSOR` 로 던진다.
+  - `size + 1` 건을 조회해 `hasNext` 를 판단한다. 목록 API 에서 COUNT 를 돌리지 않는다.
+  - 총 개수가 필요하면 같은 필터를 받는 `GET /api/{복수형}/count` → 200 `{ totalCount }` 를 따로 둔다 (필터가 바뀔 때만 호출). 목록·count 는 매퍼의 같은 필터 `<sql>` 조각을 공유한다.
+  - 정렬마다 id 를 보조 정렬로 붙이고, keyset 조건은 ORDER BY 와 같은 순서로 비교한다. 예시: `ProductCursor`, `ProductMapper.xml`.
 - 실패 응답은 컨트롤러에서 만들지 않는다 (서비스의 `GeneralException` → `ExceptionAdvice` → `ReasonDTO`).
 
 ## 2. DTO

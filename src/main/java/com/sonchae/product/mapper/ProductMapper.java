@@ -3,6 +3,7 @@ package com.sonchae.product.mapper;
 import com.sonchae.product.domain.Product;
 import com.sonchae.product.mapper.dto.ProductDetailRow;
 import com.sonchae.product.mapper.dto.ProductSearchCondition;
+import com.sonchae.product.mapper.dto.ProductSuggestionRow;
 import com.sonchae.product.mapper.dto.ProductSummaryRow;
 import java.util.List;
 import java.util.Optional;
@@ -15,6 +16,9 @@ public interface ProductMapper {
     List<ProductSummaryRow> search(ProductSearchCondition condition);
 
     long countBySearch(ProductSearchCondition condition);
+
+    /** 자동완성. keyword 는 LikeEscaper 로 이스케이프한 값이어야 한다. */
+    List<ProductSuggestionRow> findSuggestions(@Param("keyword") String escapedKeyword, @Param("limit") int limit);
 
     Optional<ProductDetailRow> findDetailById(@Param("id") Long id);
 
