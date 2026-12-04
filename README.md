@@ -32,9 +32,10 @@ docker compose up -d      # MySQL, Redis
 | POST | `/api/auth/reissue` | `refreshToken` 쿠키로 액세스 토큰 재발급 (쿠키도 교체) |
 | POST | `/api/auth/logout` | 리프레시 토큰 폐기 + 쿠키 삭제 |
 | GET | `/api/users/me` | 🔒 내 정보 |
-| GET | `/api/users/me/recent-searches` | 🔒 최근 검색어 (최신순 최대 6개). 로그인 상태로 상품을 `keyword` 검색하면 자동 저장 |
+| GET | `/api/users/me/recent-searches` | 🔒 최근 검색어 (최신순 최대 6개). 로그인 상태로 상품을 `keyword` 검색하면 자동 저장 (결과 0건 제외) |
 | DELETE | `/api/users/me/recent-searches?keyword=` | 🔒 최근 검색어 1개 삭제 |
 | DELETE | `/api/users/me/recent-searches` | 🔒 최근 검색어 전체 삭제 |
+| GET | `/api/popular-searches` | 인기 검색어 (최근 24시간, 상위 10개, 5분마다 갱신) |
 | POST | `/api/cart/items` | 🔒 장바구니 담기 (같은 상품이면 **기존 수량에 더해짐**) |
 | GET | `/api/cart` | 🔒 장바구니 조회 (상품 금액 합계 포함) |
 | PATCH | `/api/cart/items/{cartItemId}` | 🔒 수량 변경 (증감이 아니라 **최종값**) |

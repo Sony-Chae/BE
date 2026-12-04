@@ -26,7 +26,7 @@ public interface ProductSpecification {
                     + "- categoryId: 대분류 id(1~11)면 하위 소분류 전체, 소분류 id(101~)면 해당 소분류만 조회 "
                     + "(GET /api/categories 로 id 확인)\n"
                     + "- productGb: 식품 / 축산물\n"
-                    + "- keyword: 상품명 부분 일치. 로그인 상태로 첫 페이지(cursor 없음)를 조회하면 최근 검색어에 저장됩니다\n"
+                    + "- keyword: 상품명 부분 일치. 로그인 상태로 첫 페이지(cursor 없음)를 조회했고 결과가 1건 이상이면 최근 검색어에 저장되고 인기 검색어에 집계됩니다\n"
                     + "- includeSoldOut: 기본 false → 품절(재고 0) 상품 제외. true 면 포함하고 soldOut=true 로 표시\n"
                     + "- discountOnly: true 면 할인 중인 상품만\n"
                     + "- sort: LATEST(기본), PRICE_ASC, PRICE_DESC (할인 중이면 할인가 기준), NAME\n"

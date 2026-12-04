@@ -18,7 +18,7 @@ public interface RecentSearchSpecification {
     @Operation(summary = "최근 검색어 조회",
             description = "최근 검색어를 최신순으로 최대 6개 반환합니다. 6개를 넘으면 가장 오래된 것부터 지워집니다.\n\n"
                     + "- 저장은 별도 API 없이, 로그인 상태에서 GET /api/products 를 keyword 와 함께 첫 페이지(cursor 없음)로 "
-                    + "호출할 때 자동으로 됩니다\n"
+                    + "호출할 때 자동으로 됩니다. 검색 결과가 0건이면 저장하지 않습니다\n"
                     + "- 같은 검색어를 다시 검색하면 맨 앞으로 올라갑니다 (중복 없음)\n"
                     + "- 앞뒤·연속 공백은 정리해서 저장합니다\n"
                     + "- 마지막 검색 후 30일이 지나면 전체가 만료됩니다\n"
