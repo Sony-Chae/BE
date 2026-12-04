@@ -5,12 +5,12 @@ description: SonChae 에 새 REST API(엔드포인트, 컨트롤러, Specificati
 
 # 새 API 추가 절차
 
-CLAUDE.md 의 컨벤션을 따른다. 아래 순서대로 만들고, 마지막에 체크리스트로 검증한다.
+CLAUDE.md 와 `.claude/rules/api-controller.md` 의 컨벤션을 따른다. 아래 순서대로 만들고, 마지막에 체크리스트로 검증한다.
 
 ## 1. URI · 상태 코드 먼저 정하기
 
-작성 전에 사용자에게 한 줄로 보여준다: `POST /api/orders → 201 + Location, body OrderResponse`.
-URI 는 복수형 명사, 상태 코드는 CLAUDE.md 의 표를 따른다.
+작성 전에 사용자에게 한 줄로 보여준다: `POST /api/orders → 201, body OrderResponse`.
+URI 는 복수형 명사, 상태 코드는 `.claude/rules/api-controller.md` 의 표를 따른다.
 
 ## 2. 파일 템플릿 (예: order 도메인)
 
@@ -21,7 +21,7 @@ URI 는 복수형 명사, 상태 코드는 CLAUDE.md 의 표를 따른다.
 public interface OrderSpecification {
 
     @Operation(summary = "주문 생성", description = "장바구니 상품으로 주문을 생성합니다.\n\n- 재고가 부족하면 409")
-    @ApiResponse(responseCode = "201", description = "생성 성공 (Location 헤더에 주문 URI)")
+    @ApiResponse(responseCode = "201", description = "생성 성공")
     @ApiResponse(responseCode = "400", description = "요청 값 오류",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "409", description = "재고 부족 (ORDER409-OUT_OF_STOCK)",
@@ -51,7 +51,7 @@ public class OrderController implements OrderSpecification {
     public ResponseEntity<OrderResponse> createOrder(@LoginUser Long userId,
                                                      @Valid @RequestBody OrderCreateRequest request) {
         OrderResponse response = orderService.create(userId, request);
-        return ResponseEntity.created(URI.create("/api/orders/" + response.orderId())).body(response);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PostMapping("/{orderId}/cancel")
@@ -145,7 +145,7 @@ public enum OrderErrorCode implements BaseCode {
 
 - [ ] 컨트롤러에 `io.swagger` import 가 없다
 - [ ] Specification 에 모든 성공·실패 `@ApiResponse` 와 에러 코드가 있다
-- [ ] 반환 타입이 `ResponseEntity<T>`, 상태 코드가 CLAUDE.md 표와 맞다 (생성 201+Location, body 없음 204)
+- [ ] 반환 타입이 `ResponseEntity<T>`, 상태 코드가 `api-controller.md` 표와 맞다 (생성 201+DTO·Location 없음, 수정 200+DTO, 삭제 204)
 - [ ] URI 에 동사가 없다 (CRUD 로 표현 안 되는 행위 제외)
 - [ ] 서비스에서 DTO/도메인을 `new`·`builder()` 로 직접 만들지 않는다
 - [ ] 실패는 `GeneralException(ErrorCode)` 로만 던진다
