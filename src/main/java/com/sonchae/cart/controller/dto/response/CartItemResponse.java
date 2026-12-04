@@ -17,14 +17,26 @@ public record CartItemResponse(
 
         @Schema(description = "상품 이미지") String imageUrl,
 
-        @Schema(description = "단가 (현재 상품 가격)", example = "2900")
+        @Schema(description = "정가", example = "3200")
+        int price,
+
+        @Schema(description = "할인율(%). 할인 중이 아니면 null", example = "10")
+        Integer discountRate,
+
+        @Schema(description = "할인가 (10원 단위 반올림). 할인 중이 아니면 null", example = "2880")
+        Integer discountedPrice,
+
+        @Schema(description = "실제 적용 단가 = 할인 중이면 할인가, 아니면 정가", example = "2880")
         int unitPrice,
 
         @Schema(description = "수량", example = "2")
         int quantity,
 
-        @Schema(description = "줄 합계 = 단가 × 수량", example = "5800")
+        @Schema(description = "줄 합계 = 적용 단가 × 수량", example = "5760")
         int lineAmount,
+
+        @Schema(description = "줄 정가 합계 = 정가 × 수량", example = "6400")
+        int lineListAmount,
 
         @Schema(description = "현재 재고. 결제 시점에 다시 검증한다", example = "5")
         int stockQuantity,
@@ -38,9 +50,13 @@ public record CartItemResponse(
                 row.productId(),
                 row.productName(),
                 row.imageUrl(),
+                row.price(),
+                row.discountRate(),
+                row.discountedPrice(),
                 row.unitPrice(),
                 row.quantity(),
                 row.unitPrice() * row.quantity(),
+                row.price() * row.quantity(),
                 row.stockQuantity(),
                 row.stockQuantity() < row.quantity());
     }

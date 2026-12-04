@@ -24,12 +24,16 @@ public interface ProductSpecification {
                     + "(GET /api/categories 로 id 확인)\n"
                     + "- productGb: 식품 / 축산물\n"
                     + "- keyword: 상품명 부분 일치\n"
-                    + "- sort: LATEST(기본), PRICE_ASC, PRICE_DESC, NAME\n"
+                    + "- includeSoldOut: 기본 false → 품절(재고 0) 상품 제외. true 면 포함하고 soldOut=true 로 표시\n"
+                    + "- discountOnly: true 면 할인 중인 상품만\n"
+                    + "- sort: LATEST(기본), PRICE_ASC, PRICE_DESC (할인 중이면 할인가 기준), NAME\n"
                     + "- cursor: 첫 요청은 비우고, 이후에는 직전 응답의 nextCursor 를 그대로 넘긴다. "
                     + "hasNext=false 면 마지막 페이지. 필터·정렬을 바꾸면 cursor 를 비우고 처음부터 요청한다.\n"
                     + "- size: 1~100 (기본 20)\n\n"
                     + "총 개수는 GET /api/products/count 로 따로 조회합니다 (스크롤마다 COUNT 를 돌리지 않기 위해).\n\n"
-                    + "가격·재고는 HACCP 원본 데이터에 없어 생성한 더미 값입니다. 재고 0 이면 soldOut=true.")
+                    + "할인: 3일마다 재고 있는 상품 3,000개가 10~20% 무작위로 할인됩니다. 할인 중이면 discountRate·discountedPrice "
+                    + "(1의 자리 반올림)가 채워지고, 아니면 null 입니다.\n\n"
+                    + "가격·재고는 HACCP 원본 데이터에 없어 생성한 더미 값입니다.")
     @ApiResponse(responseCode = "200", description = "성공")
     @ApiResponse(responseCode = "400", description = "검색 조건 오류 (size 범위, productGb·sort 값 등), "
             + "cursor 형식 오류·정렬 불일치 (PRODUCT400-INVALID_CURSOR)",
@@ -39,7 +43,7 @@ public interface ProductSpecification {
     ResponseEntity<CursorResponse<ProductSummaryResponse>> getProducts(ProductSearchRequest request);
 
     @Operation(summary = "상품 개수 조회",
-            description = "목록 조회와 같은 필터(categoryId, productGb, keyword)에 맞는 상품 총 개수를 반환합니다. "
+            description = "목록 조회와 같은 필터(categoryId, productGb, keyword, includeSoldOut, discountOnly)에 맞는 상품 총 개수를 반환합니다. "
                     + "\"총 N개\" 표시용으로, 필터가 바뀔 때만 호출하면 됩니다.")
     @ApiResponse(responseCode = "200", description = "성공")
     @ApiResponse(responseCode = "400", description = "검색 조건 오류 (productGb 값, keyword 길이 등)",
@@ -49,7 +53,8 @@ public interface ProductSpecification {
     ResponseEntity<ProductCountResponse> getProductCount(ProductCountRequest request);
 
     @Operation(summary = "상품 상세 조회",
-            description = "원재료·알레르기·영양성분·제조원 등 상품 상세 정보와 소분류/대분류 카테고리를 함께 반환합니다.")
+            description = "원재료·알레르기·영양성분·제조원 등 상품 상세 정보와 소분류/대분류 카테고리를 함께 반환합니다. "
+                    + "품절 상품도 조회되며(soldOut=true), 할인 중이면 discountRate·discountedPrice 가 채워집니다.")
     @ApiResponse(responseCode = "200", description = "성공")
     @ApiResponse(responseCode = "400", description = "productId 형식 오류",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))

@@ -16,17 +16,20 @@ public record ProductSearchCondition(
         boolean subCategoryOnly,
         String productGb,
         String keyword,
+        boolean includeSoldOut,
+        boolean discountOnly,
         ProductSort sort,
         ProductCursor cursor,
         int limit
 ) {
     public static ProductSearchCondition of(ProductSearchRequest request, boolean subCategoryOnly, ProductCursor cursor) {
         return new ProductSearchCondition(request.categoryId(), subCategoryOnly, request.productGb(),
-                request.keyword(), request.sort(), cursor, request.size() + 1);
+                request.keyword(), request.includeSoldOut(), request.discountOnly(), request.sort(), cursor,
+                request.size() + 1);
     }
 
     public static ProductSearchCondition of(ProductCountRequest request, boolean subCategoryOnly) {
         return new ProductSearchCondition(request.categoryId(), subCategoryOnly, request.productGb(),
-                request.keyword(), null, null, 0);
+                request.keyword(), request.includeSoldOut(), request.discountOnly(), null, null, 0);
     }
 }

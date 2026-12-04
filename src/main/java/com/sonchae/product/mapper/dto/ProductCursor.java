@@ -11,7 +11,7 @@ import java.util.Base64;
  * 클라이언트에는 "SORT:id:정렬값" 을 Base64URL 로 감싼 불투명 문자열로 내보낸다.
  * 정렬을 바꿨는데 이전 커서를 보내면 다른 정렬 키로 해석되므로 sort 까지 넣어 검증한다.
  *
- * @param price LATEST·NAME 에서는 null
+ * @param price 실제 판매가(할인가 우선). LATEST·NAME 에서는 null
  * @param name  NAME 정렬에서만 사용
  */
 public record ProductCursor(ProductSort sort, Long id, Integer price, String name) {
@@ -21,7 +21,7 @@ public record ProductCursor(ProductSort sort, Long id, Integer price, String nam
     public static ProductCursor from(ProductSummaryRow last, ProductSort sort) {
         return switch (sort) {
             case LATEST -> new ProductCursor(sort, last.getId(), null, null);
-            case PRICE_ASC, PRICE_DESC -> new ProductCursor(sort, last.getId(), last.getPrice(), null);
+            case PRICE_ASC, PRICE_DESC -> new ProductCursor(sort, last.getId(), last.getSalePrice(), null);
             case NAME -> new ProductCursor(sort, last.getId(), null, last.getName());
         };
     }

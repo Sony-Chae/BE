@@ -20,6 +20,12 @@ public record ProductSearchRequest(
         @Size(max = 50, message = "keyword 는 50자 이하로 입력해주세요.")
         String keyword,
 
+        @Schema(description = "품절 상품 포함 여부. 기본 false (재고 있는 상품만)", example = "false", defaultValue = "false")
+        Boolean includeSoldOut,
+
+        @Schema(description = "할인 중인 상품만 조회", example = "false", defaultValue = "false")
+        Boolean discountOnly,
+
         @Schema(description = "정렬", example = "LATEST", defaultValue = "LATEST")
         ProductSort sort,
 
@@ -36,6 +42,8 @@ public record ProductSearchRequest(
         if (sort == null) sort = ProductSort.LATEST;
         if (size == null) size = 20;
         if (keyword != null && keyword.isBlank()) keyword = null;
+        if (includeSoldOut == null) includeSoldOut = false;
+        if (discountOnly == null) discountOnly = false;
         if (cursor != null && cursor.isBlank()) cursor = null;
     }
 }

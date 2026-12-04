@@ -3,7 +3,21 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sonchae.product.mapper.ProductMapper">
 
-    <!-- 목록·개수 공통 필터. 대분류면 s.parent_id, 소분류면 p.category_id 로 거른다 -->
+    <!-- 목록·개수 공통 FROM. 필터가 재고·할인을 보므로 둘 다 같은 조인을 쓴다 -->
+    <sql id="searchFrom">
+        FROM product p
+        JOIN category s ON s.id = p.category_id
+        LEFT JOIN stock st ON st.product_id = p.id
+        LEFT JOIN product_discount d ON d.product_id = p.id
+    </sql>
+
+    <!-- 실제 판매가 (할인 중이면 할인가). 가격 정렬·커서 비교 기준 -->
+    <sql id="salePrice">COALESCE(d.discounted_price, p.price)</sql>
+
+    <!--
+        목록·개수 공통 필터. 대분류면 s.parent_id, 소분류면 p.category_id 로 거른다.
+        품절(재고 0 또는 재고 행 없음)은 기본 제외. st.quantity > 0 은 LEFT JOIN 의 NULL 도 걸러낸다
+    -->
     <sql id="searchFilter">
         <if test="categoryId != null">
             <choose>
@@ -13,6 +27,8 @@
         </if>
         <if test="productGb != null">AND p.product_gb = #{productGb}</if>
         <if test="keyword != null">AND p.name LIKE CONCAT('%', #{keyword}, '%')</if>
+        <if test="!includeSoldOut">AND st.quantity &gt; 0</if>
+        <if test="discountOnly">AND d.product_id IS NOT NULL</if>
     </sql>
 
     <!--
@@ -21,20 +37,21 @@
         limit 은 size + 1 이고, 1건 더 오면 다음 페이지가 있다고 본다.
     -->
     <select id="search" resultType="com.sonchae.product.mapper.dto.ProductSummaryRow">
-        SELECT p.id, p.name, p.price, COALESCE(st.quantity, 0) AS stock_quantity, p.image_url, p.product_gb,
+        SELECT p.id, p.name, p.price, d.discount_rate, d.discounted_price,
+               COALESCE(st.quantity, 0) AS stock_quantity, p.image_url, p.product_gb,
                p.category_id, s.name AS category_name
-        FROM product p
-        JOIN category s ON s.id = p.category_id
-        LEFT JOIN stock st ON st.product_id = p.id
+        <include refid="searchFrom"/>
         <where>
             <include refid="searchFilter"/>
             <if test="cursor != null">
                 <choose>
                     <when test="sort.name() == 'PRICE_ASC'">
-                        AND (p.price &gt; #{cursor.price} OR (p.price = #{cursor.price} AND p.id &lt; #{cursor.id}))
+                        AND (<include refid="salePrice"/> &gt; #{cursor.price}
+                             OR (<include refid="salePrice"/> = #{cursor.price} AND p.id &lt; #{cursor.id}))
                     </when>
                     <when test="sort.name() == 'PRICE_DESC'">
-                        AND (p.price &lt; #{cursor.price} OR (p.price = #{cursor.price} AND p.id &lt; #{cursor.id}))
+                        AND (<include refid="salePrice"/> &lt; #{cursor.price}
+                             OR (<include refid="salePrice"/> = #{cursor.price} AND p.id &lt; #{cursor.id}))
                     </when>
                     <when test="sort.name() == 'NAME'">
                         AND (p.name &gt; #{cursor.name} OR (p.name = #{cursor.name} AND p.id &lt; #{cursor.id}))
@@ -45,8 +62,8 @@
         </where>
         ORDER BY
         <choose>
-            <when test="sort.name() == 'PRICE_ASC'">p.price ASC, p.id DESC</when>
-            <when test="sort.name() == 'PRICE_DESC'">p.price DESC, p.id DESC</when>
+            <when test="sort.name() == 'PRICE_ASC'"><include refid="salePrice"/> ASC, p.id DESC</when>
+            <when test="sort.name() == 'PRICE_DESC'"><include refid="salePrice"/> DESC, p.id DESC</when>
             <when test="sort.name() == 'NAME'">p.name ASC, p.id DESC</when>
             <otherwise>p.id DESC</otherwise>
         </choose>
@@ -55,8 +72,7 @@
 
     <select id="countBySearch" resultType="long">
         SELECT COUNT(*)
-        FROM product p
-        JOIN category s ON s.id = p.category_id
+        <include refid="searchFrom"/>
         <where>
             <include refid="searchFilter"/>
         </where>
@@ -67,11 +83,12 @@
                p.category_id, s.name AS category_name,
                b.id AS parent_category_id, b.name AS parent_category_name,
                p.manufacturer, p.seller, p.capacity, p.allergy, p.raw_materials, p.nutrient,
-               p.image_url, p.meta_image_url, p.created_at
+               p.image_url, p.meta_image_url, p.created_at, d.discount_rate, d.discounted_price
         FROM product p
         JOIN category s ON s.id = p.category_id
         JOIN category b ON b.id = s.parent_id
         LEFT JOIN stock st ON st.product_id = p.id
+        LEFT JOIN product_discount d ON d.product_id = p.id
         WHERE p.id = #{id}
     </select>
 

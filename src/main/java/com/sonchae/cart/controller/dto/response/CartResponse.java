@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 /**
- * 장바구니 전체. 합계는 상품 금액만이고 배송비·쿠폰 할인은 주문서에서 계산한다
+ * 장바구니 전체. 합계는 상품 금액(상품 할인 반영)만이고 배송비·쿠폰 할인은 주문서에서 계산한다
  * (장바구니는 아직 어떤 쿠폰을 쓸지 모르는 단계다).
  */
 @Schema(description = "장바구니")
@@ -17,12 +17,19 @@ public record CartResponse(
         @Schema(description = "담은 항목 수", example = "2")
         int itemCount,
 
-        @Schema(description = "상품 금액 합계. 배송비·할인 전", example = "11600")
+        @Schema(description = "정가 합계", example = "12000")
+        int listAmount,
+
+        @Schema(description = "상품 할인 합계 = 정가 합계 - 상품 금액 합계", example = "400")
+        int productDiscountAmount,
+
+        @Schema(description = "상품 금액 합계 (상품 할인 반영). 배송비·쿠폰 할인 전", example = "11600")
         int itemsAmount
 ) {
     public static CartResponse from(List<CartItemRow> rows) {
         List<CartItemResponse> items = rows.stream().map(CartItemResponse::from).toList();
+        int listAmount = items.stream().mapToInt(CartItemResponse::lineListAmount).sum();
         int itemsAmount = items.stream().mapToInt(CartItemResponse::lineAmount).sum();
-        return new CartResponse(items, items.size(), itemsAmount);
+        return new CartResponse(items, items.size(), listAmount, listAmount - itemsAmount, itemsAmount);
     }
 }

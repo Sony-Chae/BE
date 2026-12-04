@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.product.mapper.ProductDiscountMapper">
+
+    <!--
+        시각이 아니라 날짜로 비교한다. 자정 스케줄이 몇 ms 일찍 돌아도 하루 밀리지 않게.
+        CURDATE() 는 DB 세션 타임존 (컨테이너 TZ=Asia/Seoul).
+    -->
+    <select id="isRotationDue" resultType="boolean">
+        SELECT COALESCE(DATE(MAX(started_at)) &lt;= CURDATE() - INTERVAL #{periodDays} DAY, TRUE)
+        FROM product_discount
+    </select>
+
+    <!-- 직전 회차 상품은 빼고 뽑아 매번 다른 상품이 할인되게 한다. 품절 상품은 할인 대상에서 제외 -->
+    <select id="findRotationCandidates" resultType="com.sonchae.product.mapper.dto.ProductPriceRow">
+        SELECT p.id, p.price
+        FROM product p
+        JOIN stock st ON st.product_id = p.id
+        WHERE st.quantity &gt; 0
+          AND NOT EXISTS (SELECT 1 FROM product_discount d WHERE d.product_id = p.id)
+        ORDER BY RAND()
+        LIMIT #{limit}
+    </select>
+
+    <delete id="deleteAll">
+        DELETE FROM product_discount
+    </delete>
+
+    <insert id="insertAll">
+        INSERT INTO product_discount (product_id, discount_rate, discounted_price) VALUES
+        <foreach collection="discounts" item="d" separator=",">
+            (#{d.productId}, #{d.discountRate}, #{d.discountedPrice})
+        </foreach>
+    </insert>
+</mapper>
