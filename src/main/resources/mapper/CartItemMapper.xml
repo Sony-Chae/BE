@@ -34,10 +34,17 @@
         WHERE s.product_id = #{productId}
     </select>
 
+    <!--
+      uk_cart_user_product(user_id, product_id) 충돌 시 INSERT 대신 UPDATE 로 전환된다.
+      quantity = 테이블의 현재 값, new.quantity = 이번 요청 수량 → 더해서 누적한다.
+      조회 후 분기하면 쿼리가 2번이고 그 사이 다른 요청이 끼면 둘 다 INSERT 를 시도한다.
+      (VALUES(col) 은 MySQL 8.0.20 부터 deprecated — 행 별칭 new 를 쓴다.
+       별칭을 쓰면 오른쪽 quantity 가 모호해지므로 cart_item.quantity 로 한정한다)
+    -->
     <insert id="upsert" parameterType="com.sonchae.cart.domain.CartItem">
         INSERT INTO cart_item (user_id, product_id, quantity)
-        VALUES (#{userId}, #{productId}, #{quantity})
-        ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity)
+        VALUES (#{userId}, #{productId}, #{quantity}) AS new
+        ON DUPLICATE KEY UPDATE quantity = cart_item.quantity + new.quantity
     </insert>
 
     <select id="findByUserAndProduct" resultType="com.sonchae.cart.mapper.dto.CartItemRow">
