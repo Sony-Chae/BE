@@ -32,13 +32,13 @@ com.sonchae.{domain}
 - 내 리소스는 `/me`: `/api/users/me`, `/api/users/me/orders`.
 - CRUD 로 표현이 안 되는 행위만 동사형 하위 경로 허용 (`/api/auth/reissue`, `/api/orders/{orderId}/cancel`) 이고 POST.
 - 경로는 kebab-case, 쿼리 파라미터·JSON 필드는 camelCase. 경로 변수는 `{도메인}Id`.
-- 필터·정렬·페이징은 쿼리 파라미터 (`?categoryId=&sort=&page=&size=`), 요청 DTO 는 `@ParameterObject @Valid @ModelAttribute`.
+- 필터·정렬·페이징은 쿼리 파라미터 (`?categoryId=&sort=&cursor=&size=`), 요청 DTO 는 `@ParameterObject @Valid @ModelAttribute`.
 
 ## Service · DTO 변환 (정적 팩토리 메서드)
 
 - 서비스에서 DTO·도메인 객체를 만들 때 `new` 나 `builder()` 를 직접 쓰지 않고 **해당 클래스의 정적 팩토리 메서드**를 호출한다.
   - 하나에서 변환: `from(source)` — `UserResponse.from(user)`, 스트림은 `.map(ProductSummaryResponse::from)`
-  - 여러 값 조합: `of(a, b, ...)` — `PageResponse.of(content, page, size, total)`
+  - 여러 값 조합: `of(a, b, ...)` — `CursorResponse.of(content, nextCursor)`
   - 의미 있는 생성: 의도가 드러나는 이름 — `User.createKakaoUser(kakaoUser)`, `Order.create(userId, items)`
   - 요청 DTO → 도메인/조건 객체 변환은 요청 DTO 의 `toXxx()` 또는 대상의 `from(request)`.
 - 응답 DTO 는 `controller/dto/response` 의 record 이고 `@Schema(description, example)` 로 문서화한다.

@@ -1,7 +1,9 @@
 package com.sonchae.product.controller;
 
-import com.sonchae.global.common.PageResponse;
+import com.sonchae.global.common.CursorResponse;
+import com.sonchae.product.controller.dto.request.ProductCountRequest;
 import com.sonchae.product.controller.dto.request.ProductSearchRequest;
+import com.sonchae.product.controller.dto.response.ProductCountResponse;
 import com.sonchae.product.controller.dto.response.ProductDetailResponse;
 import com.sonchae.product.controller.dto.response.ProductSummaryResponse;
 import com.sonchae.product.controller.specification.ProductSpecification;
@@ -24,9 +26,15 @@ public class ProductController implements ProductSpecification {
     private final ProductService productService;
 
     @GetMapping
-    public ResponseEntity<PageResponse<ProductSummaryResponse>> getProducts(
+    public ResponseEntity<CursorResponse<ProductSummaryResponse>> getProducts(
             @ParameterObject @Valid @ModelAttribute ProductSearchRequest request) {
         return ResponseEntity.ok(productService.search(request));
+    }
+
+    @GetMapping("/count")
+    public ResponseEntity<ProductCountResponse> getProductCount(
+            @ParameterObject @Valid @ModelAttribute ProductCountRequest request) {
+        return ResponseEntity.ok(productService.count(request));
     }
 
     @GetMapping("/{productId}")

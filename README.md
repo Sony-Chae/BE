@@ -23,7 +23,8 @@ docker compose up -d      # MySQL, Redis
 | Method | URI | 설명 |
 |---|---|---|
 | GET | `/api/categories` | 카테고리 트리 (대분류 + 소분류 + 상품 수) |
-| GET | `/api/products` | 상품 목록 (`categoryId`, `productGb`, `keyword`, `sort`, `page`, `size`) |
+| GET | `/api/products` | 상품 목록 무한스크롤 (`categoryId`, `productGb`, `keyword`, `sort`, `cursor`, `size`) |
+| GET | `/api/products/count` | 상품 총 개수 (`categoryId`, `productGb`, `keyword`) |
 | GET | `/api/products/{productId}` | 상품 상세 |
 | GET | `/ping` | Redis 연결 확인 (세팅 확인용) |
 | POST | `/api/auth/kakao` | 카카오 인가 코드로 로그인 (첫 로그인 시 자동 가입) |
@@ -178,7 +179,7 @@ global/
 │   ├─ jwt/                     JwtProvider(발급·검증), JwtAuthenticationFilter, JwtProperties
 │   └─ handler/                 401 EntryPoint, 403 AccessDeniedHandler
 ├─ common/
-│   └─ PageResponse.java        페이지 응답 공통 형식
+│   └─ CursorResponse.java      무한스크롤 목록 응답 공통 형식 (content, nextCursor, hasNext)
 └─ payload/
     ├─ code/
     │   ├─ BaseCode.java        에러 코드 인터페이스 (httpStatus, code, message)

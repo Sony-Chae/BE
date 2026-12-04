@@ -1,8 +1,10 @@
 package com.sonchae.product.controller.specification;
 
-import com.sonchae.global.common.PageResponse;
+import com.sonchae.global.common.CursorResponse;
 import com.sonchae.global.payload.code.ReasonDTO;
+import com.sonchae.product.controller.dto.request.ProductCountRequest;
 import com.sonchae.product.controller.dto.request.ProductSearchRequest;
+import com.sonchae.product.controller.dto.response.ProductCountResponse;
 import com.sonchae.product.controller.dto.response.ProductDetailResponse;
 import com.sonchae.product.controller.dto.response.ProductSummaryResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,21 +18,35 @@ import org.springframework.http.ResponseEntity;
 @Tag(name = "상품", description = "상품 목록·상세 조회 API")
 public interface ProductSpecification {
 
-    @Operation(summary = "상품 목록 조회",
-            description = "카테고리·식품/축산물 구분·상품명 검색어로 필터링하고 정렬, 페이징(offset)합니다. 모든 조건은 선택입니다.\n\n"
+    @Operation(summary = "상품 목록 조회 (무한스크롤)",
+            description = "카테고리·식품/축산물 구분·상품명 검색어로 필터링하고 정렬해서 커서 기반으로 이어 조회합니다. 모든 조건은 선택입니다.\n\n"
                     + "- categoryId: 대분류 id(1~11)면 하위 소분류 전체, 소분류 id(101~)면 해당 소분류만 조회 "
                     + "(GET /api/categories 로 id 확인)\n"
                     + "- productGb: 식품 / 축산물\n"
                     + "- keyword: 상품명 부분 일치\n"
                     + "- sort: LATEST(기본), PRICE_ASC, PRICE_DESC, NAME\n"
-                    + "- page: 0부터 시작, size: 1~100 (기본 20)\n\n"
+                    + "- cursor: 첫 요청은 비우고, 이후에는 직전 응답의 nextCursor 를 그대로 넘긴다. "
+                    + "hasNext=false 면 마지막 페이지. 필터·정렬을 바꾸면 cursor 를 비우고 처음부터 요청한다.\n"
+                    + "- size: 1~100 (기본 20)\n\n"
+                    + "총 개수는 GET /api/products/count 로 따로 조회합니다 (스크롤마다 COUNT 를 돌리지 않기 위해).\n\n"
                     + "가격·재고는 HACCP 원본 데이터에 없어 생성한 더미 값입니다. 재고 0 이면 soldOut=true.")
     @ApiResponse(responseCode = "200", description = "성공")
-    @ApiResponse(responseCode = "400", description = "검색 조건 오류 (size 범위, productGb·sort 값 등)",
+    @ApiResponse(responseCode = "400", description = "검색 조건 오류 (size 범위, productGb·sort 값 등), "
+            + "cursor 형식 오류·정렬 불일치 (PRODUCT400-INVALID_CURSOR)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "404", description = "존재하지 않는 카테고리 (CATEGORY404-NOT_FOUND)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
-    ResponseEntity<PageResponse<ProductSummaryResponse>> getProducts(ProductSearchRequest request);
+    ResponseEntity<CursorResponse<ProductSummaryResponse>> getProducts(ProductSearchRequest request);
+
+    @Operation(summary = "상품 개수 조회",
+            description = "목록 조회와 같은 필터(categoryId, productGb, keyword)에 맞는 상품 총 개수를 반환합니다. "
+                    + "\"총 N개\" 표시용으로, 필터가 바뀔 때만 호출하면 됩니다.")
+    @ApiResponse(responseCode = "200", description = "성공")
+    @ApiResponse(responseCode = "400", description = "검색 조건 오류 (productGb 값, keyword 길이 등)",
+            content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
+    @ApiResponse(responseCode = "404", description = "존재하지 않는 카테고리 (CATEGORY404-NOT_FOUND)",
+            content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
+    ResponseEntity<ProductCountResponse> getProductCount(ProductCountRequest request);
 
     @Operation(summary = "상품 상세 조회",
             description = "원재료·알레르기·영양성분·제조원 등 상품 상세 정보와 소분류/대분류 카테고리를 함께 반환합니다.")

@@ -1,15 +1,18 @@
 package com.sonchae.product.service;
 
-import com.sonchae.category.domain.Category;
 import com.sonchae.category.service.CategoryService;
-import com.sonchae.global.common.PageResponse;
+import com.sonchae.global.common.CursorResponse;
 import com.sonchae.global.payload.code.error.ProductErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
-import com.sonchae.product.controller.dto.response.ProductDetailResponse;
+import com.sonchae.product.controller.dto.request.ProductCountRequest;
 import com.sonchae.product.controller.dto.request.ProductSearchRequest;
+import com.sonchae.product.controller.dto.response.ProductCountResponse;
+import com.sonchae.product.controller.dto.response.ProductDetailResponse;
 import com.sonchae.product.controller.dto.response.ProductSummaryResponse;
 import com.sonchae.product.mapper.ProductMapper;
+import com.sonchae.product.mapper.dto.ProductCursor;
 import com.sonchae.product.mapper.dto.ProductSearchCondition;
+import com.sonchae.product.mapper.dto.ProductSummaryRow;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -23,23 +26,34 @@ public class ProductService {
     private final ProductMapper productMapper;
     private final CategoryService categoryService;
 
-    public PageResponse<ProductSummaryResponse> search(ProductSearchRequest request) {
-        boolean subCategoryOnly = false;
-        if (request.categoryId() != null) {
-            Category category = categoryService.getCategory(request.categoryId()); // 없으면 404
-            subCategoryOnly = category.getDepth() == 2;
-        }
-        ProductSearchCondition condition = ProductSearchCondition.of(request, subCategoryOnly);
+    /** 무한스크롤 목록. size + 1 건을 조회해서 1건 더 오면 다음 페이지가 있다고 본다 (COUNT 쿼리 없음). */
+    public CursorResponse<ProductSummaryResponse> search(ProductSearchRequest request) {
+        ProductCursor cursor = request.cursor() == null ? null : ProductCursor.decode(request.cursor(), request.sort());
+        ProductSearchCondition condition =
+                ProductSearchCondition.of(request, isSubCategory(request.categoryId()), cursor);
 
-        long total = productMapper.countBySearch(condition);
-        List<ProductSummaryResponse> content = total == 0 ? List.of()
-                : productMapper.search(condition).stream().map(ProductSummaryResponse::from).toList();
-        return PageResponse.of(content, request.page(), request.size(), total);
+        List<ProductSummaryRow> rows = productMapper.search(condition);
+        boolean hasNext = rows.size() > request.size();
+        List<ProductSummaryRow> page = hasNext ? rows.subList(0, request.size()) : rows;
+
+        String nextCursor = hasNext ? ProductCursor.from(page.getLast(), request.sort()).encode() : null;
+        return CursorResponse.of(page.stream().map(ProductSummaryResponse::from).toList(), nextCursor);
+    }
+
+    /** 목록과 같은 필터의 총 개수. 필터가 바뀔 때만 호출하도록 목록 API 와 분리했다. */
+    public ProductCountResponse count(ProductCountRequest request) {
+        ProductSearchCondition condition = ProductSearchCondition.of(request, isSubCategory(request.categoryId()));
+        return ProductCountResponse.from(productMapper.countBySearch(condition));
     }
 
     public ProductDetailResponse getProduct(Long id) {
         return productMapper.findDetailById(id)
                 .map(ProductDetailResponse::from)
                 .orElseThrow(() -> new GeneralException(ProductErrorCode._PRODUCT_NOT_FOUND));
+    }
+
+    /** 소분류(depth 2)면 category_id 로, 대분류면 parent_id 로 거른다. 없는 카테고리는 404. */
+    private boolean isSubCategory(Long categoryId) {
+        return categoryId != null && categoryService.getCategory(categoryId).getDepth() == 2;
     }
 }
