@@ -5,7 +5,6 @@ import com.sonchae.cart.controller.dto.request.CartItemQuantityRequest;
 import com.sonchae.cart.controller.dto.response.CartResponse;
 import com.sonchae.cart.domain.CartItem;
 import com.sonchae.cart.mapper.CartItemMapper;
-import com.sonchae.cart.mapper.dto.CartAddTarget;
 import com.sonchae.cart.mapper.dto.CartItemRow;
 import com.sonchae.global.payload.code.error.CartErrorCode;
 import com.sonchae.global.payload.code.error.ProductErrorCode;
@@ -33,10 +32,11 @@ public class CartService {
      */
     @Transactional
     public CartResponse add(Long userId, CartItemAddRequest request) {
-        CartAddTarget target = cartItemMapper.findAddTarget(userId, request.productId())
+        int stockQuantity = cartItemMapper.findStockQuantity(request.productId())
                 .orElseThrow(() -> new GeneralException(ProductErrorCode._PRODUCT_NOT_FOUND));
 
-        if (!target.canAdd(request.quantity())) {
+        // 이미 담은 수량은 더하지 않고 요청 수량만 검증한다.
+        if (stockQuantity < request.quantity()) {
             throw new GeneralException(StockErrorCode._OUT_OF_STOCK);
         }
 

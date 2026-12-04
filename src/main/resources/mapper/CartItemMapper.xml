@@ -15,17 +15,15 @@
     </sql>
 
     <!--
-      stock 은 product 와 1:1 이므로 stock 행이 없으면 그런 상품이 없는 것으로 본다.
-      LEFT JOIN cart_item 으로 "이미 담은 수량" 을 같이 읽어 쿼리를 한 번으로 줄인다.
+      담기 전 검증. stock 은 product 와 1:1 이므로 행이 없으면 그런 상품이 없는 것으로 본다.
+      이미 담은 수량은 보지 않는다 - 담기는 '요청 수량 <= 재고' 만 본다.
+      누적 합계로 막으면 상품 상세 페이지가 장바구니를 알아야 하는데,
+      초과 상태(INSUFFICIENT)는 담은 뒤 재고가 줄어도 생기므로 막아도 완전하지 않다.
     -->
-    <select id="findAddTarget" resultType="com.sonchae.cart.mapper.dto.CartAddTarget">
-        SELECT s.quantity               AS stock_quantity,
-               COALESCE(c.quantity, 0)  AS cart_quantity
-        FROM stock s
-                 LEFT JOIN cart_item c
-                           ON c.product_id = s.product_id
-                               AND c.user_id = #{userId}
-        WHERE s.product_id = #{productId}
+    <select id="findStockQuantity" resultType="java.lang.Integer">
+        SELECT quantity
+        FROM stock
+        WHERE product_id = #{productId}
     </select>
 
     <!--
