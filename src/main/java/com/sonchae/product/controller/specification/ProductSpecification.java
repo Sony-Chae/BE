@@ -4,8 +4,10 @@ import com.sonchae.global.common.CursorResponse;
 import com.sonchae.global.payload.code.ReasonDTO;
 import com.sonchae.product.controller.dto.request.ProductCountRequest;
 import com.sonchae.product.controller.dto.request.ProductSearchRequest;
+import com.sonchae.product.controller.dto.request.ProductSuggestionRequest;
 import com.sonchae.product.controller.dto.response.ProductCountResponse;
 import com.sonchae.product.controller.dto.response.ProductDetailResponse;
+import com.sonchae.product.controller.dto.response.ProductSuggestionResponse;
 import com.sonchae.product.controller.dto.response.ProductSummaryResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -13,6 +15,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 
 @Tag(name = "상품", description = "상품 목록·상세 조회 API")
@@ -52,6 +55,18 @@ public interface ProductSpecification {
     @ApiResponse(responseCode = "404", description = "존재하지 않는 카테고리 (CATEGORY404-NOT_FOUND)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     ResponseEntity<ProductCountResponse> getProductCount(ProductCountRequest request);
+
+    @Operation(summary = "검색어 자동완성",
+            description = "입력 중인 검색어가 상품명에 들어간 상품을 (상품명, 소분류 카테고리) 단위로 최대 5개 반환합니다.\n\n"
+                    + "- 품절 상품 제외, 같은 소분류의 같은 이름은 1건으로 합침\n"
+                    + "- 입력어로 시작하는 이름 먼저, 그다음 짧은 이름 순\n"
+                    + "- 프론트에서 디바운스(200~300ms) 후 호출하고, 항목을 고르면 name 으로 GET /api/products?keyword= 검색\n"
+                    + "- 최근 검색어에는 저장하지 않습니다\n"
+                    + "- 결과가 없으면 빈 배열")
+    @ApiResponse(responseCode = "200", description = "성공")
+    @ApiResponse(responseCode = "400", description = "keyword 누락·빈 값·50자 초과",
+            content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
+    ResponseEntity<List<ProductSuggestionResponse>> getSuggestions(ProductSuggestionRequest request);
 
     @Operation(summary = "상품 상세 조회",
             description = "원재료·알레르기·영양성분·제조원 등 상품 상세 정보와 소분류/대분류 카테고리를 함께 반환합니다. "

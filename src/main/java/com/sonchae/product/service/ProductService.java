@@ -4,10 +4,13 @@ import com.sonchae.category.service.CategoryService;
 import com.sonchae.global.common.CursorResponse;
 import com.sonchae.global.payload.code.error.ProductErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
+import com.sonchae.global.util.LikeEscaper;
 import com.sonchae.product.controller.dto.request.ProductCountRequest;
 import com.sonchae.product.controller.dto.request.ProductSearchRequest;
+import com.sonchae.product.controller.dto.request.ProductSuggestionRequest;
 import com.sonchae.product.controller.dto.response.ProductCountResponse;
 import com.sonchae.product.controller.dto.response.ProductDetailResponse;
+import com.sonchae.product.controller.dto.response.ProductSuggestionResponse;
 import com.sonchae.product.controller.dto.response.ProductSummaryResponse;
 import com.sonchae.product.mapper.ProductMapper;
 import com.sonchae.product.mapper.dto.ProductCursor;
@@ -27,6 +30,8 @@ public class ProductService {
     private final ProductMapper productMapper;
     private final CategoryService categoryService;
     private final RecentSearchService recentSearchService;
+
+    private static final int SUGGESTION_LIMIT = 5;
 
     /**
      * 무한스크롤 목록. size + 1 건을 조회해서 1건 더 오면 다음 페이지가 있다고 본다 (COUNT 쿼리 없음).
@@ -54,6 +59,13 @@ public class ProductService {
     public ProductCountResponse count(ProductCountRequest request) {
         ProductSearchCondition condition = ProductSearchCondition.of(request, isSubCategory(request.categoryId()));
         return ProductCountResponse.from(productMapper.countBySearch(condition));
+    }
+
+    /** 검색어 자동완성 (입력 중 호출되므로 최근 검색어에는 남기지 않는다). */
+    public List<ProductSuggestionResponse> suggest(ProductSuggestionRequest request) {
+        return productMapper.findSuggestions(LikeEscaper.escape(request.keyword()), SUGGESTION_LIMIT).stream()
+                .map(ProductSuggestionResponse::from)
+                .toList();
     }
 
     public ProductDetailResponse getProduct(Long id) {

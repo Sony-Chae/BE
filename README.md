@@ -25,6 +25,7 @@ docker compose up -d      # MySQL, Redis
 | GET | `/api/categories` | 카테고리 트리 (대분류 + 소분류 + 상품 수) |
 | GET | `/api/products` | 상품 목록 무한스크롤 (`categoryId`, `productGb`, `keyword`, `includeSoldOut`, `discountOnly`, `sort`, `cursor`, `size`). 품절 기본 제외 |
 | GET | `/api/products/count` | 상품 총 개수 (목록과 같은 필터) |
+| GET | `/api/products/suggestions` | 검색어 자동완성 (`keyword`). 품절 제외, 상품명·카테고리 최대 5개 |
 | GET | `/api/products/{productId}` | 상품 상세 |
 | GET | `/ping` | Redis 연결 확인 (세팅 확인용) |
 | POST | `/api/auth/kakao` | 카카오 인가 코드로 로그인 (첫 로그인 시 자동 가입) |

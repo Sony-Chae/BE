@@ -4,12 +4,15 @@ import com.sonchae.global.common.CursorResponse;
 import com.sonchae.global.security.LoginUser;
 import com.sonchae.product.controller.dto.request.ProductCountRequest;
 import com.sonchae.product.controller.dto.request.ProductSearchRequest;
+import com.sonchae.product.controller.dto.request.ProductSuggestionRequest;
 import com.sonchae.product.controller.dto.response.ProductCountResponse;
 import com.sonchae.product.controller.dto.response.ProductDetailResponse;
+import com.sonchae.product.controller.dto.response.ProductSuggestionResponse;
 import com.sonchae.product.controller.dto.response.ProductSummaryResponse;
 import com.sonchae.product.controller.specification.ProductSpecification;
 import com.sonchae.product.service.ProductService;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
@@ -37,6 +40,12 @@ public class ProductController implements ProductSpecification {
     public ResponseEntity<ProductCountResponse> getProductCount(
             @ParameterObject @Valid @ModelAttribute ProductCountRequest request) {
         return ResponseEntity.ok(productService.count(request));
+    }
+
+    @GetMapping("/suggestions")
+    public ResponseEntity<List<ProductSuggestionResponse>> getSuggestions(
+            @ParameterObject @Valid @ModelAttribute ProductSuggestionRequest request) {
+        return ResponseEntity.ok(productService.suggest(request));
     }
 
     @GetMapping("/{productId}")

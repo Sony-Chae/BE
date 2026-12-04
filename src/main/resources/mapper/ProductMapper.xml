@@ -26,6 +26,7 @@
             </choose>
         </if>
         <if test="productGb != null">AND p.product_gb = #{productGb}</if>
+        <!-- keyword 는 ProductSearchCondition 에서 LikeEscaper 로 %, _ 를 이스케이프해 둔 값 -->
         <if test="keyword != null">AND p.name LIKE CONCAT('%', #{keyword}, '%')</if>
         <if test="!includeSoldOut">AND st.quantity &gt; 0</if>
         <if test="discountOnly">AND d.product_id IS NOT NULL</if>
@@ -76,6 +77,22 @@
         <where>
             <include refid="searchFilter"/>
         </where>
+    </select>
+
+    <!--
+        검색어 자동완성. 재고 있는 상품만, (상품명, 소분류) 로 묶어 중복을 없앤다.
+        입력어로 "시작하는" 이름을 먼저, 그다음 짧은 이름 순. keyword 는 서비스에서 %, _ 를 이스케이프해서 넘긴다
+    -->
+    <select id="findSuggestions" resultType="com.sonchae.product.mapper.dto.ProductSuggestionRow">
+        SELECT p.name, p.category_id, s.name AS category_name
+        FROM product p
+        JOIN category s ON s.id = p.category_id
+        JOIN stock st ON st.product_id = p.id
+        WHERE st.quantity &gt; 0
+          AND p.name LIKE CONCAT('%', #{keyword}, '%')
+        GROUP BY p.name, p.category_id, s.name
+        ORDER BY (p.name LIKE CONCAT(#{keyword}, '%')) DESC, CHAR_LENGTH(p.name), p.name, p.category_id
+        LIMIT #{limit}
     </select>
 
     <select id="findDetailById" resultType="com.sonchae.product.mapper.dto.ProductDetailRow">
