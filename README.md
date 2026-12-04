@@ -30,6 +30,10 @@ docker compose up -d      # MySQL, Redis
 | POST | `/api/auth/reissue` | `refreshToken` 쿠키로 액세스 토큰 재발급 (쿠키도 교체) |
 | POST | `/api/auth/logout` | 리프레시 토큰 폐기 + 쿠키 삭제 |
 | GET | `/api/users/me` | 🔒 내 정보 |
+| POST | `/api/cart/items` | 🔒 장바구니 담기 (같은 상품이면 **기존 수량에 더해짐**) |
+| GET | `/api/cart` | 🔒 장바구니 조회 (상품 금액 합계 포함) |
+| PATCH | `/api/cart/items/{cartItemId}` | 🔒 수량 변경 (증감이 아니라 **최종값**) |
+| DELETE | `/api/cart/items/{cartItemId}` | 🔒 장바구니 상품 삭제 |
 | POST | `/dev/tokens?count=N` | 부하 테스트용 더미 회원 + 액세스 토큰 일괄 발급 (**loadtest 프로필 전용**) |
 
 🔒 는 `Authorization: Bearer {accessToken}` 이 필요합니다. 자세한 파라미터와 응답은 Swagger 를 봅니다.

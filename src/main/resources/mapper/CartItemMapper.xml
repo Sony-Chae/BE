@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.cart.mapper.CartItemMapper">
+
+    <!-- 장바구니 한 줄에 필요한 컬럼. 상품명·단가·재고는 조인한 현재 값이다 (주문 시점 스냅샷은 order_item 쪽) -->
+    <sql id="cartItemColumns">
+        c.id          AS cart_item_id,
+        c.product_id  AS product_id,
+        p.name        AS product_name,
+        p.image_url   AS image_url,
+        p.price       AS unit_price,
+        c.quantity    AS quantity,
+        s.quantity    AS stock_quantity
+    </sql>
+
+    <!--
+      stock 은 product 와 1:1 이므로 stock 행이 없으면 그런 상품이 없는 것으로 본다.
+      LEFT JOIN cart_item 으로 "이미 담은 수량" 을 같이 읽어 쿼리를 한 번으로 줄인다.
+    -->
+    <select id="findAddTarget" resultType="com.sonchae.cart.mapper.dto.CartAddTarget">
+        SELECT s.quantity               AS stock_quantity,
+               COALESCE(c.quantity, 0)  AS cart_quantity
+        FROM stock s
+                 LEFT JOIN cart_item c
+                           ON c.product_id = s.product_id
+                               AND c.user_id = #{userId}
+        WHERE s.product_id = #{productId}
+    </select>
+
+    <insert id="upsert" parameterType="com.sonchae.cart.domain.CartItem">
+        INSERT INTO cart_item (user_id, product_id, quantity)
+        VALUES (#{userId}, #{productId}, #{quantity})
+        ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity)
+    </insert>
+
+    <select id="findByUserAndProduct" resultType="com.sonchae.cart.mapper.dto.CartItemRow">
+        SELECT <include refid="cartItemColumns"/>
+        FROM cart_item c
+                 JOIN product p ON p.id = c.product_id
+                 JOIN stock s ON s.product_id = c.product_id
+        WHERE c.user_id = #{userId}
+          AND c.product_id = #{productId}
+    </select>
+
+    <select id="findAllByUserId" resultType="com.sonchae.cart.mapper.dto.CartItemRow">
+        SELECT <include refid="cartItemColumns"/>
+        FROM cart_item c
+                 JOIN product p ON p.id = c.product_id
+                 JOIN stock s ON s.product_id = c.product_id
+        WHERE c.user_id = #{userId}
+        ORDER BY c.id DESC
+    </select>
+
+    <select id="findByIdAndUserId" resultType="com.sonchae.cart.mapper.dto.CartItemRow">
+        SELECT <include refid="cartItemColumns"/>
+        FROM cart_item c
+                 JOIN product p ON p.id = c.product_id
+                 JOIN stock s ON s.product_id = c.product_id
+        WHERE c.id = #{cartItemId}
+          AND c.user_id = #{userId}
+    </select>
+
+    <update id="updateQuantity">
+        UPDATE cart_item
+        SET quantity = #{quantity}
+        WHERE id = #{cartItemId}
+          AND user_id = #{userId}
+    </update>
+
+    <delete id="deleteByIdAndUserId">
+        DELETE
+        FROM cart_item
+        WHERE id = #{cartItemId}
+          AND user_id = #{userId}
+    </delete>
+</mapper>
