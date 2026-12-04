@@ -23,7 +23,7 @@ public interface ProductSpecification {
                     + "- categoryId: 대분류 id(1~11)면 하위 소분류 전체, 소분류 id(101~)면 해당 소분류만 조회 "
                     + "(GET /api/categories 로 id 확인)\n"
                     + "- productGb: 식품 / 축산물\n"
-                    + "- keyword: 상품명 부분 일치\n"
+                    + "- keyword: 상품명 부분 일치. 로그인 상태로 첫 페이지(cursor 없음)를 조회하면 최근 검색어에 저장됩니다\n"
                     + "- includeSoldOut: 기본 false → 품절(재고 0) 상품 제외. true 면 포함하고 soldOut=true 로 표시\n"
                     + "- discountOnly: true 면 할인 중인 상품만\n"
                     + "- sort: LATEST(기본), PRICE_ASC, PRICE_DESC (할인 중이면 할인가 기준), NAME\n"
@@ -40,7 +40,8 @@ public interface ProductSpecification {
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "404", description = "존재하지 않는 카테고리 (CATEGORY404-NOT_FOUND)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
-    ResponseEntity<CursorResponse<ProductSummaryResponse>> getProducts(ProductSearchRequest request);
+    ResponseEntity<CursorResponse<ProductSummaryResponse>> getProducts(@Parameter(hidden = true) Long userId,
+                                                                       ProductSearchRequest request);
 
     @Operation(summary = "상품 개수 조회",
             description = "목록 조회와 같은 필터(categoryId, productGb, keyword, includeSoldOut, discountOnly)에 맞는 상품 총 개수를 반환합니다. "

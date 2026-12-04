@@ -13,6 +13,7 @@ import com.sonchae.product.mapper.ProductMapper;
 import com.sonchae.product.mapper.dto.ProductCursor;
 import com.sonchae.product.mapper.dto.ProductSearchCondition;
 import com.sonchae.product.mapper.dto.ProductSummaryRow;
+import com.sonchae.search.service.RecentSearchService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,9 +26,15 @@ public class ProductService {
 
     private final ProductMapper productMapper;
     private final CategoryService categoryService;
+    private final RecentSearchService recentSearchService;
 
-    /** 무한스크롤 목록. size + 1 건을 조회해서 1건 더 오면 다음 페이지가 있다고 본다 (COUNT 쿼리 없음). */
-    public CursorResponse<ProductSummaryResponse> search(ProductSearchRequest request) {
+    /**
+     * 무한스크롤 목록. size + 1 건을 조회해서 1건 더 오면 다음 페이지가 있다고 본다 (COUNT 쿼리 없음).
+     * 로그인 회원이 검색어로 첫 페이지를 조회하면 최근 검색어에 남긴다 (스크롤로 이어 받는 요청은 같은 검색이라 제외).
+     *
+     * @param userId 비로그인이면 null
+     */
+    public CursorResponse<ProductSummaryResponse> search(Long userId, ProductSearchRequest request) {
         ProductCursor cursor = request.cursor() == null ? null : ProductCursor.decode(request.cursor(), request.sort());
         ProductSearchCondition condition =
                 ProductSearchCondition.of(request, isSubCategory(request.categoryId()), cursor);
@@ -37,6 +44,9 @@ public class ProductService {
         List<ProductSummaryRow> page = hasNext ? rows.subList(0, request.size()) : rows;
 
         String nextCursor = hasNext ? ProductCursor.from(page.getLast(), request.sort()).encode() : null;
+        if (userId != null && request.keyword() != null && cursor == null) {
+            recentSearchService.record(userId, request.keyword());
+        }
         return CursorResponse.of(page.stream().map(ProductSummaryResponse::from).toList(), nextCursor);
     }
 

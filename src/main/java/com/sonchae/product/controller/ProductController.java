@@ -1,6 +1,7 @@
 package com.sonchae.product.controller;
 
 import com.sonchae.global.common.CursorResponse;
+import com.sonchae.global.security.LoginUser;
 import com.sonchae.product.controller.dto.request.ProductCountRequest;
 import com.sonchae.product.controller.dto.request.ProductSearchRequest;
 import com.sonchae.product.controller.dto.response.ProductCountResponse;
@@ -27,8 +28,9 @@ public class ProductController implements ProductSpecification {
 
     @GetMapping
     public ResponseEntity<CursorResponse<ProductSummaryResponse>> getProducts(
+            @LoginUser Long userId,
             @ParameterObject @Valid @ModelAttribute ProductSearchRequest request) {
-        return ResponseEntity.ok(productService.search(request));
+        return ResponseEntity.ok(productService.search(userId, request));
     }
 
     @GetMapping("/count")
