@@ -20,6 +20,13 @@ public interface CartItemMapper {
 
     List<CartItemRow> findAllByUserId(@Param("userId") Long userId);
 
+    /**
+     * 주문서 생성 시 선택한 항목만 읽는다. userId 를 함께 걸어 남의 항목이 섞이면 결과에서 빠진다
+     * (호출부가 요청 개수와 결과 개수를 비교해 거절한다).
+     */
+    List<CartItemRow> findByIdsAndUserId(@Param("cartItemIds") List<Long> cartItemIds,
+                                         @Param("userId") Long userId);
+
     /** 남의 장바구니를 건드리지 못하게 userId 를 조건에 함께 둔다. */
     Optional<CartItemRow> findByIdAndUserId(@Param("cartItemId") Long cartItemId, @Param("userId") Long userId);
 

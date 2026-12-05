@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.order.mapper.OrderMapper">
+
+    <!--
+      expires_at 을 DB 가 계산한다 (DATE_ADD(NOW(6), ...)).
+      애플리케이션 서버 시계에 의존하면 서버가 여러 대일 때 만료 판정이 어긋난다.
+      시간대는 KST — 컨테이너 TZ=Asia/Seoul. UTC 전환은 추후 팀 논의 대상이다.
+    -->
+    <insert id="insert" parameterType="com.sonchae.order.domain.Order"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO orders (user_id, status, items_amount, discount_amount, shipping_amount,
+                            total_amount, coupon_history_id, expires_at)
+        VALUES (#{userId}, #{status}, #{itemsAmount}, #{discountAmount}, #{shippingAmount},
+                #{totalAmount}, #{couponHistoryId},
+                DATE_ADD(NOW(6), INTERVAL 10 MINUTE))
+    </insert>
+
+    <insert id="insertItems">
+        INSERT INTO order_item (order_id, product_id, product_name, original_price,
+                                unit_price, quantity, discount_amount)
+        VALUES
+        <foreach collection="items" item="i" separator=",">
+            (#{i.orderId}, #{i.productId}, #{i.productName}, #{i.originalPrice},
+             #{i.unitPrice}, #{i.quantity}, #{i.discountAmount})
+        </foreach>
+    </insert>
+
+    <!--
+      payable 을 DB 가 판정한다 — 저장된 status 는 바꾸지 않고(만료 배치 없음)
+      "지금 결제할 수 있나" 만 조회 시점에 계산한다.
+    -->
+    <select id="findByIdAndUserId" resultType="com.sonchae.order.mapper.dto.OrderRow">
+        SELECT o.id                AS order_id,
+               o.status            AS status,
+               (o.status = 'PENDING' AND o.expires_at > NOW(6)) AS payable,
+               o.items_amount      AS items_amount,
+               o.discount_amount   AS discount_amount,
+               o.shipping_amount   AS shipping_amount,
+               o.total_amount      AS total_amount,
+               o.coupon_history_id AS coupon_history_id,
+               o.expires_at        AS expires_at,
+               o.paid_at           AS paid_at,
+               o.canceled_at       AS canceled_at,
+               o.created_at        AS created_at
+        FROM orders o
+        WHERE o.id = #{orderId}
+          AND o.user_id = #{userId}
+    </select>
+
+    <select id="findItemsByOrderId" resultType="com.sonchae.order.mapper.dto.OrderItemRow">
+        SELECT oi.product_id     AS product_id,
+               oi.product_name   AS product_name,
+               p.image_url       AS image_url,
+               oi.original_price AS original_price,
+               oi.unit_price     AS unit_price,
+               oi.quantity       AS quantity,
+               oi.discount_amount AS discount_amount
+        FROM order_item oi
+                 LEFT JOIN product p ON p.id = oi.product_id
+        WHERE oi.order_id = #{orderId}
+        ORDER BY oi.id
+    </select>
+</mapper>
