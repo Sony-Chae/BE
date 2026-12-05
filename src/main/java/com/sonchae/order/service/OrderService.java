@@ -127,4 +127,29 @@ public class OrderService {
                 .orElseThrow(() -> new GeneralException(OrderErrorCode._ORDER_NOT_FOUND));
         return OrderResponse.of(order, orderMapper.findItemsByOrderId(orderId));
     }
+
+    /**
+     * 주문 취소. 지금은 PENDING 만 취소할 수 있다 — 결제된 주문의 취소(환불)는 결제 구현 후다.
+     *
+     * <p><b>조회 → 판정 → UPDATE 사이에 틈을 의도적으로 남겼다.</b> 동시에 두 번 취소하거나
+     * 취소와 결제가 겹치면 둘 다 성공할 수 있다. 조건부 UPDATE 를 지금 넣으면
+     * 실험 02(상태 전이 경쟁)에서 전후 비교 숫자를 얻을 수 없다.
+     *
+     * <p>만료된 주문서(PENDING 이지만 expires_at 지남)는 취소할 수 있게 둔다 —
+     * 사용자 입장에서 목록에서 치우는 행위이고, 되돌릴 자원(예약 재고)이 없다.
+     *
+     * <p>쿠폰 반환(coupon_history_id -> NULL)은 쿠폰 할인 적용이 들어온 뒤에 넣는다.
+     */
+    @Transactional
+    public OrderResponse cancel(Long userId, Long orderId) {
+        OrderRow order = orderMapper.findByIdAndUserId(orderId, userId)
+                .orElseThrow(() -> new GeneralException(OrderErrorCode._ORDER_NOT_FOUND));
+
+        if (!order.status().cancelable()) {
+            throw new GeneralException(OrderErrorCode._ORDER_NOT_CANCELABLE);
+        }
+
+        orderMapper.updateCanceled(orderId);
+        return getOrder(userId, orderId);
+    }
 }

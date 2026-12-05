@@ -98,4 +98,16 @@
         </foreach>
         ORDER BY oi.order_id DESC, oi.id
     </select>
+    <!--
+      취소. 조건부 UPDATE 가 아니다 (WHERE status = 'PENDING' 을 붙이지 않았다).
+      상태 검증을 서비스의 조회 결과로 하므로 조회와 UPDATE 사이에 틈이 있고,
+      그 틈이 실험 02(상태 전이 경쟁)의 대상이다.
+      canceled_at 도 DB 시계로 찍는다.
+    -->
+    <update id="updateCanceled">
+        UPDATE orders
+        SET status      = 'CANCELED',
+            canceled_at = NOW(6)
+        WHERE id = #{orderId}
+    </update>
 </mapper>

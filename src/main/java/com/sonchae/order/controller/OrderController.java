@@ -33,4 +33,9 @@ public class OrderController implements OrderSpecification {
     public ResponseEntity<OrderResponse> getOrder(@LoginUser Long userId, @PathVariable Long orderId) {
         return ResponseEntity.ok(orderService.getOrder(userId, orderId));
     }
+
+    @PostMapping("/{orderId}/cancel")
+    public ResponseEntity<OrderResponse> cancelOrder(@LoginUser Long userId, @PathVariable Long orderId) {
+        return ResponseEntity.ok(orderService.cancel(userId, orderId));
+    }
 }

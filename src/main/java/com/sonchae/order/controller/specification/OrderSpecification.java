@@ -42,4 +42,18 @@ public interface OrderSpecification {
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     ResponseEntity<OrderResponse> getOrder(@Parameter(hidden = true) Long userId,
                                            @Parameter(description = "주문 id", example = "1") Long orderId);
+
+    @Operation(summary = "주문 취소",
+            description = "주문서를 취소하고 바뀐 주문을 반환합니다.\n\n"
+                    + "- 지금은 `PENDING` 만 취소할 수 있습니다. 결제된 주문의 취소(환불)는 결제 구현 후입니다\n"
+                    + "- 만료된 주문서(`PENDING` + `payable=false`)도 취소할 수 있습니다 "
+                    + "(목록에서 치우는 행위이고 되돌릴 자원이 없습니다)\n"
+                    + "- 재고를 예약하지 않으므로 반환할 재고가 없습니다")
+    @ApiResponse(responseCode = "200", description = "취소 성공 (바뀐 주문)")
+    @ApiResponse(responseCode = "404", description = "존재하지 않거나 내 주문이 아님 (ORDER404-NOT_FOUND)",
+            content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
+    @ApiResponse(responseCode = "409", description = "이미 결제·취소된 주문 (ORDER409-NOT_CANCELABLE)",
+            content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
+    ResponseEntity<OrderResponse> cancelOrder(@Parameter(hidden = true) Long userId,
+                                              @Parameter(description = "주문 id", example = "1") Long orderId);
 }
