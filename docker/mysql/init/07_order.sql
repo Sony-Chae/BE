@@ -34,14 +34,24 @@ CREATE TABLE IF NOT EXISTS orders (
     CONSTRAINT chk_orders_discount CHECK (discount_amount >= 0)
 ) ENGINE = InnoDB;
 
--- 주문 상품. 상품명·단가를 주문 시점 값으로 복사해 둔다 (product.price 가 바뀌어도 과거 주문 금액이 흔들리지 않게).
+-- 주문 상품. 상품명·정가·적용단가를 주문 시점 값으로 복사해 둔다 (product.price 나 할인 회차가 바뀌어도 과거 주문이 흔들리지 않게).
+--
+-- 금액 구성 (상품 할인과 쿠폰 할인은 다른 것이다)
+--   상품 금액(정가)  Σ original_price * quantity
+--   상품 할인        Σ (original_price - unit_price) * quantity      product_discount 에서 온다
+--   소계            Σ unit_price * quantity          = orders.items_amount
+--   쿠폰 할인        Σ discount_amount                = orders.discount_amount
+--
+-- 할인율은 저장하지 않는다. discounted_price 가 10원 단위 반올림이라 역산이 어긋날 수 있지만
+-- (정가 105원 10% 할인 -> 90원, 역산 14.3%), 금액은 항상 정확하므로 금액만 남긴다.
 -- 이미지는 변동이 의미 없으므로 스냅샷하지 않고 product 와 조인해서 쓴다.
 CREATE TABLE IF NOT EXISTS order_item (
     id            BIGINT       NOT NULL AUTO_INCREMENT,
     order_id      BIGINT       NOT NULL,
     product_id    BIGINT       NOT NULL,
     product_name  VARCHAR(500) NOT NULL COMMENT '주문 시점 스냅샷',
-    unit_price    INT          NOT NULL COMMENT '주문 시점 스냅샷',
+    original_price INT         NOT NULL COMMENT '주문 시점 정가 (product.price)',
+    unit_price    INT          NOT NULL COMMENT '주문 시점 적용 단가 (상품 할인 반영. 할인 없으면 정가와 같다)',
     quantity      INT          NOT NULL,
     discount_amount INT        NOT NULL DEFAULT 0 COMMENT '쿠폰 할인 안분액 (상품 금액 비율로 나눈 값). 부분 취소 시 환불액 계산 기준',
     PRIMARY KEY (id),

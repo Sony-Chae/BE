@@ -9,7 +9,9 @@ public record ProductDetailResponse(
         Long id,
         @Schema(description = "품목보고번호") String reportNo,
         String name,
-        int price,
+        @Schema(description = "정가", example = "9800") int price,
+        @Schema(description = "할인율(%). 할인 중이 아니면 null", example = "13") Integer discountRate,
+        @Schema(description = "할인가 (10원 단위 반올림). 할인 중이 아니면 null", example = "8530") Integer discountedPrice,
         int stockQuantity,
         boolean soldOut,
         @Schema(example = "식품") String productGb,
@@ -29,7 +31,8 @@ public record ProductDetailResponse(
     }
 
     public static ProductDetailResponse from(ProductDetailRow r) {
-        return new ProductDetailResponse(r.getId(), r.getReportNo(), r.getName(), r.getPrice(), r.getStockQuantity(),
+        return new ProductDetailResponse(r.getId(), r.getReportNo(), r.getName(), r.getPrice(), r.getDiscountRate(),
+                r.getDiscountedPrice(), r.getStockQuantity(),
                 r.getStockQuantity() <= 0, r.getProductGb(),
                 new CategoryInfo(r.getCategoryId(), r.getCategoryName(), r.getParentCategoryId(), r.getParentCategoryName()),
                 r.getManufacturer(), r.getSeller(), r.getCapacity(), r.getAllergy(), r.getRawMaterials(),

@@ -35,8 +35,10 @@ public interface CartSpecification {
                                              CartItemAddRequest request);
 
     @Operation(summary = "장바구니 조회",
-            description = "내 장바구니 전체를 반환합니다. 상품명·단가·재고는 현재 값이고, 합계는 상품 금액만입니다 "
+            description = "내 장바구니 전체를 반환합니다. 상품명·가격·재고는 현재 값이고, 합계는 상품 금액만입니다 "
                     + "(배송비·쿠폰 할인은 주문서에서 계산).\n\n"
+                    + "- 할인 상품은 unitPrice 가 할인가입니다. price(정가)·discountRate·discountedPrice 를 같이 내려줍니다\n"
+                    + "- 상품 할인은 3일마다 바뀌므로, 담아 둔 상품의 가격도 조회 시점 기준으로 바뀔 수 있습니다\n"
                     + "- stockStatus 가 SOLD_OUT · INSUFFICIENT 인 항목이 있으면 그대로 주문할 수 없습니다\n"
                     + "- stockStatus 는 저장값이 아니라 (현재 재고, 담은 수량)으로 조회할 때마다 계산합니다. "
                     + "표시용이며 최종 판정은 결제 시점에 합니다")

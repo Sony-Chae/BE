@@ -3,42 +3,96 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sonchae.product.mapper.ProductMapper">
 
-    <!-- 목록 검색 공통 조건. 대분류면 s.parent_id, 소분류면 p.category_id 로 거른다 -->
-    <sql id="searchWhere">
-        <where>
-            <if test="categoryId != null">
-                <choose>
-                    <when test="subCategoryOnly">AND p.category_id = #{categoryId}</when>
-                    <otherwise>AND s.parent_id = #{categoryId}</otherwise>
-                </choose>
-            </if>
-            <if test="productGb != null">AND p.product_gb = #{productGb}</if>
-            <if test="keyword != null">AND p.name LIKE CONCAT('%', #{keyword}, '%')</if>
-        </where>
-    </sql>
-
-    <select id="search" resultType="com.sonchae.product.mapper.dto.ProductSummaryRow">
-        SELECT p.id, p.name, p.price, COALESCE(st.quantity, 0) AS stock_quantity, p.image_url, p.product_gb,
-               p.category_id, s.name AS category_name
+    <!-- 목록·개수 공통 FROM. 필터가 재고·할인을 보므로 둘 다 같은 조인을 쓴다 -->
+    <sql id="searchFrom">
         FROM product p
         JOIN category s ON s.id = p.category_id
         LEFT JOIN stock st ON st.product_id = p.id
-        <include refid="searchWhere"/>
+        LEFT JOIN product_discount d ON d.product_id = p.id
+    </sql>
+
+    <!-- 실제 판매가 (할인 중이면 할인가). 가격 정렬·커서 비교 기준 -->
+    <sql id="salePrice">COALESCE(d.discounted_price, p.price)</sql>
+
+    <!--
+        목록·개수 공통 필터. 대분류면 s.parent_id, 소분류면 p.category_id 로 거른다.
+        품절(재고 0 또는 재고 행 없음)은 기본 제외. st.quantity > 0 은 LEFT JOIN 의 NULL 도 걸러낸다
+    -->
+    <sql id="searchFilter">
+        <if test="categoryId != null">
+            <choose>
+                <when test="subCategoryOnly">AND p.category_id = #{categoryId}</when>
+                <otherwise>AND s.parent_id = #{categoryId}</otherwise>
+            </choose>
+        </if>
+        <if test="productGb != null">AND p.product_gb = #{productGb}</if>
+        <!-- keyword 는 ProductSearchCondition 에서 LikeEscaper 로 %, _ 를 이스케이프해 둔 값 -->
+        <if test="keyword != null">AND p.name LIKE CONCAT('%', #{keyword}, '%')</if>
+        <if test="!includeSoldOut">AND st.quantity &gt; 0</if>
+        <if test="discountOnly">AND d.product_id IS NOT NULL</if>
+    </sql>
+
+    <!--
+        무한스크롤(keyset). 직전 페이지 마지막 행 (정렬 키, id) 보다 "뒤" 인 행만 가져온다.
+        ORDER BY 와 반드시 같은 순서로 비교해야 중복·누락이 없다 (정렬 키 동률은 id DESC 로 이어감).
+        limit 은 size + 1 이고, 1건 더 오면 다음 페이지가 있다고 본다.
+    -->
+    <select id="search" resultType="com.sonchae.product.mapper.dto.ProductSummaryRow">
+        SELECT p.id, p.name, p.price, d.discount_rate, d.discounted_price,
+               COALESCE(st.quantity, 0) AS stock_quantity, p.image_url, p.product_gb,
+               p.category_id, s.name AS category_name
+        <include refid="searchFrom"/>
+        <where>
+            <include refid="searchFilter"/>
+            <if test="cursor != null">
+                <choose>
+                    <when test="sort.name() == 'PRICE_ASC'">
+                        AND (<include refid="salePrice"/> &gt; #{cursor.price}
+                             OR (<include refid="salePrice"/> = #{cursor.price} AND p.id &lt; #{cursor.id}))
+                    </when>
+                    <when test="sort.name() == 'PRICE_DESC'">
+                        AND (<include refid="salePrice"/> &lt; #{cursor.price}
+                             OR (<include refid="salePrice"/> = #{cursor.price} AND p.id &lt; #{cursor.id}))
+                    </when>
+                    <when test="sort.name() == 'NAME'">
+                        AND (p.name &gt; #{cursor.name} OR (p.name = #{cursor.name} AND p.id &lt; #{cursor.id}))
+                    </when>
+                    <otherwise>AND p.id &lt; #{cursor.id}</otherwise>
+                </choose>
+            </if>
+        </where>
         ORDER BY
         <choose>
-            <when test="sort.name() == 'PRICE_ASC'">p.price ASC, p.id DESC</when>
-            <when test="sort.name() == 'PRICE_DESC'">p.price DESC, p.id DESC</when>
+            <when test="sort.name() == 'PRICE_ASC'"><include refid="salePrice"/> ASC, p.id DESC</when>
+            <when test="sort.name() == 'PRICE_DESC'"><include refid="salePrice"/> DESC, p.id DESC</when>
             <when test="sort.name() == 'NAME'">p.name ASC, p.id DESC</when>
             <otherwise>p.id DESC</otherwise>
         </choose>
-        LIMIT #{limit} OFFSET #{offset}
+        LIMIT #{limit}
     </select>
 
     <select id="countBySearch" resultType="long">
         SELECT COUNT(*)
+        <include refid="searchFrom"/>
+        <where>
+            <include refid="searchFilter"/>
+        </where>
+    </select>
+
+    <!--
+        검색어 자동완성. 재고 있는 상품만, (상품명, 소분류) 로 묶어 중복을 없앤다.
+        입력어로 "시작하는" 이름을 먼저, 그다음 짧은 이름 순. keyword 는 서비스에서 %, _ 를 이스케이프해서 넘긴다
+    -->
+    <select id="findSuggestions" resultType="com.sonchae.product.mapper.dto.ProductSuggestionRow">
+        SELECT p.name, p.category_id, s.name AS category_name
         FROM product p
         JOIN category s ON s.id = p.category_id
-        <include refid="searchWhere"/>
+        JOIN stock st ON st.product_id = p.id
+        WHERE st.quantity &gt; 0
+          AND p.name LIKE CONCAT('%', #{keyword}, '%')
+        GROUP BY p.name, p.category_id, s.name
+        ORDER BY (p.name LIKE CONCAT(#{keyword}, '%')) DESC, CHAR_LENGTH(p.name), p.name, p.category_id
+        LIMIT #{limit}
     </select>
 
     <select id="findDetailById" resultType="com.sonchae.product.mapper.dto.ProductDetailRow">
@@ -46,11 +100,12 @@
                p.category_id, s.name AS category_name,
                b.id AS parent_category_id, b.name AS parent_category_name,
                p.manufacturer, p.seller, p.capacity, p.allergy, p.raw_materials, p.nutrient,
-               p.image_url, p.meta_image_url, p.created_at
+               p.image_url, p.meta_image_url, p.created_at, d.discount_rate, d.discounted_price
         FROM product p
         JOIN category s ON s.id = p.category_id
         JOIN category b ON b.id = s.parent_id
         LEFT JOIN stock st ON st.product_id = p.id
+        LEFT JOIN product_discount d ON d.product_id = p.id
         WHERE p.id = #{id}
     </select>
 

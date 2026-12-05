@@ -26,4 +26,6 @@ public class ProductDetailRow {
     private String imageUrl;
     private String metaImageUrl;
     private LocalDateTime createdAt;
+    private Integer discountRate;     // 할인 중이 아니면 null
+    private Integer discountedPrice;  // 할인 중이 아니면 null
 }

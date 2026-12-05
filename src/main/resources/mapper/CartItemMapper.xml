@@ -3,13 +3,19 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sonchae.cart.mapper.CartItemMapper">
 
-    <!-- 장바구니 한 줄에 필요한 컬럼. 상품명·단가·재고는 조인한 현재 값이다 (주문 시점 스냅샷은 order_item 쪽) -->
+    <!--
+      장바구니 한 줄에 필요한 컬럼. 상품명·가격·재고는 조인한 현재 값이다 (주문 시점 스냅샷은 order_item 쪽).
+      unit_price 는 실제 적용 단가 = 할인 중이면 할인가, 아니면 정가 (product_discount 는 3일마다 교체된다)
+    -->
     <sql id="cartItemColumns">
         c.id          AS cart_item_id,
         c.product_id  AS product_id,
         p.name        AS product_name,
         p.image_url   AS image_url,
-        p.price       AS unit_price,
+        p.price       AS price,
+        d.discount_rate     AS discount_rate,
+        d.discounted_price  AS discounted_price,
+        COALESCE(d.discounted_price, p.price) AS unit_price,
         c.quantity    AS quantity,
         s.quantity    AS stock_quantity
     </sql>
@@ -44,6 +50,7 @@
         FROM cart_item c
                  JOIN product p ON p.id = c.product_id
                  JOIN stock s ON s.product_id = c.product_id
+                 LEFT JOIN product_discount d ON d.product_id = c.product_id
         WHERE c.user_id = #{userId}
           AND c.product_id = #{productId}
     </select>
@@ -53,6 +60,7 @@
         FROM cart_item c
                  JOIN product p ON p.id = c.product_id
                  JOIN stock s ON s.product_id = c.product_id
+                 LEFT JOIN product_discount d ON d.product_id = c.product_id
         WHERE c.user_id = #{userId}
         ORDER BY c.id DESC
     </select>
@@ -62,6 +70,7 @@
         FROM cart_item c
                  JOIN product p ON p.id = c.product_id
                  JOIN stock s ON s.product_id = c.product_id
+                 LEFT JOIN product_discount d ON d.product_id = c.product_id
         WHERE c.id = #{cartItemId}
           AND c.user_id = #{userId}
     </select>
