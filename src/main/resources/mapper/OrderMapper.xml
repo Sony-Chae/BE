@@ -62,4 +62,40 @@
         WHERE oi.order_id = #{orderId}
         ORDER BY oi.id
     </select>
+    <!--
+      내 주문 목록. 최신순(id DESC) 하나뿐이라 커서는 id 만으로 충분하다.
+      hasNext 판정을 위해 호출부가 size + 1 을 limit 으로 넘긴다.
+    -->
+    <select id="findSummariesByUserId" resultType="com.sonchae.order.mapper.dto.OrderSummaryRow">
+        SELECT o.id          AS order_id,
+               o.status      AS status,
+               (o.status = 'PENDING' AND o.expires_at > NOW(6)) AS payable,
+               o.total_amount AS total_amount,
+               o.expires_at  AS expires_at,
+               o.created_at  AS created_at
+        FROM orders o
+        WHERE o.user_id = #{userId}
+        <if test="cursorId != null">
+            AND o.id &lt; #{cursorId}
+        </if>
+        ORDER BY o.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <!--
+      목록의 대표 상품·항목 수 재료. 주문마다 쿼리를 돌리거나 행마다 서브쿼리를 두지 않고
+      id 목록으로 한 번에 읽어 자바에서 orderId 로 묶는다 (쿼리 수가 페이지 크기와 무관하게 2개로 고정).
+    -->
+    <select id="findItemSummariesByOrderIds" resultType="com.sonchae.order.mapper.dto.OrderItemSummaryRow">
+        SELECT oi.order_id    AS order_id,
+               oi.product_name AS product_name,
+               p.image_url    AS image_url
+        FROM order_item oi
+                 LEFT JOIN product p ON p.id = oi.product_id
+        WHERE oi.order_id IN
+        <foreach collection="orderIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        ORDER BY oi.order_id DESC, oi.id
+    </select>
 </mapper>

@@ -16,7 +16,10 @@ public enum OrderErrorCode implements BaseCode {
             "주문할 수 없는 장바구니 항목이 포함되어 있습니다."),
 
     _ORDER_NOT_CANCELABLE(HttpStatus.CONFLICT, "ORDER409-NOT_CANCELABLE",
-            "이미 결제·취소·만료된 주문은 취소할 수 없습니다.");
+            "이미 결제·취소·만료된 주문은 취소할 수 없습니다."),
+
+    _INVALID_CURSOR(HttpStatus.BAD_REQUEST, "ORDER400-INVALID_CURSOR",
+            "cursor 가 올바르지 않습니다. cursor 없이 처음부터 다시 조회해주세요.");
 
     private final HttpStatus httpStatus;
     private final String code;

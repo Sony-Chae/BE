@@ -3,17 +3,25 @@ package com.sonchae.order.service;
 import com.sonchae.cart.constants.CartItemStockStatus;
 import com.sonchae.cart.mapper.CartItemMapper;
 import com.sonchae.cart.mapper.dto.CartItemRow;
+import com.sonchae.global.common.CursorResponse;
 import com.sonchae.global.payload.code.error.OrderErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.order.controller.dto.request.OrderCreateRequest;
+import com.sonchae.order.controller.dto.request.OrderListRequest;
 import com.sonchae.order.controller.dto.response.InsufficientItem;
 import com.sonchae.order.controller.dto.response.OrderResponse;
+import com.sonchae.order.controller.dto.response.OrderSummaryResponse;
 import com.sonchae.order.domain.Order;
 import com.sonchae.order.domain.OrderItem;
 import com.sonchae.order.exception.OrderStockException;
 import com.sonchae.order.mapper.OrderMapper;
+import com.sonchae.order.mapper.dto.OrderCursor;
+import com.sonchae.order.mapper.dto.OrderItemSummaryRow;
 import com.sonchae.order.mapper.dto.OrderRow;
+import com.sonchae.order.mapper.dto.OrderSummaryRow;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -79,6 +87,38 @@ public class OrderService {
 
         // expires_at·payable 은 DB 가 계산하므로 저장된 행을 다시 읽어 응답한다
         return getOrder(userId, order.getId());
+    }
+
+    /**
+     * 내 주문 목록 한 페이지. 쿼리 2개로 고정한다 —
+     * 주문을 먼저 읽고, 그 id 목록으로 상품을 한 번에 읽어 자바에서 묶는다.
+     * 행마다 서브쿼리를 두거나 주문마다 조회하면 페이지 크기만큼 쿼리가 늘어난다.
+     */
+    @Transactional(readOnly = true)
+    public CursorResponse<OrderSummaryResponse> getMyOrders(Long userId, OrderListRequest request) {
+        Long cursorId = request.cursor() == null ? null : OrderCursor.decode(request.cursor()).id();
+
+        // hasNext 판정을 위해 한 건 더 읽는다
+        List<OrderSummaryRow> rows = orderMapper.findSummariesByUserId(userId, cursorId, request.size() + 1);
+        boolean hasNext = rows.size() > request.size();
+        List<OrderSummaryRow> page = hasNext ? rows.subList(0, request.size()) : rows;
+
+        if (page.isEmpty()) {
+            return CursorResponse.of(List.of(), null);
+        }
+
+        Map<Long, List<OrderItemSummaryRow>> itemsByOrderId =
+                orderMapper.findItemSummariesByOrderIds(page.stream().map(OrderSummaryRow::orderId).toList())
+                        .stream()
+                        .collect(Collectors.groupingBy(OrderItemSummaryRow::orderId));
+
+        List<OrderSummaryResponse> content = page.stream()
+                .map(order -> OrderSummaryResponse.of(
+                        order, itemsByOrderId.getOrDefault(order.orderId(), List.of())))
+                .toList();
+
+        String nextCursor = hasNext ? OrderCursor.from(page.getLast()).encode() : null;
+        return CursorResponse.of(content, nextCursor);
     }
 
     @Transactional(readOnly = true)
