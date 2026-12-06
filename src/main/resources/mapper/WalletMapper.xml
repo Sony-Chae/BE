@@ -32,15 +32,24 @@
         LIMIT #{limit}
     </select>
     <!--
-      조건부 UPDATE 가 아니다 (WHERE balance >= ? 를 붙이지 않았다).
-      서비스가 SELECT 로 검증하고 계산한 절대값을 쓴다 — 동시 결제에서 Lost Update 가 재현된다.
-      chk_wallet_balance 는 음수만 막고 "돈이 생기는" 것은 막지 못한다.
-      실험 01 에서 깨뜨린 뒤 조건부 UPDATE·비관적 락과 비교한다.
+      조건부 UPDATE — 검증과 차감을 한 문장으로 수행한다.
+      amount 를 상대 연산으로 빼고 WHERE 에 잔액 조건을 함께 걸어, 적용 행이 0 이면 "졌다" 는 뜻이다.
+
+      왜 SELECT → 검증 → 절대값 UPDATE 가 안 되나
+        T1 SELECT 10000 → 통과 → UPDATE balance = 9000
+        T2 SELECT 10000 → 통과 → UPDATE balance = 9000   덮어쓴다
+        두 건이 결제됐는데 1,000원만 빠진다. chk_wallet_balance 는 음수만 막으므로 통과한다.
+
+      CHECK 제약과 역할이 다르다
+        chk_wallet_balance   저장 값이 음수가 아님만 보장 (Lost Update 는 못 막는다)
+        조건부 UPDATE         검증·차감을 원자적으로 수행해 초과 사용을 막고,
+                            변경 행 수로 업무 실패를 인지하게 한다
     -->
-    <update id="updateBalance">
+    <update id="deductBalance">
         UPDATE wallet
-        SET balance = #{balance}
+        SET balance = balance - #{amount}
         WHERE user_id = #{userId}
+          AND balance &gt;= #{amount}
     </update>
 
     <!--

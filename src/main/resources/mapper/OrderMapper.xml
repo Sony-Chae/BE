@@ -132,14 +132,22 @@
     </update>
 
     <!--
-      조건부 UPDATE 가 아니다 (WHERE status = 'PENDING' 을 붙이지 않았다).
-      서비스가 조회로 검증한 뒤 무조건 UPDATE 하므로, 동시 결제 2건이 둘 다 PENDING 을 읽고
-      둘 다 PAID 로 만들 수 있다 — 이중 결제. 실험 02 에서 재현한 뒤 조건부 UPDATE 와 비교한다.
+      조건부 UPDATE — 상태 전이를 한 번만 성립시킨다.
+      적용 행이 0 이면 이미 결제·취소됐거나 만료된 것이므로 호출부가 거절한다.
+      MySQL 에 부분 유니크 인덱스가 없어 "status = PAID 인 행만 유니크" 를 만들 수 없기 때문에
+      이중 결제는 이 방식으로 막는다.
+
+      멱등키와 돌려주는 것이 다르다
+        조건부 UPDATE   두 번째 요청을 거절한다 (409)
+        멱등키          두 번째 요청에 처음 결과를 그대로 돌려준다 (200)
+      재시도가 "같은 요청" 인지 판단할 자연 키가 필요해지면 멱등키로 간다.
     -->
     <update id="updatePaid">
         UPDATE orders
         SET status  = 'PAID',
             paid_at = NOW(6)
         WHERE id = #{orderId}
+          AND status = 'PENDING'
+          AND expires_at &gt; NOW(6)
     </update>
 </mapper>

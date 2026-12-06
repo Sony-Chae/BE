@@ -19,15 +19,17 @@
     </select>
 
     <!--
-      조건부 UPDATE 가 아니다 (WHERE quantity >= ? 를 붙이지 않았다).
-      서비스가 SELECT 로 검증하고 계산한 절대값을 쓴다 — 동시 주문에서 초과 판매가 재현된다.
-      chk_stock_quantity 는 음수만 막고, 앱이 절대값을 덮어쓰면 통과하면서 초과 판매가 난다.
-      실험 03 에서 깨뜨린 뒤 조건부 UPDATE 와 비교한다.
+      조건부 UPDATE — 잔액과 같은 메커니즘이다 (검증·차감을 한 문장으로).
+      적용 행이 0 이면 재고가 부족하다는 뜻이고, 호출부가 409 로 변환한다.
+
+      chk_stock_quantity 는 음수만 막는다. 애플리케이션이 절대값을 계산해 덮어쓰면
+      CHECK 를 통과하면서 초과 판매가 난다 — 그래서 상대 연산 + 조건이 필요하다.
     -->
-    <update id="updateQuantity">
+    <update id="deductQuantity">
         UPDATE stock
-        SET quantity = #{quantity}
+        SET quantity = quantity - #{quantity}
         WHERE product_id = #{productId}
+          AND quantity &gt;= #{quantity}
     </update>
 
     <insert id="insertHistory" parameterType="com.sonchae.stock.domain.StockHistory">

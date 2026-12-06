@@ -21,6 +21,7 @@ import com.sonchae.order.mapper.dto.OrderItemSummaryRow;
 import com.sonchae.order.mapper.dto.OrderRow;
 import com.sonchae.order.mapper.dto.OrderSummaryRow;
 import com.sonchae.order.mapper.dto.OrderTargetRow;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -159,15 +160,30 @@ public class OrderService {
         return order.totalAmount();
     }
 
-    /** 재고 차감 대상. <b>정렬하지 않는다</b> — 차감 순서가 데드락 재현 조건이다 (실험 03). */
+    /**
+     * 재고 차감 대상. <b>product_id 오름차순으로 정렬해서 돌려준다</b> — 락 획득 순서를 고정해
+     * 데드락을 막는다.
+     *
+     * <p>정렬하지 않으면 주문 A(상품1→2)와 B(상품2→1)가 동시에 재고를 깎을 때
+     * 서로 상대가 쥔 행을 기다려 데드락이 난다. UPDATE 가 잡은 행 락은 트랜잭션 끝까지 유지된다.
+     * 모든 트랜잭션이 같은 순서로 잡으면 순환 대기가 생기지 않는다.
+     */
     @Transactional(readOnly = true)
     public List<OrderItemRow> getItems(Long orderId) {
-        return orderMapper.findItemsByOrderId(orderId);
+        return orderMapper.findItemsByOrderId(orderId).stream()
+                .sorted(Comparator.comparing(OrderItemRow::productId))
+                .toList();
     }
 
+    /**
+     * 결제 확정. 조건부 UPDATE 의 적용 행 수로 이중 결제를 막는다 —
+     * 0 행이면 다른 요청이 먼저 결제했거나 취소·만료된 것이다.
+     */
     @Transactional
     public void markPaid(Long orderId) {
-        orderMapper.updatePaid(orderId);
+        if (orderMapper.updatePaid(orderId) == 0) {
+            throw new GeneralException(PaymentErrorCode._ORDER_NOT_PAYABLE);
+        }
     }
 
     /**

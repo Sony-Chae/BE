@@ -37,27 +37,28 @@ public class WalletService {
     /**
      * 잔액을 차감하고 원장에 기록한다. <b>결제 트랜잭션 안에서 호출된다</b> (별도 트랜잭션을 열지 않는다).
      *
-     * <p>지갑 행이 없으면 잔액 0 으로 보고 거절한다 — 결제가 지갑을 만들지 않는다.
+     * <p>조건부 UPDATE 로 <b>검증과 차감을 한 문장</b>에 수행한다. 적용 행이 0 이면
+     * 잔액이 부족하거나 지갑이 없는 것이고, 둘 다 "낼 수 없다" 로 같은 응답이다
+     * (지갑이 없으면 잔액 0 이므로).
      *
-     * <p><b>조회 → 검증 → 절대값 UPDATE 구조를 의도적으로 남겼다.</b>
-     * 동시 결제에서 두 요청이 같은 잔액을 읽고 각자 계산한 값을 덮어쓰면
-     * chk_wallet_balance 를 통과하면서 돈이 생긴다 (Lost Update).
-     * 실험 01 에서 재현한 뒤 조건부 UPDATE·비관적 락과 비교한다.
+     * <p>SELECT 로 검증한 뒤 절대값을 쓰면 동시 결제에서 두 요청이 같은 잔액을 읽고
+     * 각자 계산한 값을 덮어써 chk_wallet_balance 를 통과하면서 돈이 생긴다 (Lost Update).
+     * 그래서 상대 연산 + WHERE 조건이 필요하다.
+     *
+     * <p>차감 후 잔액은 UPDATE 다음에 다시 읽는다 — 같은 트랜잭션 안이라 내가 쓴 값이 보인다.
      *
      * @return 차감 후 잔액
      */
     @Transactional
     public int deductForOrder(Long userId, int amount, Long orderId) {
-        int balance = walletMapper.findByUserId(userId)
-                .map(WalletRow::balance)
-                .orElse(0);
-
-        if (balance < amount) {
+        if (walletMapper.deductBalance(userId, amount) == 0) {
             throw new GeneralException(WalletErrorCode._INSUFFICIENT_BALANCE);
         }
 
-        int balanceAfter = balance - amount;
-        walletMapper.updateBalance(userId, balanceAfter);
+        int balanceAfter = walletMapper.findByUserId(userId)
+                .map(WalletRow::balance)
+                .orElseThrow(() -> new GeneralException(WalletErrorCode._INSUFFICIENT_BALANCE));
+
         walletMapper.insertLedger(WalletLedger.payment(userId, amount, balanceAfter, orderId));
         return balanceAfter;
     }

@@ -51,8 +51,9 @@ public class PaymentProcessor {
     /**
      * TX2 — 거래. 잔액·재고·원장·주문 상태가 <b>같이 성립하거나 같이 롤백</b>된다.
      *
-     * <p>TX1 과 TX2 사이에 틈이 있어 그 사이 다른 요청이 결제할 수 있다. 그래서 금액을 다시 읽어
-     * 재검증한다. 그래도 조건부 UPDATE 가 없어 이중 결제 창은 남아 있다 — 실험 02 의 대상이다.
+     * <p>TX1 과 TX2 사이에 틈이 있어 그 사이 다른 요청이 결제할 수 있다. 금액을 다시 읽어
+     * 재검증하지만 그것도 보장이 아니다 — <b>최종 판정은 조건부 UPDATE 의 적용 행 수</b>다
+     * (잔액·재고·주문 전이 세 곳 모두).
      */
     @Transactional
     public PaymentResponse execute(Long userId, Long orderId, Long paymentId, PaymentMethod method) {
@@ -60,7 +61,7 @@ public class PaymentProcessor {
 
         int balanceAfter = walletService.deductForOrder(userId, amount, orderId);
 
-        // 정렬하지 않는다 — 차감 순서가 데드락 재현 조건이다 (주문 A 상품1→2, B 상품2→1)
+        // getItems 가 product_id 순으로 정렬해 돌려준다 — 락 획득 순서를 고정해 데드락을 막는다
         for (OrderItemRow item : orderService.getItems(orderId)) {
             stockService.deductForOrder(item.productId(), item.quantity(), orderId);
         }

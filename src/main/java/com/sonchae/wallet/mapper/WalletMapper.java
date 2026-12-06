@@ -12,11 +12,11 @@ import org.apache.ibatis.annotations.Param;
 public interface WalletMapper {
 
     /**
-     * 잔액 차감. <b>의도적으로 조건부 UPDATE 가 아니다</b> —
-     * 서비스가 조회로 검증하고 절대값을 써서 Lost Update 가 재현되게 둔다 (실험 01 의 "전" 상태).
-     * 조건부(... WHERE balance >= ?)로 바꾸면 깨지는 것을 보여줄 수 없다.
+     * 잔액 차감. 검증과 차감을 한 문장으로 수행한다 (상대 연산 + WHERE 잔액 조건).
+     *
+     * @return 적용 행 수. 0 이면 잔액이 부족하거나 지갑이 없다 — 호출부가 거절해야 한다
      */
-    int updateBalance(@Param("userId") Long userId, @Param("balance") int balance);
+    int deductBalance(@Param("userId") Long userId, @Param("amount") int amount);
 
     int insertLedger(WalletLedger ledger);
 

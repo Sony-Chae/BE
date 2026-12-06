@@ -53,8 +53,9 @@ public interface OrderMapper {
     int updateCanceled(@Param("orderId") Long orderId);
 
     /**
-     * 결제 확정. <b>의도적으로 조건부 UPDATE 가 아니다</b> (WHERE status = 'PENDING' 없음).
-     * 조회로 검증하고 무조건 UPDATE 하므로 동시 결제에서 이중 결제가 재현된다 (실험 02 의 "전" 상태).
+     * 결제 확정. PENDING 이고 만료되지 않은 주문만 PAID 로 바꾼다.
+     *
+     * @return 적용 행 수. 0 이면 이미 결제·취소됐거나 만료된 것이다 — 이중 결제를 여기서 막는다
      */
     int updatePaid(@Param("orderId") Long orderId);
 }

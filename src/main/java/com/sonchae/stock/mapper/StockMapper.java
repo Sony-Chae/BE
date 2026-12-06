@@ -16,10 +16,11 @@ public interface StockMapper {
     Optional<Integer> findQuantity(@Param("productId") Long productId);
 
     /**
-     * 재고 차감. <b>의도적으로 조건부 UPDATE 가 아니다</b> — 서비스가 조회로 검증하고 절대값을 쓴다.
-     * 동시 주문에서 초과 판매가 재현되게 둔다 (실험 03 의 "전" 상태).
+     * 재고 차감. 검증과 차감을 한 문장으로 수행한다.
+     *
+     * @return 적용 행 수. 0 이면 재고가 부족하거나 상품이 없다
      */
-    int updateQuantity(@Param("productId") Long productId, @Param("quantity") int quantity);
+    int deductQuantity(@Param("productId") Long productId, @Param("quantity") int quantity);
 
     int insertHistory(StockHistory history);
 }
