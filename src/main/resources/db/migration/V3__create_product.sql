@@ -1,4 +1,4 @@
--- 상품: HACCP 제품정보 API(B553748/CertImgListServiceV3) 적재 + 가격은 생성값 (재고는 05_stock.sql)
+-- 상품: HACCP 제품정보 API(B553748/CertImgListServiceV3) 적재 + 가격은 생성값 (재고는 V5__create_stock.sql)
 CREATE TABLE IF NOT EXISTS product (
     id              BIGINT       NOT NULL AUTO_INCREMENT,
     report_no       VARCHAR(30)  NOT NULL COMMENT 'prdlstReportNo (품목보고번호)',
