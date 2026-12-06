@@ -6,6 +6,7 @@ import com.sonchae.order.mapper.dto.OrderItemRow;
 import com.sonchae.order.mapper.dto.OrderItemSummaryRow;
 import com.sonchae.order.mapper.dto.OrderRow;
 import com.sonchae.order.mapper.dto.OrderSummaryRow;
+import com.sonchae.order.mapper.dto.OrderTargetRow;
 import java.util.List;
 import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;
@@ -13,6 +14,13 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface OrderMapper {
+
+    /**
+     * 주문서 확정에 필요한 상품 정보를 주문이 직접 읽는다 (product + product_discount + stock).
+     * 장바구니를 거치지 않으므로 상품 목록이 어디서 왔는지와 무관하다.
+     * 없는 상품은 결과에서 빠지므로 호출부가 요청 개수와 비교해 거절한다.
+     */
+    List<OrderTargetRow> findOrderTargets(@Param("productIds") List<Long> productIds);
 
     /** expires_at 은 DB 가 NOW() 기준으로 계산한다. 생성된 id 는 order.id 에 채워진다. */
     int insert(Order order);

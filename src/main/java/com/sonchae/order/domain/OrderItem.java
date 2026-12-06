@@ -1,6 +1,6 @@
 package com.sonchae.order.domain;
 
-import com.sonchae.cart.mapper.dto.CartItemRow;
+import com.sonchae.order.mapper.dto.OrderTargetRow;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -29,14 +29,14 @@ public class OrderItem {
     private int quantity;
     private int discountAmount;
 
-    /** 장바구니 한 줄을 주문 시점 스냅샷으로 복사한다. orderId 는 주문 INSERT 후 채운다. */
-    public static OrderItem from(CartItemRow row) {
+    /** 상품 정보를 주문 시점 스냅샷으로 복사한다. orderId 는 주문 INSERT 후 채운다. */
+    public static OrderItem of(OrderTargetRow target, int quantity) {
         return OrderItem.builder()
-                .productId(row.productId())
-                .productName(row.productName())
-                .originalPrice(row.price())
-                .unitPrice(row.unitPrice())
-                .quantity(row.quantity())
+                .productId(target.productId())
+                .productName(target.productName())
+                .originalPrice(target.originalPrice())
+                .unitPrice(target.unitPrice())
+                .quantity(quantity)
                 .discountAmount(0)
                 .build();
     }

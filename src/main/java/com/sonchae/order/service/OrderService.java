@@ -1,12 +1,11 @@
 package com.sonchae.order.service;
 
-import com.sonchae.cart.constants.CartItemStockStatus;
-import com.sonchae.cart.mapper.CartItemMapper;
-import com.sonchae.cart.mapper.dto.CartItemRow;
 import com.sonchae.global.common.CursorResponse;
 import com.sonchae.global.payload.code.error.OrderErrorCode;
+import com.sonchae.global.payload.code.error.ProductErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.order.controller.dto.request.OrderCreateRequest;
+import com.sonchae.order.controller.dto.request.OrderItemRequest;
 import com.sonchae.order.controller.dto.request.OrderListRequest;
 import com.sonchae.order.controller.dto.response.InsufficientItem;
 import com.sonchae.order.controller.dto.response.OrderResponse;
@@ -19,8 +18,10 @@ import com.sonchae.order.mapper.dto.OrderCursor;
 import com.sonchae.order.mapper.dto.OrderItemSummaryRow;
 import com.sonchae.order.mapper.dto.OrderRow;
 import com.sonchae.order.mapper.dto.OrderSummaryRow;
+import com.sonchae.order.mapper.dto.OrderTargetRow;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 주문서. <b>구매 유효성을 검증하고 금액을 확정하는 단계</b>다.
+ *
+ * <p><b>입력은 상품 목록 + 사용자다.</b> 상품 목록이 어디서 왔는지(장바구니·바로구매·AI 추천)는
+ * 주문서가 알지 않는다. 그래서 <b>cart 도메인에 전혀 의존하지 않고</b>, 주문 확정에 필요한
+ * 상품 정보를 자기 쿼리(findOrderTargets)로 읽고 재고 판정도 직접 한다.
  *
  * <pre>
  * 장바구니   구매 의도를 관리한다          검증하지 않는다
@@ -53,35 +58,39 @@ public class OrderService {
 
     private final OrderMapper orderMapper;
 
-    /**
-     * CartItemMapper 를 직접 쓴다. CartService 를 거치면 DTO 변환이 두 번 일어나고,
-     * 소유권 보장은 쿼리의 WHERE user_id 에 있어 어느 쪽을 거쳐도 동일하다.
-     * 도메인 경계를 엄격히 보면 CartService 를 거치는 것이 맞아 트레이드오프로 남긴다.
-     */
-    private final CartItemMapper cartItemMapper;
-
     @Transactional
     public OrderResponse create(Long userId, OrderCreateRequest request) {
-        List<CartItemRow> rows = cartItemMapper.findByIdsAndUserId(request.cartItemIds(), userId);
-
-        // 남의 항목·없는 항목·중복 id 가 섞이면 개수가 맞지 않는다. 부분 주문을 허용하지 않는다
-        if (rows.size() != request.cartItemIds().size()) {
-            throw new GeneralException(OrderErrorCode._ORDER_INVALID_ITEMS);
+        List<Long> productIds = request.items().stream().map(OrderItemRequest::productId).toList();
+        if (productIds.size() != Set.copyOf(productIds).size()) {
+            throw new GeneralException(OrderErrorCode._ORDER_DUPLICATE_ITEM);
         }
 
-        List<InsufficientItem> insufficient = rows.stream()
-                .filter(row -> !CartItemStockStatus.of(row.stockQuantity(), row.quantity()).purchasable())
-                .map(InsufficientItem::from)
+        // 주문이 자기 쿼리로 읽는다 (product + product_discount + stock). 장바구니를 거치지 않는다
+        Map<Long, OrderTargetRow> targets = orderMapper.findOrderTargets(productIds).stream()
+                .collect(Collectors.toMap(OrderTargetRow::productId, row -> row));
+        if (targets.size() != productIds.size()) {
+            throw new GeneralException(ProductErrorCode._PRODUCT_NOT_FOUND);
+        }
+
+        // 재고 검증은 빠른 실패용이고 보장이 아니다 — 예약하지 않으므로 결제 시점에 다시 판정한다.
+        // 장바구니의 CartItemStockStatus 를 쓰지 않는다: 그 enum 은 LOW_STOCK 임계값(표시용 UX 규칙)을
+        // 갖고 있어 참조하면 화면 기준 변경이 주문 판정에 영향을 준다. 주문은 "살 수 있나" 만 본다
+        List<InsufficientItem> insufficient = request.items().stream()
+                .filter(item -> targets.get(item.productId()).stockQuantity() < item.quantity())
+                .map(item -> InsufficientItem.of(targets.get(item.productId()), item.quantity()))
                 .toList();
         if (!insufficient.isEmpty()) {
             throw new OrderStockException(insufficient);
         }
 
-        int itemsAmount = rows.stream().mapToInt(row -> row.unitPrice() * row.quantity()).sum();
+        List<OrderItem> items = request.items().stream()
+                .map(item -> OrderItem.of(targets.get(item.productId()), item.quantity()))
+                .toList();
+
+        int itemsAmount = items.stream().mapToInt(OrderItem::lineAmount).sum();
         Order order = Order.create(userId, itemsAmount, SHIPPING_FEE);
         orderMapper.insert(order);
 
-        List<OrderItem> items = rows.stream().map(OrderItem::from).toList();
         items.forEach(item -> item.assignOrderId(order.getId()));
         orderMapper.insertItems(items);
 

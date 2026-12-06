@@ -1,6 +1,6 @@
 package com.sonchae.order.controller.dto.response;
 
-import com.sonchae.cart.mapper.dto.CartItemRow;
+import com.sonchae.order.mapper.dto.OrderTargetRow;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
@@ -17,7 +17,7 @@ public record InsufficientItem(
         @Schema(description = "주문하려던 수량", example = "5") int requested,
         @Schema(description = "거절 시점의 구매 가능 수량", example = "3") int available
 ) {
-    public static InsufficientItem from(CartItemRow row) {
-        return new InsufficientItem(row.productId(), row.productName(), row.quantity(), row.stockQuantity());
+    public static InsufficientItem of(OrderTargetRow target, int requested) {
+        return new InsufficientItem(target.productId(), target.productName(), requested, target.stockQuantity());
     }
 }

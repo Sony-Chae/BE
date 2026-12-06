@@ -15,18 +15,21 @@ import org.springframework.http.ResponseEntity;
 public interface OrderSpecification {
 
     @Operation(summary = "주문서 생성",
-            description = "선택한 장바구니 항목으로 주문서를 만들고 금액을 확정합니다.\n\n"
+            description = "**상품 목록**으로 주문서를 만들고 금액을 확정합니다.\n\n"
+                    + "- 상품 목록이 어디서 왔는지는 상관없습니다 — 장바구니에서 고른 것, 상품 상세의 바로구매, "
+                    + "AI 추천 조합 모두 같은 요청입니다\n"
                     + "- **금액은 서버가 계산합니다.** 클라이언트가 보낸 금액은 받지 않습니다\n"
-                    + "- 전체 주문도 `cartItemIds` 를 전부 명시합니다 (빈 배열·생략은 400)\n"
-                    + "- 요청한 항목 중 내 장바구니에 없는 것이 섞이면 **부분 주문 없이 전체 거절**합니다\n"
+                    + "- 같은 상품을 두 번 보내면 400. 수량으로 합쳐서 보내세요\n"
+                    + "- 없는 상품이 섞이면 404 (부분 주문 없이 전체 거절)\n"
                     + "- 재고가 부족한 항목이 있으면 409 이고, `details` 에 어떤 상품이 몇 개까지 가능한지 담깁니다\n"
                     + "- **재고를 예약하지 않습니다.** 생성 시 재고 검증은 빠른 실패용이고 보장이 아닙니다. "
                     + "결제 시점에 다시 판정합니다\n"
-                    + "- 장바구니는 비우지 않습니다 (결제 완료 시점에 비웁니다)\n"
+                    + "- 장바구니를 건드리지 않습니다 (결제 완료 시점에 정리합니다)\n"
                     + "- 유효시간 10분. 만료되면 `status=PENDING` 이지만 `payable=false` 가 됩니다")
     @ApiResponse(responseCode = "201", description = "생성 성공 (주문서 전체)")
-    @ApiResponse(responseCode = "400", description = "cartItemIds 가 비었거나 주문할 수 없는 항목 포함 "
-            + "(ORDER400-INVALID_ITEMS)",
+    @ApiResponse(responseCode = "400", description = "items 가 비었거나 같은 상품 중복 (ORDER400-DUPLICATE_ITEM)",
+            content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
+    @ApiResponse(responseCode = "404", description = "존재하지 않는 상품 (PRODUCT404-NOT_FOUND)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "409", description = "재고 부족 (STOCK409-OUT_OF_STOCK). "
             + "details = [{ productId, productName, requested, available }]",

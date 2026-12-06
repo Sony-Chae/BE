@@ -4,6 +4,26 @@
 <mapper namespace="com.sonchae.order.mapper.OrderMapper">
 
     <!--
+      주문서 확정용 상품 조회. 장바구니 조회와 비슷한 조인이지만 답하는 질문이 다르다 —
+      장바구니는 "지금 화면에 뭘 보여줄까", 이쪽은 "이 거래를 어떤 값으로 확정할까".
+      그래서 주문이 자기 쿼리를 갖는다. cart 쪽 표시용 식이 바뀌어도 주문 기록의 의미가 흔들리지 않는다.
+    -->
+    <select id="findOrderTargets" resultType="com.sonchae.order.mapper.dto.OrderTargetRow">
+        SELECT p.id                                  AS product_id,
+               p.name                                AS product_name,
+               p.price                               AS original_price,
+               COALESCE(d.discounted_price, p.price) AS unit_price,
+               s.quantity                            AS stock_quantity
+        FROM product p
+                 JOIN stock s ON s.product_id = p.id
+                 LEFT JOIN product_discount d ON d.product_id = p.id
+        WHERE p.id IN
+        <foreach collection="productIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <!--
       expires_at 을 DB 가 계산한다 (DATE_ADD(NOW(6), ...)).
       애플리케이션 서버 시계에 의존하면 서버가 여러 대일 때 만료 판정이 어긋난다.
       시간대는 KST — 컨테이너 TZ=Asia/Seoul. UTC 전환은 추후 팀 논의 대상이다.
