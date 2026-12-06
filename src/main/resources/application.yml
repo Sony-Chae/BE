@@ -14,6 +14,14 @@ spring:
       connection-timeout: 3000     # 풀 대기 3초 초과 시 예외
       pool-name: SonChaeHikariPool
 
+  # 스키마는 Flyway 가 앱 시작 시 적용한다. 새 변경은 db/migration 에 V{yyyyMMddHHmm}__{설명}.sql 로 추가 (README 참고)
+  flyway:
+    locations: classpath:db/migration
+    # 각자 브랜치에서 만든 버전이 merge 순서와 다르게 들어와도 빠진 버전을 적용한다
+    out-of-order: true
+    # baseline-on-migrate 는 끈다 (기본값 false). 이력 테이블 없는 기존 DB 를 V12 로 덮어쓰지 않고 기동을 멈추게 해서
+    # 빠진 스키마를 놓치지 않는다. 기존 DB 전환 절차는 README "Flyway 도입 전부터 쓰던 로컬 DB" 참고
+
   data:
     redis:
       host: ${REDIS_HOST:localhost}

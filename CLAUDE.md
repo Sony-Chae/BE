@@ -16,6 +16,12 @@ com.sonchae.{domain}
 └── constants/                                     # enum
 ```
 
+## DB 스키마 (Flyway)
+
+- 스키마 변경은 `src/main/resources/db/migration/V{yyyyMMddHHmm}__{설명}.sql` **새 파일**로 추가한다 (예: `V202612061530__add_order_memo.sql`). 버전은 작성 시각.
+- 이미 있는 `V*.sql` 은 수정하지 않는다 (체크섬 불일치로 기존 DB 에서 기동 실패). 파일 하나에 변경 하나.
+- 되돌릴 실험용 변경은 `docker/mysql/experiment/` 에 둔다.
+
 ## Controller · 응답 상태 코드
 
 컨트롤러 작성 규칙과 상태 코드 표는 `.claude/rules/api-controller.md` 에 있다 (컨트롤러 파일을 다룰 때 자동 로드).

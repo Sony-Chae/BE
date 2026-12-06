@@ -3,7 +3,7 @@
 --   wallet_ledger   잔액이 왜 이렇게 됐나  (잔액이 변했을 때만)
 --   wallet_charge   언제 얼마 충전했나
 --
--- wallet_charge 가 pg_transaction(08_pg.sql)을 FK 로 참조한다.
+-- wallet_charge 가 pg_transaction(V8__create_pg_transaction.sql)을 FK 로 참조한다.
 
 -- 현재 잔액 = 원장 합계의 스냅샷. 조회마다 전체 합산을 피하려고 따로 들고 간다.
 -- 결제·충전 트랜잭션에서 이 행을 잡아 동시 결제를 직렬화한다 (락은 측정 후에 넣는다).
