@@ -90,7 +90,7 @@ public class CategoryClassifier {
         this.subCategoryIdByName = categoryMapper.findAll().stream()
                 .filter(c -> c.getDepth() == 2)
                 .collect(Collectors.toMap(Category::getName, Category::getId));
-        // 규칙에 적힌 소분류 이름이 DB(02_category.sql)에 전부 있는지 시작할 때 검증
+        // 규칙에 적힌 소분류 이름이 DB(V2__create_category.sql)에 전부 있는지 시작할 때 검증
         RULES.stream().map(Rule::subCategory).distinct().forEach(this::requireId);
         requireId(FALLBACK);
     }

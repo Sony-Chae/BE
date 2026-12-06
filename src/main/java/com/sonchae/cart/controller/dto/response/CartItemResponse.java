@@ -1,5 +1,6 @@
 package com.sonchae.cart.controller.dto.response;
 
+import com.sonchae.cart.constants.CartItemStockStatus;
 import com.sonchae.cart.mapper.dto.CartItemRow;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -38,11 +39,17 @@ public record CartItemResponse(
         @Schema(description = "줄 정가 합계 = 정가 × 수량", example = "6400")
         int lineListAmount,
 
-        @Schema(description = "현재 재고. 결제 시점에 다시 검증한다", example = "5")
+        @Schema(description = "현재 재고. '3개 남음' 같은 문구에 쓴다", example = "5")
         int stockQuantity,
 
-        @Schema(description = "재고가 담은 수량보다 적으면 true. 이 상태로 주문서를 만들면 409", example = "false")
-        boolean outOfStock
+        @Schema(description = "재고 상태. 저장값이 아니라 (현재 재고, 담은 수량)으로 조회 시점에 계산한다.\n\n"
+                + "- SOLD_OUT: 재고 0, 주문 불가\n"
+                + "- INSUFFICIENT: 재고 < 담은 수량. 수량을 줄이면 주문 가능\n"
+                + "- LOW_STOCK: 주문 가능하지만 재고 10개 미만\n"
+                + "- SUFFICIENT: 재고 넉넉함\n\n"
+                + "표시용 값이다. 조회 직후 재고가 줄면 틀릴 수 있고 최종 판정은 결제 시점에 한다.",
+                example = "SUFFICIENT")
+        CartItemStockStatus stockStatus
 ) {
     public static CartItemResponse from(CartItemRow row) {
         return new CartItemResponse(
@@ -58,6 +65,6 @@ public record CartItemResponse(
                 row.unitPrice() * row.quantity(),
                 row.price() * row.quantity(),
                 row.stockQuantity(),
-                row.stockQuantity() < row.quantity());
+                CartItemStockStatus.of(row.stockQuantity(), row.quantity()));
     }
 }

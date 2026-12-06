@@ -277,7 +277,7 @@ FK 유무가 처리량에 미치는 영향은 부하 테스트에서 측정해 �
 
 | 파일 | 내용 |
 |---|---|
-| `V1` ~ `V12` | Flyway 도입 전 `docker/mysql/init` 스크립트를 그대로 옮긴 초기 스키마 (coupon, category+시드, product, users, stock, cart, orders, pg, wallet, order_payment, 쿠폰 할인, 상품 할인) |
+| `V1` ~ `V12` | Flyway 도입 전 `docker/mysql/init` 스크립트를 그대로 옮긴 초기 스키마 (coupon, category+시드, product, users, stock, cart, orders(+`order_item.original_price`), pg, wallet, order_payment, 쿠폰 할인, 상품 할인) |
 | `V{yyyyMMddHHmm}__{설명}.sql` | 이후 모든 변경. 예: `V202612061530__add_order_memo.sql` |
 
 규칙
@@ -303,15 +303,26 @@ docker compose down -v && docker compose up -d
 
 **B. 데이터 유지**
 
-1. 빠진 스키마가 있는지 확인합니다. 둘 다 1 이어야 V12 상태입니다.
+1. 빠진 스키마가 있는지 확인합니다. **첫 줄이 17, 나머지가 모두 1** 이어야 V12 상태입니다. 볼륨을 만든 시점에 따라 테이블이 통째로 빠져 있을 수 있으니 컬럼만 보지 말고 테이블 수부터 확인하세요.
    ```sql
+   SELECT COUNT(*) FROM information_schema.tables  WHERE table_schema = 'sonchae' AND table_name <> 'flyway_schema_history';         -- 17
    SELECT COUNT(*) FROM information_schema.tables  WHERE table_schema = 'sonchae' AND table_name = 'product_discount';               -- V12
-   SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'sonchae' AND table_name = 'coupon' AND column_name = 'discount_type'; -- V11
+   SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'sonchae' AND table_name = 'coupon'     AND column_name = 'discount_type';  -- V11
+   SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'sonchae' AND table_name = 'order_item' AND column_name = 'original_price'; -- V7
    ```
-2. 0 인 쪽의 V 파일을 직접 실행합니다.
-   ```bash
-   docker compose exec -T mysql mysql -usonchae -psonchae --default-character-set=utf8mb4 sonchae < src/main/resources/db/migration/V11__add_coupon_discount.sql
-   ```
+   17 개: `cart_item` `category` `coupon` `coupon_history` `order_item` `order_payment` `orders` `pg_transaction` `pg_webhook_log` `product` `product_discount` `stock` `stock_history` `users` `wallet` `wallet_charge` `wallet_ledger`
+2. 빠진 것을 직접 채웁니다.
+   - **빠진 테이블**: V1~V10, V12 는 모두 `CREATE TABLE IF NOT EXISTS` 라서, 그 테이블을 만드는 V 파일을 그대로 실행하면 없는 테이블만 생깁니다.
+   - **V11** (`coupon.discount_type` 등): V11 파일을 실행합니다. `ALTER` 라서 **컬럼이 없을 때만** 실행하세요.
+     ```bash
+     docker compose exec -T mysql mysql -usonchae -psonchae --default-character-set=utf8mb4 sonchae < src/main/resources/db/migration/V11__add_coupon_discount.sql
+     ```
+   - **V7 `original_price`** (`order_item` 테이블은 있는데 컬럼만 없을 때): 컬럼만 추가합니다. 주문 데이터가 있으면 기존 행은 `unit_price` 로 채웁니다.
+     ```sql
+     ALTER TABLE order_item ADD COLUMN original_price INT NULL COMMENT '주문 시점 정가 (product.price)' AFTER product_name;
+     UPDATE order_item SET original_price = unit_price WHERE original_price IS NULL;
+     ALTER TABLE order_item MODIFY original_price INT NOT NULL COMMENT '주문 시점 정가 (product.price)';
+     ```
 3. **딱 한 번** baseline 옵션을 켜고 실행해 V12 로 기록합니다. 이 단계를 빼먹으면 계속 같은 에러로 멈춥니다.
    ```bash
    ./gradlew bootRun --args='--spring.flyway.baseline-on-migrate=true --spring.flyway.baseline-version=12'
