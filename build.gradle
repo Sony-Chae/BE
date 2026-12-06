@@ -40,6 +40,10 @@ dependencies {
 	implementation "org.mybatis.spring.boot:mybatis-spring-boot-starter:${mybatisVersion}"
 	runtimeOnly 'com.mysql:mysql-connector-j'
 
+	// DB 마이그레이션 (src/main/resources/db/migration)
+	implementation 'org.springframework.boot:spring-boot-starter-flyway'
+	implementation 'org.flywaydb:flyway-mysql'
+
 	// Redis (2단계: Lua Script 게이트키퍼)
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 

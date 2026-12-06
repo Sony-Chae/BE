@@ -15,8 +15,8 @@ docker compose up -d      # MySQL, Redis
 
 - Swagger: http://localhost:8080/swagger-ui.html
 - 처음 DB 를 띄우면 상품 테이블이 비어 있습니다. [상품 데이터 적재](#상품-데이터-적재-productimporter) 를 한 번 실행해주세요.
-- `docker/mysql/init/*.sql` 은 **DB 볼륨이 처음 만들어질 때만** 실행됩니다.
-  SQL 을 바꾼 뒤 처음부터 다시 만들려면 `docker compose down -v && docker compose up -d` (데이터 삭제됨, 상품은 다시 적재)
+- 테이블은 앱이 뜰 때 **Flyway** 가 만듭니다 (`src/main/resources/db/migration`). 다른 사람이 추가한 스키마 변경도 pull 후 앱만 다시 띄우면 자동 적용됩니다. → [DB 마이그레이션 (Flyway)](#db-마이그레이션-flyway)
+- 처음부터 다시 만들려면 `docker compose down -v && docker compose up -d` 후 앱 실행 (데이터 삭제됨, 상품은 다시 적재)
 
 ## API
 
@@ -108,12 +108,7 @@ curl -X POST 'localhost:8080/dev/tokens?count=1000'   # [{ "userId": 1, "accessT
 ```
 SonChae/
 ├─ docker-compose.yml          MySQL, Redis 컨테이너
-├─ docker/mysql/init/          DB 최초 생성 시 자동 실행되는 SQL (파일명 순서대로)
-│   ├─ 01_schema.sql           coupon, coupon_history
-│   ├─ 02_category.sql         category + 대분류/소분류 시드 데이터
-│   ├─ 03_product.sql          product (category FK 때문에 category 보다 뒤)
-│   ├─ 04_user.sql             users
-│   └─ 05_stock.sql            stock (product FK 때문에 product 보다 뒤)
+├─ docker/mysql/experiment/    부하 테스트용 일시 변경 SQL (Flyway 이력에 넣지 않음, 직접 실행·원복)
 ├─ k6/                         부하 테스트 스크립트
 ├─ .env.example                환경 변수 목록 (복사해서 .env 로 사용)
 └─ src/main/
@@ -167,7 +162,7 @@ product/
 
 새 도메인을 추가할 때
 
-1. `docker/mysql/init/` 에 `0N_xxx.sql` 추가 (FK 가 있으면 참조하는 테이블보다 뒤 번호)
+1. `src/main/resources/db/migration/` 에 `V{yyyyMMddHHmm}__create_xxx.sql` 추가 ([DB 마이그레이션 (Flyway)](#db-마이그레이션-flyway))
 2. `xxx/domain`, `xxx/mapper/XxxMapper.java`, `resources/mapper/XxxMapper.xml`
 3. `xxx/service`
 4. `xxx/controller` + `specification` + `dto/request`, `dto/response`
@@ -279,7 +274,64 @@ FK 유무가 처리량에 미치는 영향은 부하 테스트에서 측정해 �
 - **stock**: 상품별 재고 (product 와 1:1)
   - 주문·입고마다 바뀌는 값이라 거의 안 바뀌는 상품 정보와 행을 나눴습니다. 재고 차감 락이 상품 행에 걸리지 않습니다.
   - 적재 시 모든 상품에 최소 5개(`PricePolicy.MIN_STOCK`) ~ 300개를 넣습니다. `quantity >= 0` CHECK 제약으로 음수 재고는 DB 에서도 막습니다.
-  - 볼륨이 이미 있는 기존 DB 는 `docker/mysql/migration/20261130_split_stock.sql` 을 한 번 실행하세요.
+
+### DB 마이그레이션 (Flyway)
+
+스키마 변경은 전부 `src/main/resources/db/migration` 의 SQL 파일로 관리하고, 앱이 뜰 때 Flyway 가 아직 적용 안 된 버전만 순서대로 실행합니다. 적용 이력은 DB 의 `flyway_schema_history` 테이블에 남습니다.
+
+| 파일 | 내용 |
+|---|---|
+| `V1` ~ `V12` | Flyway 도입 전 `docker/mysql/init` 스크립트를 그대로 옮긴 초기 스키마 (coupon, category+시드, product, users, stock, cart, orders(+`order_item.original_price`), pg, wallet, order_payment, 쿠폰 할인, 상품 할인) |
+| `V{yyyyMMddHHmm}__{설명}.sql` | 이후 모든 변경. 예: `V202612061530__add_order_memo.sql` |
+
+규칙
+
+- **버전은 작성 시각 타임스탬프** (`V202612061530__...`). 각자 브랜치에서 만들어도 번호가 겹치지 않습니다. 언더바는 **두 개**(`__`) 입니다.
+- **한 번 merge 된 파일은 수정하지 않습니다.** 체크섬이 바뀌면 이미 적용한 DB 에서 앱이 뜨지 않습니다. 고칠 게 있으면 새 버전 파일을 추가하세요.
+  - 아직 merge 전이고 내 로컬에만 적용됐다면: 파일을 고친 뒤 `DELETE FROM flyway_schema_history WHERE version = '...'` 하고 해당 변경을 손으로 되돌린 다음 다시 실행합니다.
+- **파일 하나에 변경 하나.** MySQL 은 DDL 이 롤백되지 않아서, 중간에 실패하면 앞부분만 적용된 채 남습니다. 실패한 버전은 손으로 정리한 뒤 `flyway_schema_history` 의 실패 행(`success = 0`)을 지우고 다시 실행합니다.
+- `out-of-order: true` 라서 내가 더 늦은 버전을 이미 적용했어도, 다른 사람 브랜치에서 들어온 이전 시각 버전이 적용됩니다. 그러니 **서로의 변경에 의존하는 마이그레이션은 상대 PR 이 merge 된 뒤** 만드세요.
+- 부하 테스트처럼 되돌릴 일시적 변경은 마이그레이션이 아니라 `docker/mysql/experiment/` 에 둡니다.
+
+Flyway 도입 전부터 쓰던 로컬 DB (한 번만)
+
+init 스크립트로 만든 DB 는 테이블은 있는데 `flyway_schema_history` 가 없어서, 앱이 ``Found non-empty schema(s) `sonchae` but no schema history table`` 에러로 뜨지 않습니다.
+`baseline-on-migrate` 를 일부러 꺼 두었습니다. 켜 두면 실제로 빠진 스키마가 있어도 "V12 까지 적용됨" 으로 기록하고 넘어가서, 빠진 부분이 영영 적용되지 않습니다.
+
+**A. 새로 만들기 (가장 간단)**
+
+```bash
+docker compose down -v && docker compose up -d
+./gradlew bootRun          # V1 ~ V12 자동 적용 (상품 데이터는 다시 적재)
+```
+
+**B. 데이터 유지**
+
+1. 빠진 스키마가 있는지 확인합니다. **첫 줄이 17, 나머지가 모두 1** 이어야 V12 상태입니다. 볼륨을 만든 시점에 따라 테이블이 통째로 빠져 있을 수 있으니 컬럼만 보지 말고 테이블 수부터 확인하세요.
+   ```sql
+   SELECT COUNT(*) FROM information_schema.tables  WHERE table_schema = 'sonchae' AND table_name <> 'flyway_schema_history';         -- 17
+   SELECT COUNT(*) FROM information_schema.tables  WHERE table_schema = 'sonchae' AND table_name = 'product_discount';               -- V12
+   SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'sonchae' AND table_name = 'coupon'     AND column_name = 'discount_type';  -- V11
+   SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'sonchae' AND table_name = 'order_item' AND column_name = 'original_price'; -- V7
+   ```
+   17 개: `cart_item` `category` `coupon` `coupon_history` `order_item` `order_payment` `orders` `pg_transaction` `pg_webhook_log` `product` `product_discount` `stock` `stock_history` `users` `wallet` `wallet_charge` `wallet_ledger`
+2. 빠진 것을 직접 채웁니다.
+   - **빠진 테이블**: V1~V10, V12 는 모두 `CREATE TABLE IF NOT EXISTS` 라서, 그 테이블을 만드는 V 파일을 그대로 실행하면 없는 테이블만 생깁니다.
+   - **V11** (`coupon.discount_type` 등): V11 파일을 실행합니다. `ALTER` 라서 **컬럼이 없을 때만** 실행하세요.
+     ```bash
+     docker compose exec -T mysql mysql -usonchae -psonchae --default-character-set=utf8mb4 sonchae < src/main/resources/db/migration/V11__add_coupon_discount.sql
+     ```
+   - **V7 `original_price`** (`order_item` 테이블은 있는데 컬럼만 없을 때): 컬럼만 추가합니다. 주문 데이터가 있으면 기존 행은 `unit_price` 로 채웁니다.
+     ```sql
+     ALTER TABLE order_item ADD COLUMN original_price INT NULL COMMENT '주문 시점 정가 (product.price)' AFTER product_name;
+     UPDATE order_item SET original_price = unit_price WHERE original_price IS NULL;
+     ALTER TABLE order_item MODIFY original_price INT NOT NULL COMMENT '주문 시점 정가 (product.price)';
+     ```
+3. **딱 한 번** baseline 옵션을 켜고 실행해 V12 로 기록합니다. 이 단계를 빼먹으면 계속 같은 에러로 멈춥니다.
+   ```bash
+   ./gradlew bootRun --args='--spring.flyway.baseline-on-migrate=true --spring.flyway.baseline-version=12'
+   ```
+4. 이후로는 평소처럼 `./gradlew bootRun`. 새 버전 파일은 자동 적용됩니다.
 
 ### 상품 데이터 적재 (`product/importer`)
 
