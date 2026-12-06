@@ -1,12 +1,16 @@
 package com.sonchae.wallet.service;
 
 import com.sonchae.global.common.CursorResponse;
+import com.sonchae.global.payload.code.error.WalletErrorCode;
+import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.wallet.controller.dto.request.LedgerListRequest;
 import com.sonchae.wallet.controller.dto.response.LedgerResponse;
 import com.sonchae.wallet.controller.dto.response.WalletResponse;
+import com.sonchae.wallet.domain.WalletLedger;
 import com.sonchae.wallet.mapper.WalletMapper;
 import com.sonchae.wallet.mapper.dto.LedgerCursor;
 import com.sonchae.wallet.mapper.dto.WalletLedgerRow;
+import com.sonchae.wallet.mapper.dto.WalletRow;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -29,6 +33,34 @@ import org.springframework.transaction.annotation.Transactional;
 public class WalletService {
 
     private final WalletMapper walletMapper;
+
+    /**
+     * 잔액을 차감하고 원장에 기록한다. <b>결제 트랜잭션 안에서 호출된다</b> (별도 트랜잭션을 열지 않는다).
+     *
+     * <p>지갑 행이 없으면 잔액 0 으로 보고 거절한다 — 결제가 지갑을 만들지 않는다.
+     *
+     * <p><b>조회 → 검증 → 절대값 UPDATE 구조를 의도적으로 남겼다.</b>
+     * 동시 결제에서 두 요청이 같은 잔액을 읽고 각자 계산한 값을 덮어쓰면
+     * chk_wallet_balance 를 통과하면서 돈이 생긴다 (Lost Update).
+     * 실험 01 에서 재현한 뒤 조건부 UPDATE·비관적 락과 비교한다.
+     *
+     * @return 차감 후 잔액
+     */
+    @Transactional
+    public int deductForOrder(Long userId, int amount, Long orderId) {
+        int balance = walletMapper.findByUserId(userId)
+                .map(WalletRow::balance)
+                .orElse(0);
+
+        if (balance < amount) {
+            throw new GeneralException(WalletErrorCode._INSUFFICIENT_BALANCE);
+        }
+
+        int balanceAfter = balance - amount;
+        walletMapper.updateBalance(userId, balanceAfter);
+        walletMapper.insertLedger(WalletLedger.payment(userId, amount, balanceAfter, orderId));
+        return balanceAfter;
+    }
 
     @Transactional(readOnly = true)
     public WalletResponse getWallet(Long userId) {

@@ -102,4 +102,15 @@
         WHERE id = #{cartItemId}
           AND user_id = #{userId}
     </delete>
+
+    <!-- 결제 완료 후 정리. 어느 항목을 치울지는 결제 요청이 알려준다 (서버가 추측하지 않는다) -->
+    <delete id="deleteByIdsAndUserId">
+        DELETE
+        FROM cart_item
+        WHERE user_id = #{userId}
+          AND id IN
+        <foreach collection="cartItemIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
 </mapper>

@@ -31,4 +31,24 @@
         ORDER BY id DESC
         LIMIT #{limit}
     </select>
+    <!--
+      조건부 UPDATE 가 아니다 (WHERE balance >= ? 를 붙이지 않았다).
+      서비스가 SELECT 로 검증하고 계산한 절대값을 쓴다 — 동시 결제에서 Lost Update 가 재현된다.
+      chk_wallet_balance 는 음수만 막고 "돈이 생기는" 것은 막지 못한다.
+      실험 01 에서 깨뜨린 뒤 조건부 UPDATE·비관적 락과 비교한다.
+    -->
+    <update id="updateBalance">
+        UPDATE wallet
+        SET balance = #{balance}
+        WHERE user_id = #{userId}
+    </update>
+
+    <!--
+      uk_ledger_ref (ref_type, ref_id, type) 가 같은 건에 같은 종류를 두 번 기록하는 것을 막는다.
+      주문 1건에 PAYMENT 원장은 한 줄뿐이다 (DB 가 보장하는 유일한 불변조건).
+    -->
+    <insert id="insertLedger" parameterType="com.sonchae.wallet.domain.WalletLedger">
+        INSERT INTO wallet_ledger (user_id, type, amount, balance_after, ref_type, ref_id)
+        VALUES (#{userId}, #{type}, #{amount}, #{balanceAfter}, #{refType}, #{refId})
+    </insert>
 </mapper>

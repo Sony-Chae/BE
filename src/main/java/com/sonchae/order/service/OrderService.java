@@ -2,6 +2,7 @@ package com.sonchae.order.service;
 
 import com.sonchae.global.common.CursorResponse;
 import com.sonchae.global.payload.code.error.OrderErrorCode;
+import com.sonchae.global.payload.code.error.PaymentErrorCode;
 import com.sonchae.global.payload.code.error.ProductErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.order.controller.dto.request.OrderCreateRequest;
@@ -15,6 +16,7 @@ import com.sonchae.order.domain.OrderItem;
 import com.sonchae.order.exception.OrderStockException;
 import com.sonchae.order.mapper.OrderMapper;
 import com.sonchae.order.mapper.dto.OrderCursor;
+import com.sonchae.order.mapper.dto.OrderItemRow;
 import com.sonchae.order.mapper.dto.OrderItemSummaryRow;
 import com.sonchae.order.mapper.dto.OrderRow;
 import com.sonchae.order.mapper.dto.OrderSummaryRow;
@@ -135,6 +137,37 @@ public class OrderService {
         OrderRow order = orderMapper.findByIdAndUserId(orderId, userId)
                 .orElseThrow(() -> new GeneralException(OrderErrorCode._ORDER_NOT_FOUND));
         return OrderResponse.of(order, orderMapper.findItemsByOrderId(orderId));
+    }
+
+    /**
+     * 결제 가능 여부를 판정하고 <b>결제 금액만</b> 돌려준다. 결제 도메인이 호출한다.
+     *
+     * <p>OrderRow 를 그대로 주지 않는 이유 — 결제가 필요한 것은 금액 하나이고,
+     * 주문의 조회 모델을 넘기면 주문 쪽 변경이 결제로 전파된다.
+     *
+     * <p>금액은 주문서가 확정한 total_amount 다. <b>결제는 재계산하지 않는다.</b>
+     * 할인 회차가 그 사이 갈려도 결제 금액은 바뀌지 않는다.
+     */
+    @Transactional(readOnly = true)
+    public int getPayableAmount(Long userId, Long orderId) {
+        OrderRow order = orderMapper.findByIdAndUserId(orderId, userId)
+                .orElseThrow(() -> new GeneralException(OrderErrorCode._ORDER_NOT_FOUND));
+
+        if (!order.payable()) {
+            throw new GeneralException(PaymentErrorCode._ORDER_NOT_PAYABLE);
+        }
+        return order.totalAmount();
+    }
+
+    /** 재고 차감 대상. <b>정렬하지 않는다</b> — 차감 순서가 데드락 재현 조건이다 (실험 03). */
+    @Transactional(readOnly = true)
+    public List<OrderItemRow> getItems(Long orderId) {
+        return orderMapper.findItemsByOrderId(orderId);
+    }
+
+    @Transactional
+    public void markPaid(Long orderId) {
+        orderMapper.updatePaid(orderId);
     }
 
     /**

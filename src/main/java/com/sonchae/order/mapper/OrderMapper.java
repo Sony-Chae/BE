@@ -51,4 +51,10 @@ public interface OrderMapper {
      * 전후 비교 숫자를 얻을 수 없다.
      */
     int updateCanceled(@Param("orderId") Long orderId);
+
+    /**
+     * 결제 확정. <b>의도적으로 조건부 UPDATE 가 아니다</b> (WHERE status = 'PENDING' 없음).
+     * 조회로 검증하고 무조건 UPDATE 하므로 동시 결제에서 이중 결제가 재현된다 (실험 02 의 "전" 상태).
+     */
+    int updatePaid(@Param("orderId") Long orderId);
 }

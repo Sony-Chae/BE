@@ -13,4 +13,25 @@
             </foreach>
         ) v ON v.report_no = p.report_no
     </insert>
+
+    <select id="findQuantity" resultType="java.lang.Integer">
+        SELECT quantity FROM stock WHERE product_id = #{productId}
+    </select>
+
+    <!--
+      조건부 UPDATE 가 아니다 (WHERE quantity >= ? 를 붙이지 않았다).
+      서비스가 SELECT 로 검증하고 계산한 절대값을 쓴다 — 동시 주문에서 초과 판매가 재현된다.
+      chk_stock_quantity 는 음수만 막고, 앱이 절대값을 덮어쓰면 통과하면서 초과 판매가 난다.
+      실험 03 에서 깨뜨린 뒤 조건부 UPDATE 와 비교한다.
+    -->
+    <update id="updateQuantity">
+        UPDATE stock
+        SET quantity = #{quantity}
+        WHERE product_id = #{productId}
+    </update>
+
+    <insert id="insertHistory" parameterType="com.sonchae.stock.domain.StockHistory">
+        INSERT INTO stock_history (product_id, delta, quantity_after, reason, ref_id)
+        VALUES (#{productId}, #{delta}, #{quantityAfter}, #{reason}, #{refId})
+    </insert>
 </mapper>

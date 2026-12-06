@@ -10,6 +10,7 @@ import com.sonchae.global.payload.code.error.CartErrorCode;
 import com.sonchae.global.payload.code.error.ProductErrorCode;
 import com.sonchae.global.payload.code.error.StockErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,6 +64,23 @@ public class CartService {
         cartItemMapper.updateQuantity(cartItemId, userId, request.quantity());
 
         return CartResponse.from(cartItemMapper.findAllByUserId(userId));
+    }
+
+    /**
+     * 결제 완료 후 주문한 항목을 치운다. <b>결제 트랜잭션과 분리된 별도 트랜잭션에서 호출된다</b> —
+     * 장바구니 정리는 거래의 구성 요소가 아니라 사용자 편의이고, 실패해도 결제는 유효하다.
+     *
+     * <p>어느 항목을 치울지는 결제 요청이 알려준다. 주문 상품(product_id)으로 추측하면
+     * 바로구매한 상품이 우연히 장바구니에 있을 때 의도치 않게 지워진다.
+     *
+     * @return 지워진 행 수
+     */
+    @Transactional
+    public int removeOrdered(Long userId, List<Long> cartItemIds) {
+        if (cartItemIds == null || cartItemIds.isEmpty()) {
+            return 0;
+        }
+        return cartItemMapper.deleteByIdsAndUserId(cartItemIds, userId);
     }
 
     @Transactional
