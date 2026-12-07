@@ -24,6 +24,17 @@ public class StockHistory {
     private StockChangeReason reason;
     private Long refId;
 
+    /** 주문 환불로 복구. delta 는 양수다. */
+    public static StockHistory orderCanceled(Long productId, int quantity, int quantityAfter, Long orderId) {
+        return StockHistory.builder()
+                .productId(productId)
+                .delta(quantity)
+                .quantityAfter(quantityAfter)
+                .reason(StockChangeReason.ORDER_CANCELED)
+                .refId(orderId)
+                .build();
+    }
+
     /** 주문 결제로 차감. delta 는 음수다. */
     public static StockHistory orderPaid(Long productId, int quantity, int quantityAfter, Long orderId) {
         return StockHistory.builder()

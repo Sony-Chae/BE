@@ -14,7 +14,15 @@ public enum PaymentErrorCode implements BaseCode {
             "결제할 수 없는 주문입니다. 이미 결제·취소되었거나 유효시간이 지났습니다."),
 
     _UNSUPPORTED_METHOD(HttpStatus.BAD_REQUEST, "PAYMENT400-UNSUPPORTED_METHOD",
-            "지원하지 않는 결제 수단입니다. 현재는 WALLET 만 가능합니다.");
+            "지원하지 않는 결제 수단입니다. 현재는 WALLET 만 가능합니다."),
+
+    /** status 가 PAID 가 아니다 (아직 결제 전이거나 이미 환불됨) */
+    _ORDER_NOT_REFUNDABLE(HttpStatus.CONFLICT, "PAYMENT409-ORDER_NOT_REFUNDABLE",
+            "환불할 수 없는 주문입니다. 결제되지 않았거나 이미 환불되었습니다."),
+
+    /** 결제 수단이 WALLET 이 아니다. 토스 환불은 외부 취소 호출이 필요해 2-c 단계에서 지원한다 */
+    _UNSUPPORTED_REFUND_METHOD(HttpStatus.BAD_REQUEST, "PAYMENT400-UNSUPPORTED_REFUND_METHOD",
+            "현재는 잔액 결제만 환불할 수 있습니다.");
 
     private final HttpStatus httpStatus;
     private final String code;

@@ -150,4 +150,19 @@
           AND status = 'PENDING'
           AND expires_at &gt; NOW(6)
     </update>
+
+    <!--
+      환불로 인한 취소. 조건부 UPDATE 의 적용 행 수가 이중 환불의 1차 방어선이다.
+      이중 환불은 이중 결제보다 위험하다 — 이중 결제는 우리가 더 받지만,
+      이중 환불은 받지 않은 돈을 내준다.
+      2차 방어는 uk_ledger_ref ('ORDER', orderId, 'REFUND') 다.
+    -->
+    <update id="updateCanceledFromPaid">
+        UPDATE orders
+        SET status      = 'CANCELED',
+            canceled_at = NOW(6)
+        WHERE id = #{orderId}
+          AND user_id = #{userId}
+          AND status = 'PAID'
+    </update>
 </mapper>

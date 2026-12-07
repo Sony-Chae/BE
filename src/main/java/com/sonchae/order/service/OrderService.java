@@ -176,6 +176,29 @@ public class OrderService {
     }
 
     /**
+     * 환불로 인한 취소. 조건부 UPDATE 의 적용 행 수로 이중 환불을 막는다 —
+     * 0 행이면 이미 환불됐거나 결제되지 않은 주문이다.
+     */
+    @Transactional
+    public void markCanceledFromPaid(Long userId, Long orderId) {
+        if (orderMapper.updateCanceledFromPaid(orderId, userId) == 0) {
+            throw new GeneralException(PaymentErrorCode._ORDER_NOT_REFUNDABLE);
+        }
+    }
+
+    /**
+     * 소유권 확인만. 없거나 남의 주문이면 404 (403 이 아니다 — 존재 자체를 숨긴다).
+     *
+     * <p>조건부 UPDATE 에도 user_id 를 함께 걸지만, 그것만으로는 "남의 주문(404)" 과
+     * "내 주문이지만 PAID 아님(409)" 을 구분할 수 없어 조회를 한 번 더 한다.
+     */
+    @Transactional(readOnly = true)
+    public void verifyOwner(Long userId, Long orderId) {
+        orderMapper.findByIdAndUserId(orderId, userId)
+                .orElseThrow(() -> new GeneralException(OrderErrorCode._ORDER_NOT_FOUND));
+    }
+
+    /**
      * 결제 확정. 조건부 UPDATE 의 적용 행 수로 이중 결제를 막는다 —
      * 0 행이면 다른 요청이 먼저 결제했거나 취소·만료된 것이다.
      */

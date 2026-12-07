@@ -18,6 +18,13 @@ public interface WalletMapper {
      */
     int deductBalance(@Param("userId") Long userId, @Param("amount") int amount);
 
+    /**
+     * 잔액 복구. 증가는 chk_wallet_balance 를 위반할 수 없어 조건이 필요 없다.
+     *
+     * @return 적용 행 수. 0 이면 지갑이 없다 — 결제한 회원이므로 있어야 한다
+     */
+    int restoreBalance(@Param("userId") Long userId, @Param("amount") int amount);
+
     int insertLedger(WalletLedger ledger);
 
     /** 행이 없으면 empty. 호출부가 잔액 0 으로 취급한다 (조회가 행을 만들지 않는다). */

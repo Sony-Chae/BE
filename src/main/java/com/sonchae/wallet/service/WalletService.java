@@ -63,6 +63,29 @@ public class WalletService {
         return balanceAfter;
     }
 
+    /**
+     * 환불로 잔액을 복구하고 REFUND 원장을 남긴다. 환불 트랜잭션 안에서 호출된다.
+     *
+     * <p>복구는 조건부로 두지 않는다 — 증가는 chk_wallet_balance 를 위반할 수 없다.
+     * 이중 환불은 orders 조건부 전이와 uk_ledger_ref 가 막는다 (여기가 방어선이 아니다).
+     *
+     * @return 복구 후 잔액
+     */
+    @Transactional
+    public int restoreForOrder(Long userId, int amount, Long orderId) {
+        if (walletMapper.restoreBalance(userId, amount) == 0) {
+            // 결제한 회원이므로 지갑이 있어야 한다. 없으면 데이터가 깨진 것이다
+            throw new GeneralException(WalletErrorCode._INSUFFICIENT_BALANCE);
+        }
+
+        int balanceAfter = walletMapper.findByUserId(userId)
+                .map(WalletRow::balance)
+                .orElseThrow(() -> new GeneralException(WalletErrorCode._INSUFFICIENT_BALANCE));
+
+        walletMapper.insertLedger(WalletLedger.refund(userId, amount, balanceAfter, orderId));
+        return balanceAfter;
+    }
+
     @Transactional(readOnly = true)
     public WalletResponse getWallet(Long userId) {
         return walletMapper.findByUserId(userId)

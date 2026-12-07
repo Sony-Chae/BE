@@ -22,5 +22,8 @@ public interface StockMapper {
      */
     int deductQuantity(@Param("productId") Long productId, @Param("quantity") int quantity);
 
+    /** 재고 복구. 증가는 chk_stock_quantity 를 위반할 수 없어 조건이 필요 없다. */
+    int restoreQuantity(@Param("productId") Long productId, @Param("quantity") int quantity);
+
     int insertHistory(StockHistory history);
 }

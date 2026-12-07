@@ -53,6 +53,13 @@ public interface OrderMapper {
     int updateCanceled(@Param("orderId") Long orderId);
 
     /**
+     * 환불로 인한 취소. <b>PAID 인 주문만</b> CANCELED 로 바꾼다.
+     *
+     * @return 적용 행 수. 0 이면 이미 환불됐거나 결제되지 않은 것이다 — 이중 환불을 여기서 막는다
+     */
+    int updateCanceledFromPaid(@Param("orderId") Long orderId, @Param("userId") Long userId);
+
+    /**
      * 결제 확정. PENDING 이고 만료되지 않은 주문만 PAID 로 바꾼다.
      *
      * @return 적용 행 수. 0 이면 이미 결제·취소됐거나 만료된 것이다 — 이중 결제를 여기서 막는다

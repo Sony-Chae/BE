@@ -1,5 +1,6 @@
 package com.sonchae.stock.service;
 
+import com.sonchae.global.payload.code.error.ProductErrorCode;
 import com.sonchae.global.payload.code.error.StockErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.stock.domain.StockHistory;
@@ -23,6 +24,22 @@ import org.springframework.transaction.annotation.Transactional;
 public class StockService {
 
     private final StockMapper stockMapper;
+
+    /**
+     * 환불로 재고를 복구하고 이력을 남긴다. 증가는 CHECK 를 위반할 수 없어 조건부로 두지 않는다.
+     * 이중 환불은 orders 조건부 전이가 막으므로 여기가 방어선이 아니다.
+     */
+    @Transactional
+    public void restoreForOrder(Long productId, int quantity, Long orderId) {
+        if (stockMapper.restoreQuantity(productId, quantity) == 0) {
+            throw new GeneralException(ProductErrorCode._PRODUCT_NOT_FOUND);
+        }
+
+        int quantityAfter = stockMapper.findQuantity(productId)
+                .orElseThrow(() -> new GeneralException(ProductErrorCode._PRODUCT_NOT_FOUND));
+
+        stockMapper.insertHistory(StockHistory.orderCanceled(productId, quantity, quantityAfter, orderId));
+    }
 
     /** 주문 결제로 재고를 차감하고 이력을 남긴다. */
     @Transactional

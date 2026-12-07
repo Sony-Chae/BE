@@ -32,6 +32,13 @@
           AND quantity &gt;= #{quantity}
     </update>
 
+    <!-- 재고 복구. 증가는 CHECK 를 위반할 수 없어 조건부로 둘 이유가 없다 -->
+    <update id="restoreQuantity">
+        UPDATE stock
+        SET quantity = quantity + #{quantity}
+        WHERE product_id = #{productId}
+    </update>
+
     <insert id="insertHistory" parameterType="com.sonchae.stock.domain.StockHistory">
         INSERT INTO stock_history (product_id, delta, quantity_after, reason, ref_id)
         VALUES (#{productId}, #{delta}, #{quantityAfter}, #{reason}, #{refId})

@@ -53,6 +53,16 @@
     </update>
 
     <!--
+      잔액 복구. 증가는 CHECK 를 위반할 수 없어 조건부로 둘 이유가 없다.
+      이중 환불은 orders 조건부 전이와 uk_ledger_ref 가 막는다 (여기가 방어선이 아니다).
+    -->
+    <update id="restoreBalance">
+        UPDATE wallet
+        SET balance = balance + #{amount}
+        WHERE user_id = #{userId}
+    </update>
+
+    <!--
       uk_ledger_ref (ref_type, ref_id, type) 가 같은 건에 같은 종류를 두 번 기록하는 것을 막는다.
       주문 1건에 PAYMENT 원장은 한 줄뿐이다 (DB 가 보장하는 유일한 불변조건).
     -->
