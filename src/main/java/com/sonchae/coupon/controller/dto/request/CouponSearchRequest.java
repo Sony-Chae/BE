@@ -1,0 +1,23 @@
+package com.sonchae.coupon.controller.dto.request;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
+
+@Schema(description = "쿠폰 목록(무한스크롤) 조회 조건")
+public record CouponSearchRequest(
+        @Schema(description = "직전 응답의 nextCursor. 첫 페이지는 비워 둔다.")
+        @Size(max = 200, message = "cursor 형식이 올바르지 않습니다.")
+        String cursor,
+
+        @Schema(description = "한 번에 가져올 개수 (1~50)", example = "10", defaultValue = "10")
+        @Min(value = 1, message = "size 는 1 이상이어야 합니다.")
+        @Max(value = 50, message = "size 는 50 이하여야 합니다.")
+        Integer size
+) {
+    public CouponSearchRequest {
+        if (size == null) size = 10;
+        if (cursor != null && cursor.isBlank()) cursor = null;
+    }
+}

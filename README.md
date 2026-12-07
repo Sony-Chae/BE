@@ -40,9 +40,12 @@ docker compose up -d      # MySQL, Redis
 | GET | `/api/cart` | 🔒 장바구니 조회 (상품 금액 합계 포함) |
 | PATCH | `/api/cart/items/{cartItemId}` | 🔒 수량 변경 (증감이 아니라 **최종값**) |
 | DELETE | `/api/cart/items/{cartItemId}` | 🔒 장바구니 상품 삭제 |
+| GET | `/api/coupons` | 선착순 쿠폰 목록 무한스크롤 (홈 화면). 만료 안 된 쿠폰을 오픈 시각 순으로, `status`·`secondsUntilOpen` 포함 |
+| GET | `/api/coupons/{couponId}` | 쿠폰 상세 (상태, 남은 수량) |
+| POST | `/api/admin/coupons` | 👑 선착순 쿠폰 생성 (오픈·만료 시각, 수량, 할인 규칙) |
 | POST | `/dev/tokens?count=N` | 부하 테스트용 더미 회원 + 액세스 토큰 일괄 발급 (**loadtest 프로필 전용**) |
 
-🔒 는 `Authorization: Bearer {accessToken}` 이 필요합니다. 자세한 파라미터와 응답은 Swagger 를 봅니다.
+🔒 는 `Authorization: Bearer {accessToken}` 이 필요하고, 👑 는 관리자(`ROLE_ADMIN`) 토큰이 필요합니다. 자세한 파라미터와 응답은 Swagger 를 봅니다.
 (Swagger 우측 상단 Authorize 에 액세스 토큰을 넣으면 모든 요청에 헤더가 붙습니다.)
 
 ## 인증
@@ -173,7 +176,10 @@ global/
 │   ├─ RedisConfig.java         StringRedisTemplate
 │   ├─ SecurityConfig.java      인가 규칙, JWT 필터 등록, CORS
 │   ├─ JwtConfig.java           서명 키, JwtParser
+│   ├─ ClockConfig.java         현재 시각용 Clock (Asia/Seoul). 서비스는 LocalDateTime.now(clock) 으로 구한다
 │   └─ OpenApiConfig.java       Swagger 기본 정보 + Bearer 인증
+├─ controller/
+│   └─ HealthController.java    GET /ping (Redis 연결 확인)
 ├─ security/
 │   ├─ LoginUser.java           @LoginUser Long userId
 │   ├─ jwt/                     JwtProvider(발급·검증), JwtAuthenticationFilter, JwtProperties
@@ -260,6 +266,13 @@ FK 유무가 처리량에 미치는 영향은 부하 테스트에서 측정해 �
   - `provider = DUMMY` 는 `/dev/tokens` 가 만든 부하 테스트 회원입니다.
   - 테이블명은 MySQL 키워드 `USER` 를 피해 `users` 입니다.
   - 다른 테이블과 FK 를 걸지 않습니다. INSERT 마다 부모 행 확인·공유 락이 붙어 부하 테스트 측정에 섞이기 때문입니다.
+
+- **coupon**: 선착순 쿠폰. `opens_at` 에 열리고 `total_quantity` 장까지 1인 1매로 발급됩니다
+  - 시각(`opens_at`, `expires_at`)은 모두 **한국 시간(KST)** 입니다.
+  - 상태(오픈 전·발급 중·소진·만료)는 저장하지 않고 시각과 수량으로 계산합니다 (`Coupon.status`). 강제 오픈 같은 플래그는 두지 않습니다.
+  - 할인 규칙: `FIXED`(정액, 정수 원) / `PERCENTAGE`(정률, 100% 이하, `max_discount_amount` 로 상한). 앱에서 먼저 검증하고 CHECK 제약이 한 번 더 막습니다.
+  - 관리자 API 테스트: 로그인한 회원을 `UPDATE users SET role = 'ADMIN' WHERE id = ?` 로 바꾼 뒤 `POST /api/auth/reissue` 로 토큰을 다시 받으면 관리자 토큰이 됩니다 (재발급 때 권한을 DB 에서 다시 읽음). loadtest 프로필이면 `/dev/tokens` 를 다시 호출해도 됩니다.
+  - 오픈 직후 동작을 보려면 `opensAt` 을 현재 시각이나 몇 초 뒤로 잡아 만듭니다.
 
 - **category**: 대분류 11개, 소분류 45개 (2단계 고정)
   - id 규칙: 대분류 `1~11`, 소분류 `대분류 id × 100 + 순번` (예: `101` = 과자·간식 > 과자·쿠키)
