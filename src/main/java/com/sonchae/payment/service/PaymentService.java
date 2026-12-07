@@ -38,8 +38,14 @@ public class PaymentService {
         try {
             response = processor.execute(userId, orderId, paymentId, request.method()); // TX2
         } catch (GeneralException e) {
-            processor.markFailed(paymentId, e.getCode().getCode());                     // TX3
+            markFailedQuietly(paymentId, e.getCode().getCode());                        // TX3
             throw e;
+        } catch (RuntimeException e) {
+            // 타임아웃·DB 오류. GeneralException 만 잡으면 시도가 PENDING 으로 영구히 남는다.
+            // TX2 는 통째로 롤백됐으므로 재시도가 안전하다 → 503
+            log.error("결제 처리 실패 orderId={} paymentId={}", orderId, paymentId, e);
+            markFailedQuietly(paymentId, PaymentErrorCode._PAYMENT_UNAVAILABLE.getCode());
+            throw new GeneralException(PaymentErrorCode._PAYMENT_UNAVAILABLE);
         }
 
         // TX4 — 실패해도 결제는 유효하다. 에러를 올리면 사용자가 "결제 실패" 로 오해한다
@@ -49,5 +55,17 @@ public class PaymentService {
             log.warn("결제 성공 후 장바구니 정리 실패 orderId={} paymentId={}", orderId, paymentId, e);
         }
         return response;
+    }
+
+    /**
+     * 실패 기록이 실패해도 <b>원래 실패 사유를 덮지 않는다</b>.
+     * 여기서 예외를 올리면 사용자가 "잔액 부족" 대신 DB 오류를 받는다.
+     */
+    private void markFailedQuietly(Long paymentId, String failCode) {
+        try {
+            processor.markFailed(paymentId, failCode);
+        } catch (RuntimeException e) {
+            log.error("결제 실패 기록 실패 paymentId={} failCode={}", paymentId, failCode, e);
+        }
     }
 }

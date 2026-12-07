@@ -47,7 +47,8 @@ public class OrderCancelService {
     private final WalletService walletService;
     private final StockService stockService;
 
-    @Transactional
+    // 결제와 같은 wallet·stock 행을 잠근다 — 상한이 없으면 취소 쪽으로 풀이 고갈된다
+    @Transactional(timeout = 3)
     public OrderCancelResponse cancel(Long userId, Long orderId) {
         OrderRow order = orderService.getOrderRow(userId, orderId);   // 없거나 남의 주문이면 404
 

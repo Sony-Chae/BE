@@ -28,10 +28,22 @@ import org.springframework.transaction.annotation.Transactional;
  * </pre>
  *
  * 순차적으로 호출되므로 커넥션 동시 점유는 항상 1개다.
+ *
+ * <p><b>모든 트랜잭션에 상한을 둔다.</b> 상한이 없으면 트랜잭션이 사는 동안 커넥션을 쥐고,
+ * 문장마다 락을 기다리면(MyBatis {@code default-statement-timeout: 5}) 한 요청이 수십 초를 점유한다.
+ * 풀이 10개라서 인기 상품 하나의 재고 경합이 상품 조회·로그인까지 전부 세운다.
+ * {@code innodb_lock_wait_timeout} 기본값은 50초라 DB 쪽에서도 끊어주지 않는다.
  */
 @Service
 @RequiredArgsConstructor
 public class PaymentProcessor {
+
+    /**
+     * 트랜잭션 상한(초). <b>초기값이고 측정 전 추정치다</b> — 정상 경로는 수십 ms 안에 끝난다.
+     * HikariCP {@code connection-timeout} 과 같은 값으로 둬서 한 요청의 전체 예산이 두 배를 넘지 않게 했다.
+     * k6 로 락 대기 분포를 보고 조정한다 (engineering/03 참고).
+     */
+    private static final int TX_TIMEOUT_SECONDS = 3;
 
     private final OrderPaymentMapper orderPaymentMapper;
     private final OrderService orderService;
@@ -40,7 +52,7 @@ public class PaymentProcessor {
     private final CartService cartService;
 
     /** TX1 — 주문 조회·소유권 확인·결제 가능 검증 후 시도를 기록한다. */
-    @Transactional
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
     public Long recordAttempt(Long userId, Long orderId, PaymentMethod method) {
         int amount = orderService.getPayableAmount(userId, orderId);
         OrderPayment payment = OrderPayment.start(orderId, method, amount);
@@ -55,14 +67,18 @@ public class PaymentProcessor {
      * 재검증하지만 그것도 보장이 아니다 — <b>최종 판정은 조건부 UPDATE 의 적용 행 수</b>다
      * (잔액·재고·주문 전이 세 곳 모두).
      */
-    @Transactional
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
     public PaymentResponse execute(Long userId, Long orderId, Long paymentId, PaymentMethod method) {
         int amount = orderService.getPayableAmount(userId, orderId);
 
+        // 락을 쥐기 전에 읽을 수 있는 것은 먼저 읽는다 — 아래 차감이 wallet 행을 잠근 뒤 이 SELECT 를
+        // 하면 왕복 한 번만큼 락을 더 쥔다. 스냅샷은 위 getPayableAmount 에서 잡혀 보는 값은 같다.
+        // product_id 순으로 정렬돼 돌아온다 — 락 획득 순서를 고정해 데드락을 막는다
+        List<OrderItemRow> items = orderService.getItems(orderId);
+
         int balanceAfter = walletService.deductForOrder(userId, amount, orderId);
 
-        // getItems 가 product_id 순으로 정렬해 돌려준다 — 락 획득 순서를 고정해 데드락을 막는다
-        for (OrderItemRow item : orderService.getItems(orderId)) {
+        for (OrderItemRow item : items) {
             stockService.deductForOrder(item.productId(), item.quantity(), orderId);
         }
 
@@ -72,13 +88,13 @@ public class PaymentProcessor {
     }
 
     /** TX3 — TX2 가 롤백된 뒤 실패를 기록한다. 본 트랜잭션에 묶으면 롤백과 함께 사라진다. */
-    @Transactional
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
     public void markFailed(Long paymentId, String failCode) {
         orderPaymentMapper.updateFailed(paymentId, failCode);
     }
 
     /** TX4 — 장바구니 정리. 거래의 구성 요소가 아니라 사용자 편의다. 실패해도 결제는 유효하다. */
-    @Transactional
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
     public int clearCart(Long userId, List<Long> cartItemIds) {
         return cartService.removeOrdered(userId, cartItemIds);
     }
