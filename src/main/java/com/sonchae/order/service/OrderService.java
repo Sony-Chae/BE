@@ -187,14 +187,15 @@ public class OrderService {
     }
 
     /**
-     * 소유권 확인만. 없거나 남의 주문이면 404 (403 이 아니다 — 존재 자체를 숨긴다).
+     * 주문 한 건. 없거나 남의 주문이면 404 (403 이 아니다 — 존재 자체를 숨긴다).
+     * 취소 조율자가 상태를 보고 분기하는 데 쓴다.
      *
      * <p>조건부 UPDATE 에도 user_id 를 함께 걸지만, 그것만으로는 "남의 주문(404)" 과
-     * "내 주문이지만 PAID 아님(409)" 을 구분할 수 없어 조회를 한 번 더 한다.
+     * "내 주문이지만 상태가 안 맞음(409)" 을 구분할 수 없어 조회를 한 번 더 한다.
      */
     @Transactional(readOnly = true)
-    public void verifyOwner(Long userId, Long orderId) {
-        orderMapper.findByIdAndUserId(orderId, userId)
+    public OrderRow getOrderRow(Long userId, Long orderId) {
+        return orderMapper.findByIdAndUserId(orderId, userId)
                 .orElseThrow(() -> new GeneralException(OrderErrorCode._ORDER_NOT_FOUND));
     }
 
@@ -210,27 +211,16 @@ public class OrderService {
     }
 
     /**
-     * 주문 취소. 지금은 PENDING 만 취소할 수 있다 — 결제된 주문의 취소(환불)는 결제 구현 후다.
+     * 결제 전 취소. 조건부 UPDATE 로 PENDING 인 주문만 CANCELED 로 바꾼다.
+     * 만료된 주문서(expires_at 지남)도 허용한다 — 되돌릴 자원이 없고 목록에서 치우는 행위다.
      *
-     * <p><b>조회 → 판정 → UPDATE 사이에 틈을 의도적으로 남겼다.</b> 동시에 두 번 취소하거나
-     * 취소와 결제가 겹치면 둘 다 성공할 수 있다. 조건부 UPDATE 를 지금 넣으면
-     * 실험 02(상태 전이 경쟁)에서 전후 비교 숫자를 얻을 수 없다.
-     *
-     * <p>만료된 주문서(PENDING 이지만 expires_at 지남)는 취소할 수 있게 둔다 —
-     * 사용자 입장에서 목록에서 치우는 행위이고, 되돌릴 자원(예약 재고)이 없다.
-     *
-     * <p>쿠폰 반환(coupon_history_id -> NULL)은 쿠폰 할인 적용이 들어온 뒤에 넣는다.
+     * <p>적용 행이 0 이면 이미 취소·결제된 것이다. 동시 취소 요청에서 하나만 성공한다.
      */
     @Transactional
-    public OrderResponse cancel(Long userId, Long orderId) {
-        OrderRow order = orderMapper.findByIdAndUserId(orderId, userId)
-                .orElseThrow(() -> new GeneralException(OrderErrorCode._ORDER_NOT_FOUND));
-
-        if (!order.status().cancelable()) {
+    public void markCanceledFromPending(Long userId, Long orderId) {
+        if (orderMapper.updateCanceledFromPending(orderId, userId) == 0) {
             throw new GeneralException(OrderErrorCode._ORDER_NOT_CANCELABLE);
         }
-
-        orderMapper.updateCanceled(orderId);
-        return getOrder(userId, orderId);
     }
+
 }

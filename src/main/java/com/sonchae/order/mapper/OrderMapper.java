@@ -44,13 +44,11 @@ public interface OrderMapper {
     List<OrderItemSummaryRow> findItemSummariesByOrderIds(@Param("orderIds") List<Long> orderIds);
 
     /**
-     * 주문 취소. 지금은 조건 없는 UPDATE 다 — 상태 검증은 서비스에서 조회 후에 한다.
+     * 결제 전 취소. PENDING 인 주문만 CANCELED 로 바꾼다.
      *
-     * <p>조회와 UPDATE 사이에 다른 요청이 끼어들 수 있는 것을 <b>의도적으로 남겼다.</b>
-     * 조건부 UPDATE(... WHERE status = 'PENDING')를 지금 넣으면 실험 02(상태 전이 경쟁)에서
-     * 전후 비교 숫자를 얻을 수 없다.
+     * @return 적용 행 수. 0 이면 이미 취소·결제됐거나 남의 주문이다
      */
-    int updateCanceled(@Param("orderId") Long orderId);
+    int updateCanceledFromPending(@Param("orderId") Long orderId, @Param("userId") Long userId);
 
     /**
      * 환불로 인한 취소. <b>PAID 인 주문만</b> CANCELED 로 바꾼다.

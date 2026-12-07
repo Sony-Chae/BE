@@ -21,7 +21,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * 환불 동시성 검증. <b>이중 환불은 이중 결제보다 위험하다</b> —
+ * 주문 취소 동시성 검증. 취소는 행위이고 환불은 그 수단이다 —
+ * PAID 주문을 취소하면 잔액·재고가 복구된다.
+ *
+ * <p><b>이중 환불은 이중 결제보다 위험하다</b> —
  * 이중 결제는 우리가 더 받지만, 이중 환불은 받지 않은 돈을 내준다.
  *
  * <p>방어가 두 겹이다.
@@ -31,15 +34,15 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * </pre>
  */
 @SpringBootTest
-@DisplayName("환불 동시성")
-class RefundConcurrencyTest {
+@DisplayName("주문 취소·환불 동시성")
+class OrderCancelConcurrencyTest {
 
     private static final int SHIPPING_FEE = 3_000;
     private static final int INITIAL_BALANCE = 1_000_000;
     private static final int INITIAL_STOCK = 100;
 
     @Autowired PaymentService paymentService;
-    @Autowired RefundService refundService;
+    @Autowired OrderCancelService orderCancelService;
     @Autowired OrderService orderService;
     @Autowired JdbcTemplate jdbc;
 
@@ -74,12 +77,12 @@ class RefundConcurrencyTest {
     }
 
     @Test
-    @DisplayName("동시에 환불해도 한 번만 성공한다 — 받지 않은 돈을 내주지 않는다")
+    @DisplayName("동시에 취소해도 한 번만 환불된다 — 받지 않은 돈을 내주지 않는다")
     void 이중_환불_차단() throws Exception {
         Long orderId = createPaidOrder();
         int paidAmount = unitPrice + SHIPPING_FEE;
 
-        int success = refundConcurrently(orderId, 10);
+        int success = cancelConcurrently(orderId, 10);
 
         assertThat(success).isEqualTo(1);
         assertThat(balance()).isEqualTo(INITIAL_BALANCE);                 // 결제분이 정확히 한 번 복구
@@ -89,12 +92,12 @@ class RefundConcurrencyTest {
     }
 
     @Test
-    @DisplayName("환불 후 재고가 정확히 복구된다 — 순변동 0")
+    @DisplayName("취소 후 재고가 정확히 복구된다 — 순변동 0")
     void 재고_복구() throws Exception {
         Long orderId = createPaidOrder();
         assertThat(stockQuantity()).isEqualTo(INITIAL_STOCK - 1);
 
-        int success = refundConcurrently(orderId, 10);
+        int success = cancelConcurrently(orderId, 10);
 
         assertThat(success).isEqualTo(1);
         assertThat(stockQuantity()).isEqualTo(INITIAL_STOCK);             // R5
@@ -102,10 +105,10 @@ class RefundConcurrencyTest {
     }
 
     @Test
-    @DisplayName("환불해도 결제 기록은 남는다 — 삭제가 아니라 반대 거래다")
+    @DisplayName("취소해도 결제 기록은 남는다 — 삭제가 아니라 반대 거래다")
     void 결제_기록_보존() throws Exception {
         Long orderId = createPaidOrder();
-        refundConcurrently(orderId, 1);
+        cancelConcurrently(orderId, 1);
 
         // order_payment 는 지워지지 않고 CANCELED 로 바뀐다. 금액도 그대로다
         assertThat(paymentCount(orderId)).isEqualTo(1);
@@ -123,8 +126,8 @@ class RefundConcurrencyTest {
         return orderId;
     }
 
-    /** 전원 준비 후 일제히 환불을 시도한다. 반환값은 성공 건수. */
-    private int refundConcurrently(Long orderId, int n) throws Exception {
+    /** 전원 준비 후 일제히 취소를 시도한다. 반환값은 성공 건수. */
+    private int cancelConcurrently(Long orderId, int n) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(n);
         CountDownLatch ready = new CountDownLatch(n);
         CountDownLatch start = new CountDownLatch(1);
@@ -136,7 +139,7 @@ class RefundConcurrencyTest {
                 ready.countDown();
                 try {
                     start.await();
-                    refundService.refund(userId, orderId);
+                    orderCancelService.cancel(userId, orderId);
                     success.incrementAndGet();
                 } catch (Exception ignored) {
                     // 두 번째 이후는 409 로 거절되는 것이 정상이다

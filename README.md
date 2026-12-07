@@ -42,7 +42,10 @@ docker compose up -d      # MySQL, Redis
 | DELETE | `/api/cart/items/{cartItemId}` | 🔒 장바구니 상품 삭제 |
 | POST | `/api/orders` | 🔒 주문서 생성 (`cartItemIds` 필수). 금액은 서버가 계산, 재고 부족은 409 + `details` |
 | GET | `/api/orders/{orderId}` | 🔒 주문 상세 (주문 상품·금액 구성·`payable`) |
-| POST | `/api/orders/{orderId}/cancel` | 🔒 주문 취소 (`PENDING` 만) |
+| POST | `/api/orders/{orderId}/payments` | 🔒 잔액 결제 (`method: WALLET`). 주문서가 확정한 금액으로 결제 |
+| POST | `/api/orders/{orderId}/cancel` | 🔒 주문 취소. `PENDING` 은 상태만, `PAID` 는 **잔액·재고 복구**까지 |
+| GET | `/api/wallet` | 🔒 잔액 (거래가 없으면 0) |
+| GET | `/api/wallet/ledger` | 🔒 잔액 변동 내역 무한스크롤 (`cursor`, `size`) |
 | GET | `/api/users/me/orders` | 🔒 내 주문 목록 무한스크롤 (`cursor`, `size`). 대표 상품 + 항목 수 |
 | POST | `/dev/tokens?count=N` | 부하 테스트용 더미 회원 + 액세스 토큰 일괄 발급 (**loadtest 프로필 전용**) |
 
