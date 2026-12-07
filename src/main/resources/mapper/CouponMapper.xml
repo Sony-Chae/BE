@@ -5,14 +5,14 @@
 
     <sql id="columns">
         id, name, total_quantity, issued_quantity, opens_at, expires_at,
-        discount_type, discount_value, min_order_amount, max_discount_amount, created_at, updated_at
+        discount_type, discount_value, created_at, updated_at
     </sql>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO coupon (name, total_quantity, issued_quantity, opens_at, expires_at,
-                            discount_type, discount_value, min_order_amount, max_discount_amount)
+                            discount_type, discount_value)
         VALUES (#{name}, #{totalQuantity}, #{issuedQuantity}, #{opensAt}, #{expiresAt},
-                #{discountType}, #{discountValue}, #{minOrderAmount}, #{maxDiscountAmount})
+                #{discountType}, #{discountValue})
     </insert>
 
     <select id="findById" resultType="com.sonchae.coupon.domain.Coupon">

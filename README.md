@@ -42,7 +42,7 @@ docker compose up -d      # MySQL, Redis
 | DELETE | `/api/cart/items/{cartItemId}` | 🔒 장바구니 상품 삭제 |
 | GET | `/api/coupons` | 선착순 쿠폰 목록 무한스크롤 (홈 화면). 만료 안 된 쿠폰을 오픈 시각 순으로, `status`·`secondsUntilOpen` 포함 |
 | GET | `/api/coupons/{couponId}` | 쿠폰 상세 (상태, 남은 수량) |
-| POST | `/api/admin/coupons` | 👑 선착순 쿠폰 생성 (오픈·만료 시각, 수량, 할인 규칙) |
+| POST | `/api/admin/coupons` | 👑 선착순 쿠폰 생성 (오픈·만료 시각, 수량). 할인은 30% 고정 |
 | POST | `/dev/tokens?count=N` | 부하 테스트용 더미 회원 + 액세스 토큰 일괄 발급 (**loadtest 프로필 전용**) |
 
 🔒 는 `Authorization: Bearer {accessToken}` 이 필요하고, 👑 는 관리자(`ROLE_ADMIN`) 토큰이 필요합니다. 자세한 파라미터와 응답은 Swagger 를 봅니다.
@@ -270,7 +270,7 @@ FK 유무가 처리량에 미치는 영향은 부하 테스트에서 측정해 �
 - **coupon**: 선착순 쿠폰. `opens_at` 에 열리고 `total_quantity` 장까지 1인 1매로 발급됩니다
   - 시각(`opens_at`, `expires_at`)은 모두 **한국 시간(KST)** 입니다.
   - 상태(오픈 전·발급 중·소진·만료)는 저장하지 않고 시각과 수량으로 계산합니다 (`Coupon.status`). 강제 오픈 같은 플래그는 두지 않습니다.
-  - 할인 규칙: `FIXED`(정액, 정수 원) / `PERCENTAGE`(정률, 100% 이하, `max_discount_amount` 로 상한). 앱에서 먼저 검증하고 CHECK 제약이 한 번 더 막습니다.
+  - 할인은 모든 쿠폰이 **30%** 로 같습니다 (`Coupon.DISCOUNT_RATE`). 최소 주문 금액·최대 할인 금액 조건은 없습니다.
   - 관리자 API 테스트: 로그인한 회원을 `UPDATE users SET role = 'ADMIN' WHERE id = ?` 로 바꾼 뒤 `POST /api/auth/reissue` 로 토큰을 다시 받으면 관리자 토큰이 됩니다 (재발급 때 권한을 DB 에서 다시 읽음). loadtest 프로필이면 `/dev/tokens` 를 다시 호출해도 됩니다.
   - 오픈 직후 동작을 보려면 `opensAt` 을 현재 시각이나 몇 초 뒤로 잡아 만듭니다.
 
