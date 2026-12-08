@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.order.mapper.OrderMapper">
+
+    <!--
+      주문서 확정용 상품 조회. 장바구니 조회와 비슷한 조인이지만 답하는 질문이 다르다 —
+      장바구니는 "지금 화면에 뭘 보여줄까", 이쪽은 "이 거래를 어떤 값으로 확정할까".
+      그래서 주문이 자기 쿼리를 갖는다. cart 쪽 표시용 식이 바뀌어도 주문 기록의 의미가 흔들리지 않는다.
+    -->
+    <select id="findOrderTargets" resultType="com.sonchae.order.mapper.dto.OrderTargetRow">
+        SELECT p.id                                  AS product_id,
+               p.name                                AS product_name,
+               p.price                               AS original_price,
+               COALESCE(d.discounted_price, p.price) AS unit_price,
+               s.quantity                            AS stock_quantity
+        FROM product p
+                 JOIN stock s ON s.product_id = p.id
+                 LEFT JOIN product_discount d ON d.product_id = p.id
+        WHERE p.id IN
+        <foreach collection="productIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <!--
+      expires_at 을 DB 가 계산한다 (DATE_ADD(NOW(6), ...)).
+      애플리케이션 서버 시계에 의존하면 서버가 여러 대일 때 만료 판정이 어긋난다.
+      시간대는 KST — 컨테이너 TZ=Asia/Seoul. UTC 전환은 추후 팀 논의 대상이다.
+    -->
+    <insert id="insert" parameterType="com.sonchae.order.domain.Order"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO orders (user_id, status, items_amount, discount_amount, shipping_amount,
+                            total_amount, coupon_history_id, expires_at)
+        VALUES (#{userId}, #{status}, #{itemsAmount}, #{discountAmount}, #{shippingAmount},
+                #{totalAmount}, #{couponHistoryId},
+                DATE_ADD(NOW(6), INTERVAL 10 MINUTE))
+    </insert>
+
+    <insert id="insertItems">
+        INSERT INTO order_item (order_id, product_id, product_name, original_price,
+                                unit_price, quantity, discount_amount)
+        VALUES
+        <foreach collection="items" item="i" separator=",">
+            (#{i.orderId}, #{i.productId}, #{i.productName}, #{i.originalPrice},
+             #{i.unitPrice}, #{i.quantity}, #{i.discountAmount})
+        </foreach>
+    </insert>
+
+    <!--
+      payable 을 DB 가 판정한다 — 저장된 status 는 바꾸지 않고(만료 배치 없음)
+      "지금 결제할 수 있나" 만 조회 시점에 계산한다.
+    -->
+    <select id="findByIdAndUserId" resultType="com.sonchae.order.mapper.dto.OrderRow">
+        SELECT o.id                AS order_id,
+               o.status            AS status,
+               (o.status = 'PENDING' AND o.expires_at > NOW(6)) AS payable,
+               o.items_amount      AS items_amount,
+               o.discount_amount   AS discount_amount,
+               o.shipping_amount   AS shipping_amount,
+               o.total_amount      AS total_amount,
+               o.coupon_history_id AS coupon_history_id,
+               o.expires_at        AS expires_at,
+               o.paid_at           AS paid_at,
+               o.canceled_at       AS canceled_at,
+               o.created_at        AS created_at
+        FROM orders o
+        WHERE o.id = #{orderId}
+          AND o.user_id = #{userId}
+    </select>
+
+    <select id="findItemsByOrderId" resultType="com.sonchae.order.mapper.dto.OrderItemRow">
+        SELECT oi.product_id     AS product_id,
+               oi.product_name   AS product_name,
+               p.image_url       AS image_url,
+               oi.original_price AS original_price,
+               oi.unit_price     AS unit_price,
+               oi.quantity       AS quantity,
+               oi.discount_amount AS discount_amount
+        FROM order_item oi
+                 LEFT JOIN product p ON p.id = oi.product_id
+        WHERE oi.order_id = #{orderId}
+        ORDER BY oi.id
+    </select>
+    <!--
+      내 주문 목록. 최신순(id DESC) 하나뿐이라 커서는 id 만으로 충분하다.
+      hasNext 판정을 위해 호출부가 size + 1 을 limit 으로 넘긴다.
+    -->
+    <select id="findSummariesByUserId" resultType="com.sonchae.order.mapper.dto.OrderSummaryRow">
+        SELECT o.id          AS order_id,
+               o.status      AS status,
+               (o.status = 'PENDING' AND o.expires_at > NOW(6)) AS payable,
+               o.total_amount AS total_amount,
+               o.expires_at  AS expires_at,
+               o.created_at  AS created_at
+        FROM orders o
+        WHERE o.user_id = #{userId}
+        <if test="cursorId != null">
+            AND o.id &lt; #{cursorId}
+        </if>
+        ORDER BY o.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <!--
+      목록의 대표 상품·항목 수 재료. 주문마다 쿼리를 돌리거나 행마다 서브쿼리를 두지 않고
+      id 목록으로 한 번에 읽어 자바에서 orderId 로 묶는다 (쿼리 수가 페이지 크기와 무관하게 2개로 고정).
+    -->
+    <select id="findItemSummariesByOrderIds" resultType="com.sonchae.order.mapper.dto.OrderItemSummaryRow">
+        SELECT oi.order_id    AS order_id,
+               oi.product_name AS product_name,
+               p.image_url    AS image_url
+        FROM order_item oi
+                 LEFT JOIN product p ON p.id = oi.product_id
+        WHERE oi.order_id IN
+        <foreach collection="orderIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        ORDER BY oi.order_id DESC, oi.id
+    </select>
+    <!--
+      결제 전 취소. 조건부 UPDATE 의 적용 행 수로 동시 취소를 막는다.
+      user_id 를 함께 걸어 남의 주문은 애초에 매칭되지 않는다 (검사와 실행 사이에 틈이 없다).
+      만료된 주문서도 취소를 허용한다 — expires_at 조건을 넣지 않은 이유다.
+    -->
+    <update id="updateCanceledFromPending">
+        UPDATE orders
+        SET status      = 'CANCELED',
+            canceled_at = NOW(6)
+        WHERE id = #{orderId}
+          AND user_id = #{userId}
+          AND status = 'PENDING'
+    </update>
+
+    <!--
+      조건부 UPDATE — 상태 전이를 한 번만 성립시킨다.
+      적용 행이 0 이면 이미 결제·취소됐거나 만료된 것이므로 호출부가 거절한다.
+      MySQL 에 부분 유니크 인덱스가 없어 "status = PAID 인 행만 유니크" 를 만들 수 없기 때문에
+      이중 결제는 이 방식으로 막는다.
+
+      멱등키와 돌려주는 것이 다르다
+        조건부 UPDATE   두 번째 요청을 거절한다 (409)
+        멱등키          두 번째 요청에 처음 결과를 그대로 돌려준다 (200)
+      재시도가 "같은 요청" 인지 판단할 자연 키가 필요해지면 멱등키로 간다.
+    -->
+    <update id="updatePaid">
+        UPDATE orders
+        SET status  = 'PAID',
+            paid_at = NOW(6)
+        WHERE id = #{orderId}
+          AND status = 'PENDING'
+          AND expires_at &gt; NOW(6)
+    </update>
+
+    <!--
+      환불로 인한 취소. 조건부 UPDATE 의 적용 행 수가 이중 환불의 1차 방어선이다.
+      이중 환불은 이중 결제보다 위험하다 — 이중 결제는 우리가 더 받지만,
+      이중 환불은 받지 않은 돈을 내준다.
+      2차 방어는 uk_ledger_ref ('ORDER', orderId, 'REFUND') 다.
+    -->
+    <update id="updateCanceledFromPaid">
+        UPDATE orders
+        SET status      = 'CANCELED',
+            canceled_at = NOW(6)
+        WHERE id = #{orderId}
+          AND user_id = #{userId}
+          AND status = 'PAID'
+    </update>
+</mapper>

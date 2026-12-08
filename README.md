@@ -40,6 +40,13 @@ docker compose up -d      # MySQL, Redis
 | GET | `/api/cart` | 🔒 장바구니 조회 (상품 금액 합계 포함) |
 | PATCH | `/api/cart/items/{cartItemId}` | 🔒 수량 변경 (증감이 아니라 **최종값**) |
 | DELETE | `/api/cart/items/{cartItemId}` | 🔒 장바구니 상품 삭제 |
+| POST | `/api/orders` | 🔒 주문서 생성 (`items` = 상품 목록 + 수량). 금액은 서버가 계산, 재고 부족은 409 + `details` |
+| GET | `/api/orders/{orderId}` | 🔒 주문 상세 (주문 상품·금액 구성·`payable`) |
+| POST | `/api/orders/{orderId}/payments` | 🔒 잔액 결제 (`method: WALLET`). 금액은 주문서가 확정한 값. `clearCartItemIds` 를 주면 성공 후 장바구니에서 지운다 |
+| POST | `/api/orders/{orderId}/cancel` | 🔒 주문 취소. `PENDING` 은 상태만, `PAID` 는 **잔액·재고 복구**까지 |
+| GET | `/api/wallet` | 🔒 잔액 (거래가 없으면 0) |
+| GET | `/api/wallet/ledger` | 🔒 잔액 변동 내역 무한스크롤 (`cursor`, `size`) |
+| GET | `/api/users/me/orders` | 🔒 내 주문 목록 무한스크롤 (`cursor`, `size`). 대표 상품 + 항목 수 |
 | POST | `/dev/tokens?count=N` | 부하 테스트용 더미 회원 + 액세스 토큰 일괄 발급 (**loadtest 프로필 전용**) |
 
 🔒 는 `Authorization: Bearer {accessToken}` 이 필요합니다. 자세한 파라미터와 응답은 Swagger 를 봅니다.

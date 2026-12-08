@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.dev.mapper.DevSetupMapper">
+
+    <!-- 대상 더미 회원. userCount 가 null 이면 전체 -->
+    <sql id="dummyUserIds">
+        SELECT id FROM users WHERE provider = 'DUMMY' ORDER BY id
+        <if test="userCount != null">LIMIT #{userCount}</if>
+    </sql>
+
+    <insert id="upsertWallets">
+        INSERT INTO wallet (user_id, balance)
+        SELECT u.id, #{balance} FROM (<include refid="dummyUserIds"/>) u
+        ON DUPLICATE KEY UPDATE balance = #{balance}
+    </insert>
+
+    <delete id="deleteLedgerOfDummies">
+        DELETE FROM wallet_ledger
+        WHERE user_id IN (SELECT id FROM (<include refid="dummyUserIds"/>) u)
+    </delete>
+
+    <!--
+      세팅한 잔액과 같은 금액의 CHARGE 원장을 넣는다.
+      이게 없으면 balance != Σ ledger 인 상태로 실험이 시작되고,
+      실험 후 불일치가 동시성 때문인지 세팅 때문인지 구분할 수 없다.
+      ref_id 는 wallet_charge 행이 없으므로 user_id 를 재사용한다 (실험 데이터 표식).
+    -->
+    <insert id="insertChargeLedger">
+        INSERT INTO wallet_ledger (user_id, type, amount, balance_after, ref_type, ref_id)
+        SELECT u.id, 'CHARGE', #{balance}, #{balance}, 'WALLET_CHARGE', u.id
+        FROM (<include refid="dummyUserIds"/>) u
+        <if test="balance == 0">AND 1 = 0</if>
+    </insert>
+
+    <update id="updateStock">
+        UPDATE stock SET quantity = #{quantity}
+        <if test="productIds != null and productIds.size() > 0">
+            WHERE product_id IN
+            <foreach collection="productIds" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+        </if>
+    </update>
+</mapper>

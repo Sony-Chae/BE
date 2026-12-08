@@ -13,4 +13,34 @@
             </foreach>
         ) v ON v.report_no = p.report_no
     </insert>
+
+    <select id="findQuantity" resultType="java.lang.Integer">
+        SELECT quantity FROM stock WHERE product_id = #{productId}
+    </select>
+
+    <!--
+      조건부 UPDATE — 잔액과 같은 메커니즘이다 (검증·차감을 한 문장으로).
+      적용 행이 0 이면 재고가 부족하다는 뜻이고, 호출부가 409 로 변환한다.
+
+      chk_stock_quantity 는 음수만 막는다. 애플리케이션이 절대값을 계산해 덮어쓰면
+      CHECK 를 통과하면서 초과 판매가 난다 — 그래서 상대 연산 + 조건이 필요하다.
+    -->
+    <update id="deductQuantity">
+        UPDATE stock
+        SET quantity = quantity - #{quantity}
+        WHERE product_id = #{productId}
+          AND quantity &gt;= #{quantity}
+    </update>
+
+    <!-- 재고 복구. 증가는 CHECK 를 위반할 수 없어 조건부로 둘 이유가 없다 -->
+    <update id="restoreQuantity">
+        UPDATE stock
+        SET quantity = quantity + #{quantity}
+        WHERE product_id = #{productId}
+    </update>
+
+    <insert id="insertHistory" parameterType="com.sonchae.stock.domain.StockHistory">
+        INSERT INTO stock_history (product_id, delta, quantity_after, reason, ref_id)
+        VALUES (#{productId}, #{delta}, #{quantityAfter}, #{reason}, #{refId})
+    </insert>
 </mapper>
