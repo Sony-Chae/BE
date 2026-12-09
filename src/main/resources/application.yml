@@ -44,6 +44,10 @@ kakao:
   client-secret: ${KAKAO_CLIENT_SECRET:}  # 카카오 앱에서 Client Secret 을 켠 경우에만
   redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:5173/oauth/kakao}
 
+toss:
+  # 토스페이먼츠 개발자센터 > 내 개발정보 > API 키. 시크릿 키는 서버만 쓴다 (test_sk_ / live_sk_)
+  secret-key: ${TOSS_SECRET_KEY:}
+
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5173}
