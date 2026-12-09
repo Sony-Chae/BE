@@ -67,6 +67,15 @@ public class Coupon {
         return expiresAt != null && !now.isBefore(expiresAt);
     }
 
+    /** 발급 기간이 아니면 409. 수량은 동시 요청끼리 경합하므로 CouponIssuer 가 확인한다. */
+    public void validateIssuePeriod(LocalDateTime now) {
+        if (now.isBefore(opensAt))
+            throw new GeneralException(CouponErrorCode._COUPON_NOT_OPEN);
+
+        if (isExpired(now))
+            throw new GeneralException(CouponErrorCode._COUPON_EXPIRED);
+    }
+
     public boolean isSoldOut() {
         return issuedQuantity >= totalQuantity;
     }

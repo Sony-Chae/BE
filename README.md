@@ -42,8 +42,11 @@ docker compose up -d      # MySQL, Redis
 | DELETE | `/api/cart/items/{cartItemId}` | 🔒 장바구니 상품 삭제 |
 | GET | `/api/coupons` | 선착순 쿠폰 목록 무한스크롤 (홈 화면). 만료 안 된 쿠폰을 오픈 시각 순으로, `status`·`secondsUntilOpen` 포함 |
 | GET | `/api/coupons/{couponId}` | 쿠폰 상세 (상태, 남은 수량) |
+| POST | `/api/users/me/coupons` | 🔒 쿠폰 받기 (선착순, 1인 1매) |
 | POST | `/api/admin/coupons` | 👑 선착순 쿠폰 생성 (오픈·만료 시각, 수량). 할인은 30% 고정 |
 | POST | `/dev/tokens?count=N` | 부하 테스트용 더미 회원 + 액세스 토큰 일괄 발급 (**loadtest 프로필 전용**) |
+| POST | `/dev/coupons?totalQuantity=N` | 바로 열리는 부하 테스트용 쿠폰 생성 (**loadtest 프로필 전용**) |
+| GET | `/dev/coupons/{couponId}/result` | 준비 수량·기록된 수량·실제 발급 건수 비교 (**loadtest 프로필 전용**) |
 
 🔒 는 `Authorization: Bearer {accessToken}` 이 필요하고, 👑 는 관리자(`ROLE_ADMIN`) 토큰이 필요합니다. 자세한 파라미터와 응답은 Swagger 를 봅니다.
 (Swagger 우측 상단 Authorize 에 액세스 토큰을 넣으면 모든 요청에 헤더가 붙습니다.)

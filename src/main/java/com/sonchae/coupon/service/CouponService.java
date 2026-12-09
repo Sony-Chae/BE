@@ -16,7 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 선착순 쿠폰 생성·조회. 발급은 PR ② 의 CouponIssueService 가 맡는다. */
+/** 선착순 쿠폰 생성·조회. 발급은 CouponIssueService 가 맡는다. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)

@@ -72,6 +72,15 @@ class CouponTest {
     }
 
     @Test
+    void 발급은_오픈_시각부터_만료_직전까지만_가능() {
+        Coupon coupon = coupon(100);
+        assertInvalid(CouponErrorCode._COUPON_NOT_OPEN, () -> coupon.validateIssuePeriod(OPENS_AT.minusNanos(1)));
+        coupon.validateIssuePeriod(OPENS_AT);
+        coupon.validateIssuePeriod(EXPIRES_AT.minusNanos(1));
+        assertInvalid(CouponErrorCode._COUPON_EXPIRED, () -> coupon.validateIssuePeriod(EXPIRES_AT));
+    }
+
+    @Test
     void 할인은_항상_30퍼센트() {
         Coupon coupon = coupon(100);
         assertThat(coupon.getDiscountType()).isEqualTo(DiscountType.PERCENTAGE);

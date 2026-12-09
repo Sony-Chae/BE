@@ -36,6 +36,13 @@
         LIMIT #{limit}
     </select>
 
+    <!-- 조회값 + 1 을 그대로 덮어쓴다. 행을 잠그지 않고 쓰면 lost update 가 난다 (NoLockCouponIssuer) -->
+    <update id="updateIssuedQuantity">
+        UPDATE coupon
+        SET issued_quantity = #{issuedQuantity}
+        WHERE id = #{id}
+    </update>
+
     <!-- 방식 A: 비관적 락 (트랜잭션 안에서 호출해야 락이 유지됨) -->
     <select id="findByIdForUpdate" resultType="com.sonchae.coupon.domain.Coupon">
         SELECT <include refid="columns"/>
@@ -52,8 +59,16 @@
           AND issued_quantity &lt; total_quantity
     </update>
 
-    <insert id="insertHistory">
-        INSERT INTO coupon_history (coupon_id, user_id)
-        VALUES (#{couponId}, #{userId})
+    <insert id="insertHistory" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO coupon_history (coupon_id, user_id, issued_at)
+        VALUES (#{couponId}, #{userId}, #{issuedAt})
     </insert>
+
+    <select id="findIssuedUserIds" resultType="long">
+        SELECT user_id FROM coupon_history WHERE coupon_id = #{couponId}
+    </select>
+
+    <select id="countHistory" resultType="int">
+        SELECT COUNT(*) FROM coupon_history WHERE coupon_id = #{couponId}
+    </select>
 </mapper>
