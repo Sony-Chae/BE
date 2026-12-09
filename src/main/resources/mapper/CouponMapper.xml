@@ -3,15 +3,49 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sonchae.coupon.mapper.CouponMapper">
 
+    <sql id="columns">
+        id, name, total_quantity, issued_quantity, opens_at, expires_at,
+        discount_type, discount_value, created_at, updated_at
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO coupon (name, total_quantity, issued_quantity, opens_at, expires_at,
+                            discount_type, discount_value)
+        VALUES (#{name}, #{totalQuantity}, #{issuedQuantity}, #{opensAt}, #{expiresAt},
+                #{discountType}, #{discountValue})
+    </insert>
+
     <select id="findById" resultType="com.sonchae.coupon.domain.Coupon">
-        SELECT id, name, total_quantity, issued_quantity, created_at, updated_at
+        SELECT <include refid="columns"/>
         FROM coupon
         WHERE id = #{id}
     </select>
 
+    <!--
+        홈 화면용: 만료 안 된 쿠폰을 오픈 시각이 빠른 순으로 (진행 중 → 곧 열릴 것).
+        keyset 은 ORDER BY (opens_at, id) 와 같은 순서로 비교한다. expires_at NULL 은 V1 시드 쿠폰(만료 없음).
+    -->
+    <select id="findAllNotExpired" resultType="com.sonchae.coupon.domain.Coupon">
+        SELECT <include refid="columns"/>
+        FROM coupon
+        WHERE (expires_at IS NULL OR expires_at &gt; #{now})
+        <if test="cursor != null">
+            AND (opens_at &gt; #{cursor.opensAt} OR (opens_at = #{cursor.opensAt} AND id &gt; #{cursor.id}))
+        </if>
+        ORDER BY opens_at ASC, id ASC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 조회값 + 1 을 그대로 덮어쓴다. 행을 잠그지 않고 쓰면 lost update 가 난다 (NoLockCouponIssuer) -->
+    <update id="updateIssuedQuantity">
+        UPDATE coupon
+        SET issued_quantity = #{issuedQuantity}
+        WHERE id = #{id}
+    </update>
+
     <!-- 방식 A: 비관적 락 (트랜잭션 안에서 호출해야 락이 유지됨) -->
     <select id="findByIdForUpdate" resultType="com.sonchae.coupon.domain.Coupon">
-        SELECT id, name, total_quantity, issued_quantity, created_at, updated_at
+        SELECT <include refid="columns"/>
         FROM coupon
         WHERE id = #{id}
         FOR UPDATE
@@ -25,8 +59,16 @@
           AND issued_quantity &lt; total_quantity
     </update>
 
-    <insert id="insertHistory">
-        INSERT INTO coupon_history (coupon_id, user_id)
-        VALUES (#{couponId}, #{userId})
+    <insert id="insertHistory" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO coupon_history (coupon_id, user_id, issued_at)
+        VALUES (#{couponId}, #{userId}, #{issuedAt})
     </insert>
+
+    <select id="findIssuedUserIds" resultType="long">
+        SELECT user_id FROM coupon_history WHERE coupon_id = #{couponId}
+    </select>
+
+    <select id="countHistory" resultType="int">
+        SELECT COUNT(*) FROM coupon_history WHERE coupon_id = #{couponId}
+    </select>
 </mapper>

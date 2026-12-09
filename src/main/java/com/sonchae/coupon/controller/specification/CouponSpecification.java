@@ -1,0 +1,36 @@
+package com.sonchae.coupon.controller.specification;
+
+import com.sonchae.coupon.controller.dto.request.CouponSearchRequest;
+import com.sonchae.coupon.controller.dto.response.CouponResponse;
+import com.sonchae.global.common.CursorResponse;
+import com.sonchae.global.payload.code.ReasonDTO;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.ResponseEntity;
+
+@Tag(name = "쿠폰", description = "선착순 쿠폰 조회 API")
+public interface CouponSpecification {
+
+    @Operation(summary = "쿠폰 목록 조회 (홈 화면, 무한스크롤)",
+            description = "만료되지 않은 선착순 쿠폰을 오픈 시각이 빠른 순으로 반환합니다 (진행 중 → 곧 열릴 쿠폰).\n\n"
+                    + "- status: SCHEDULED(오픈 전) / OPEN(발급 중) / SOLD_OUT(소진) / EXPIRED(만료). 서버 시각 기준으로 계산합니다\n"
+                    + "- secondsUntilOpen: 오픈까지 남은 초. 카운트다운은 기기 시계 대신 이 값으로 계산하세요 (기기 시계가 틀려도 맞습니다). "
+                    + "0 이 되면 목록을 다시 조회해 status 를 갱신합니다\n"
+                    + "- 시각은 모두 한국 시간(KST)\n"
+                    + "- cursor: 첫 요청은 비우고, 이후에는 직전 응답의 nextCursor 를 그대로 넘긴다\n"
+                    + "- size: 1~50 (기본 10)")
+    @ApiResponse(responseCode = "200", description = "성공")
+    @ApiResponse(responseCode = "400", description = "size 범위 오류, cursor 형식 오류 (COUPON400-INVALID_CURSOR)",
+            content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
+    ResponseEntity<CursorResponse<CouponResponse>> getCoupons(CouponSearchRequest request);
+
+    @Operation(summary = "쿠폰 상세 조회", description = "상태·남은 수량·오픈까지 남은 초를 포함합니다. 만료된 쿠폰도 조회됩니다.")
+    @ApiResponse(responseCode = "200", description = "성공")
+    @ApiResponse(responseCode = "404", description = "존재하지 않는 쿠폰 (COUPON404-NOT_FOUND)",
+            content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
+    ResponseEntity<CouponResponse> getCoupon(@Parameter(description = "쿠폰 id", example = "2") Long couponId);
+}

@@ -77,6 +77,15 @@ springdoc:
     operations-sorter: method
   default-produces-media-type: application/json
 
+coupon:
+  issue:
+    # 쿠폰 발급 동시성 제어. 아래 주석은 이전 단계 방식 (비교 결과는 k6/README.md)
+    strategy: ${COUPON_ISSUE_STRATEGY:conditional-update}   # 조건부 UPDATE: 정확하고 비관락보다 26% 빠름
+    # strategy: pessimistic-lock   # 비관락: 정확하지만 느림
+    # strategy: no-lock            # 락 없음: 초과 발급됨. loadtest 프로필에서만 켜짐
+    # DB 앞 관문: redis(Redis 에서 먼저 걸러 당첨자만 DB 로 보냄) | none(모든 요청이 DB 까지 감)
+    gate: ${COUPON_ISSUE_GATE:redis}
+
 product:
   discount:
     enabled: ${PRODUCT_DISCOUNT_ENABLED:true}   # 매일 자정 + 앱 시작 시 회차 종료 여부를 확인해 할인 상품 교체
