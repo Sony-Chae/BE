@@ -79,6 +79,7 @@ export function handleSummary({ metrics }) {
   상품 조회 (쿠폰 몰림) ${line('product_during')}
   상품 조회 (끝난 뒤)   ${line('product_after')}
   쿠폰 받기            ${line('coupon_duration')}
+  동시에 응답을 기다린 요청 최대 ${metrics.vus ? metrics.vus.values.max : 0}개 (상품 조회 포함, 1초마다 잼)
   실패: 상품 ${count('product_error')}건, 쿠폰 ${count('coupon_error')}건 / 서버가 밀려 못 보낸 요청 ${count('dropped_iterations')}건
 `,
   };

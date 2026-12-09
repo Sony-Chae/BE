@@ -2,10 +2,14 @@ package com.sonchae.coupon.service;
 
 import com.sonchae.coupon.controller.dto.request.CouponCreateRequest;
 import com.sonchae.coupon.controller.dto.request.CouponSearchRequest;
+import com.sonchae.coupon.controller.dto.request.MyCouponListRequest;
 import com.sonchae.coupon.controller.dto.response.CouponResponse;
+import com.sonchae.coupon.controller.dto.response.MyCouponResponse;
 import com.sonchae.coupon.domain.Coupon;
 import com.sonchae.coupon.mapper.CouponMapper;
 import com.sonchae.coupon.mapper.dto.CouponCursor;
+import com.sonchae.coupon.mapper.dto.MyCouponCursor;
+import com.sonchae.coupon.mapper.dto.MyCouponRow;
 import com.sonchae.global.common.CursorResponse;
 import com.sonchae.global.payload.code.error.CouponErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
@@ -16,7 +20,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 선착순 쿠폰 생성·조회. 발급은 CouponIssueService 가 맡는다. */
+/** 선착순 쿠폰 생성·조회, 내 쿠폰 목록. 발급은 CouponIssueService 가 맡는다. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -44,6 +48,19 @@ public class CouponService {
 
         String nextCursor = hasNext ? CouponCursor.from(page.getLast()).encode() : null;
         return CursorResponse.of(page.stream().map(coupon -> CouponResponse.of(coupon, now)).toList(), nextCursor);
+    }
+
+    /** 내가 받은 쿠폰 (받은 순서 최신순). 결제 화면은 status=AVAILABLE 로 부른다 */
+    public CursorResponse<MyCouponResponse> getMyCoupons(Long userId, MyCouponListRequest request) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        MyCouponCursor cursor = request.cursor() == null ? null : MyCouponCursor.decode(request.cursor());
+
+        List<MyCouponRow> rows = couponMapper.findMyCoupons(userId, request.status(), now, cursor, request.size() + 1);
+        boolean hasNext = rows.size() > request.size();
+        List<MyCouponRow> page = hasNext ? rows.subList(0, request.size()) : rows;
+
+        String nextCursor = hasNext ? MyCouponCursor.from(page.getLast()).encode() : null;
+        return CursorResponse.of(page.stream().map(row -> MyCouponResponse.of(row, now)).toList(), nextCursor);
     }
 
     public CouponResponse getCoupon(Long couponId) {

@@ -1,7 +1,9 @@
 package com.sonchae.coupon.controller.dto.response;
 
+import com.sonchae.coupon.constants.MyCouponStatus;
 import com.sonchae.coupon.domain.Coupon;
 import com.sonchae.coupon.domain.CouponHistory;
+import com.sonchae.coupon.mapper.dto.MyCouponRow;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
@@ -11,11 +13,21 @@ public record MyCouponResponse(
         @Schema(description = "쿠폰 id", example = "2") Long couponId,
         @Schema(description = "쿠폰 이름", example = "12시 선착순 30% 할인") String name,
         @Schema(description = "할인율 (%)", example = "30") int discountRate,
+        @Schema(description = "상태. AVAILABLE(사용 가능) | USED(사용됨) | EXPIRED(만료)", example = "AVAILABLE")
+        MyCouponStatus status,
         @Schema(description = "받은 시각", example = "2026-12-08T12:00:01") LocalDateTime issuedAt,
         @Schema(description = "만료 시각. 시드 쿠폰만 null", example = "2026-12-15T23:59:59") LocalDateTime expiresAt
 ) {
+    /** 방금 받은 쿠폰: 아직 안 썼고 만료 전에만 받을 수 있으니 항상 AVAILABLE */
     public static MyCouponResponse of(Coupon coupon, CouponHistory history) {
         return new MyCouponResponse(history.getId(), coupon.getId(), coupon.getName(),
-                coupon.getDiscountValue().intValue(), history.getIssuedAt(), coupon.getExpiresAt());
+                coupon.getDiscountValue().intValue(), MyCouponStatus.AVAILABLE,
+                history.getIssuedAt(), coupon.getExpiresAt());
+    }
+
+    public static MyCouponResponse of(MyCouponRow row, LocalDateTime now) {
+        return new MyCouponResponse(row.couponHistoryId(), row.couponId(), row.name(),
+                row.discountValue().intValue(), MyCouponStatus.of(row.used(), row.expiresAt(), now),
+                row.issuedAt(), row.expiresAt());
     }
 }

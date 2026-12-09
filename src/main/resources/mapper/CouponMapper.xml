@@ -36,6 +36,45 @@
         LIMIT #{limit}
     </select>
 
+    <!--
+        내 쿠폰 목록: 받은 순서 최신순(h.id DESC). 상태는 컬럼 없이 계산한다 (MyCouponStatus 와 같은 기준).
+          USED      : 주문이 이 발급분을 가리킴 (uk_orders_coupon_history 라 주문은 최대 1건, 취소하면 NULL 로 풀림)
+          EXPIRED   : 안 쓰였고 expires_at &lt;= now
+          AVAILABLE : 안 쓰였고 만료 전 (expires_at NULL 은 V1 시드 쿠폰, 만료 없음)
+        회원 기준 조회는 idx_coupon_history_user (user_id, id) 를 탄다.
+    -->
+    <select id="findMyCoupons" resultType="com.sonchae.coupon.mapper.dto.MyCouponRow">
+        SELECT h.id             AS coupon_history_id,
+               h.coupon_id      AS coupon_id,
+               c.name           AS name,
+               c.discount_value AS discount_value,
+               h.issued_at      AS issued_at,
+               c.expires_at     AS expires_at,
+               (o.id IS NOT NULL) AS used
+        FROM coupon_history h
+        JOIN coupon c ON c.id = h.coupon_id
+        LEFT JOIN orders o ON o.coupon_history_id = h.id
+        WHERE h.user_id = #{userId}
+        <if test="cursor != null">
+            AND h.id &lt; #{cursor.id}
+        </if>
+        <choose>
+            <when test="status != null and status.name() == 'USED'">
+                AND o.id IS NOT NULL
+            </when>
+            <when test="status != null and status.name() == 'EXPIRED'">
+                AND o.id IS NULL
+                AND c.expires_at &lt;= #{now}
+            </when>
+            <when test="status != null and status.name() == 'AVAILABLE'">
+                AND o.id IS NULL
+                AND (c.expires_at IS NULL OR c.expires_at &gt; #{now})
+            </when>
+        </choose>
+        ORDER BY h.id DESC
+        LIMIT #{limit}
+    </select>
+
     <!-- 조회값 + 1 을 그대로 덮어쓴다. 행을 잠그지 않고 쓰면 lost update 가 난다 (NoLockCouponIssuer) -->
     <update id="updateIssuedQuantity">
         UPDATE coupon
