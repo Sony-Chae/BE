@@ -27,7 +27,7 @@ public class CouponIssueService {
 
     public MyCouponResponse issue(Long userId, Long couponId) {
         LocalDateTime now = LocalDateTime.now(clock);
-        return couponGate.pass(couponId, userId, now, () -> issueInDb(userId, couponId, now));
+        return couponGate.pass(couponId, userId, now, () -> issueInDb(userId, couponId, now));//pass먼저 실행 후 연이어 issueInDb실행
     }
 
     private MyCouponResponse issueInDb(Long userId, Long couponId, LocalDateTime now) {
