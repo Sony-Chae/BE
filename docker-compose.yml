@@ -24,3 +24,45 @@ services:
     container_name: sonchae-redis
     ports:
       - "6379:6379"
+
+  # ===== 모니터링 (부하 테스트용) =====
+  # 평소 docker compose up -d 로는 뜨지 않는다. docker compose --profile monitoring up -d 일 때만.
+  # 앱은 호스트(IntelliJ)에서 8080 으로 띄운다. k6 결과도 remote write 로 받는다 (k6/run.sh).
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: sonchae-prometheus
+    profiles: ["monitoring"]
+    ports:
+      - "9090:9090"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver   # k6 가 결과를 밀어 넣는 /api/v1/write 를 연다
+      - --storage.tsdb.retention.time=14d
+    volumes:
+      - ./docker/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Linux 에서도 호스트의 앱에 접속되게
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    container_name: sonchae-grafana
+    profiles: ["monitoring"]
+    ports:
+      - "3000:3000"
+    environment:
+      # 로컬 전용: 로그인 없이 바로 대시보드를 연다. 외부에 띄울 때는 지울 것
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/sonchae.json
+    volumes:
+      - ./docker/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+volumes:
+  prometheus-data:
+  grafana-data:

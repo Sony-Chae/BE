@@ -67,6 +67,12 @@ management:
       percentiles:
         http.server.requests: 0.5,0.95,0.99
 
+server:
+  tomcat:
+    # Tomcat 요청 처리 스레드 지표(tomcat_threads_busy_threads 등)를 내보낸다. 끄면 Grafana 의 Tomcat 패널이 빈다
+    mbeanregistry:
+      enabled: true
+
 logging:
   level:
     com.sonchae: info
