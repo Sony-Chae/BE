@@ -1,6 +1,13 @@
 package com.sonchae.payment.service;
 
+import com.sonchae.global.payload.code.error.ChargeErrorCode;
+import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.payment.domain.PgTransaction;
+import com.sonchae.payment.mapper.dto.ChargeRow;
+import com.sonchae.payment.toss.TossError;
+import com.sonchae.payment.toss.TossPaymentResponse;
+import com.sonchae.wallet.service.WalletService;
+import java.util.Optional;
 import com.sonchae.payment.domain.WalletCharge;
 import com.sonchae.payment.mapper.PgTransactionMapper;
 import com.sonchae.payment.mapper.WalletChargeMapper;
@@ -30,6 +37,7 @@ public class ChargeProcessor {
 
     private final PgTransactionMapper pgTransactionMapper;
     private final WalletChargeMapper walletChargeMapper;
+    private final WalletService walletService;
 
     /**
      * TX1 — 결제창을 띄우기 전에 거래를 먼저 적는다.
@@ -48,5 +56,62 @@ public class ChargeProcessor {
 
         walletChargeMapper.insert(WalletCharge.start(userId, transaction.getId(), amount));
         return transaction;
+    }
+
+    /** 소유권을 쿼리 조건으로 확인한다. 남의 것이면 애초에 안 찾힌다 (403 이 아니라 404). */
+    @Transactional(readOnly = true)
+    public Optional<ChargeRow> findCharge(Long userId, String orderId) {
+        return pgTransactionMapper.findChargeByOrderId(orderId, userId);
+    }
+
+    /**
+     * 승인을 맡는다. <b>외부 호출 전에 커밋한다</b> —
+     * 동시 요청 중 하나만 토스를 부르게 하고, 결제키를 미리 저장해 복구 수단을 확보한다.
+     *
+     * @return 맡았으면 true. false 면 다른 요청이 진행 중이거나 이미 끝난 거래다
+     */
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
+    public boolean claim(Long pgTransactionId, String paymentKey) {
+        return pgTransactionMapper.claimConfirming(pgTransactionId, paymentKey) == 1;
+    }
+
+    /**
+     * TX2 — 승인 반영. <b>들은 사실과 잔액 반영을 한 트랜잭션에 묶는다</b>(통합 선택).
+     *
+     * <p>통합의 비용: 실패하면 "토스가 승인했다고 들었다" 는 사실까지 롤백돼
+     * {@code CONFIRMING} 으로 남고, 복구에 외부 조회가 한 번 필요하다.
+     * 결제키는 {@link #claim} 에서 이미 저장했으므로 조회는 가능하다.
+     * 나중에 쪼개면 "승인됨 + 원장 없음" 상태로 식별돼 우리 DB 만 보고 복구된다.
+     *
+     * <p>이중 적립은 여기서 막지 않는다 —
+     * {@code uk_ledger_ref ('WALLET_CHARGE', chargeId, 'CHARGE')} 가 DB 에서 막는다.
+     *
+     * @return 충전 후 잔액
+     */
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
+    public int apply(ChargeRow row, TossPaymentResponse payment) {
+        pgTransactionMapper.markApproved(row.pgTransactionId(), payment.status(), payment.method(),
+                payment.approvedAt(), payment.rawBody());
+        walletChargeMapper.markDone(row.chargeId());
+        return walletService.creditForCharge(row.userId(), row.amount(), row.chargeId());
+    }
+
+    /**
+     * 확정 실패 기록. <b>재시도 불가 응답(4xx)일 때만 호출한다.</b>
+     * 결과를 모르는 실패(5xx·타임아웃)를 여기로 보내면 대사 대상에서 빠져
+     * 토스가 승인한 돈이 영구히 사라진다.
+     */
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
+    public void markFailed(ChargeRow row, TossError error) {
+        pgTransactionMapper.markFailed(row.pgTransactionId(),
+                error == null ? null : error.code(),
+                error == null ? null : error.message());
+        walletChargeMapper.markFailed(row.chargeId());
+    }
+
+    /** 이미 반영된 충전의 현재 잔액. 멱등 응답에 쓴다. */
+    @Transactional(readOnly = true)
+    public int currentBalance(Long userId) {
+        return walletService.getWallet(userId).balance();
     }
 }

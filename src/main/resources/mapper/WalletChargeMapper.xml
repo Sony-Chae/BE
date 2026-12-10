@@ -8,4 +8,17 @@
         INSERT INTO wallet_charge (user_id, pg_transaction_id, amount, status)
         VALUES (#{userId}, #{pgTransactionId}, #{amount}, #{status})
     </insert>
+
+    <update id="markDone">
+        UPDATE wallet_charge
+        SET status       = 'DONE',
+            confirmed_at = NOW(6)
+        WHERE id = #{chargeId}
+    </update>
+
+    <update id="markFailed">
+        UPDATE wallet_charge
+        SET status = 'FAILED'
+        WHERE id = #{chargeId}
+    </update>
 </mapper>

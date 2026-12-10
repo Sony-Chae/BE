@@ -11,6 +11,7 @@ import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -78,6 +79,43 @@ public class TossClient {
      */
     public Optional<TossPaymentResponse> findByPaymentKey(String paymentKey) {
         return get("/v1/payments/{paymentKey}", paymentKey);
+    }
+
+    /**
+     * 결제 승인. <b>이 호출이 돈을 움직인다.</b>
+     *
+     * <p>{@code amount} 는 <b>우리 DB 에 저장된 금액</b>을 넘겨야 한다 —
+     * successUrl 로 돌아온 값을 그대로 보내면 위조를 그대로 승인한다 (토스 문서 '자주 하는 실수').
+     *
+     * <p>{@code Idempotency-Key} 에 우리 주문번호를 쓴다. 같은 키로 재요청하면 토스가
+     * <b>첫 응답을 그대로 돌려주므로</b> 중복 승인이 되지 않는다 (유효기간 15일).
+     * 재시도할 때 같은 키를 다시 만들 수 있어야 해서 주문번호를 DB 에 저장해 둔다.
+     *
+     * @throws TossApiException 200 이 아닌 모든 경우. 토스가 준 code 와 상태를 그대로 담는다
+     */
+    public TossPaymentResponse confirm(String paymentKey, String orderId, int amount) {
+        String payload = """
+                {"paymentKey":"%s","orderId":"%s","amount":%d}""".formatted(paymentKey, orderId, amount);
+        try {
+            String body = restClient.post()
+                    .uri(BASE_URI + "/v1/payments/confirm")
+                    .header("Authorization", authorization())
+                    .header("Idempotency-Key", orderId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .exchange((request, response) -> {
+                        String text = new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8);
+                        if (response.getStatusCode().isError()) {
+                            throw new TossApiException(parseError(text), response.getStatusCode().value());
+                        }
+                        return text;
+                    });
+            return parsePayment(body);
+        } catch (RestClientException e) {
+            // 연결 실패·타임아웃. 승인됐는지 알 수 없다 → httpStatus 를 null 로 둔다
+            log.error("토스 승인 통신 실패 orderId={}", orderId, e);
+            throw new TossApiException(null, null);
+        }
     }
 
     private Optional<TossPaymentResponse> get(String path, String pathVariable) {
