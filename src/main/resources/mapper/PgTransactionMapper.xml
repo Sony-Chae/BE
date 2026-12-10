@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.payment.mapper.PgTransactionMapper">
+
+    <!--
+      pg_order_id 는 자바에서 만든 UUID 다. uk_pg_tx_order_id 가 한 주문번호 = 한 거래를 보장한다.
+      pg_payment_key 는 여기서 넣지 않는다 — 결제창 인증 후 confirm 요청에서 받는다.
+    -->
+    <insert id="insert" parameterType="com.sonchae.payment.domain.PgTransaction"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO pg_transaction (pg_provider, purpose, pg_order_id, amount, status)
+        VALUES (#{pgProvider}, #{purpose}, #{pgOrderId}, #{amount}, #{status})
+    </insert>
+</mapper>
