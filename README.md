@@ -116,7 +116,8 @@ docker compose --profile monitoring up -d   # MySQL, Redis + Prometheus(:9090), 
 ```
 
 - 평소 `docker compose up -d` 로는 뜨지 않습니다. 부하 테스트할 때만 `--profile monitoring` 을 붙입니다.
-- Prometheus 가 호스트에서 띄운 앱(`localhost:8080/actuator/prometheus`)을 **1초마다** 수집합니다.
+- Prometheus 가 호스트에서 띄운 앱의 지표(`localhost:8081/actuator/prometheus`)를 **1초마다** 수집합니다.
+  - 지표는 API(8080)와 **다른 포트**로 나갑니다. API 스레드가 꽉 차도 수집이 끊기지 않게 하려는 것입니다 (`management.server.port`).
 - http://localhost:3000 을 열면 로그인 없이 **SonChae 부하 테스트** 대시보드가 바로 열립니다 (로컬 전용 설정).
   - k6: 보낸 요청, 응답 시간, 쿠폰 응답 코드, 못 보낸 요청 (`./k6/run.sh` 로 실행했을 때)
   - 서버: API별 요청·응답 시간·에러, DB 커넥션 풀(사용 중·대기·타임아웃), Tomcat 스레드, CPU·힙·GC

@@ -56,6 +56,10 @@ mybatis:
     default-statement-timeout: 5
 
 management:
+  server:
+    # 지표는 API(8080)와 다른 포트·스레드로 내보낸다. 같은 포트면 부하 테스트로 Tomcat 스레드가 다 차는 순간
+    # Prometheus 수집도 줄을 서다 실패해 정작 중요한 구간 그래프가 빈다. 외부에는 이 포트를 열지 않는다
+    port: ${MANAGEMENT_PORT:8081}
   endpoints:
     web:
       exposure:
