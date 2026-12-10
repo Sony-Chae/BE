@@ -11,6 +11,19 @@
 ./gradlew bootRun --args='--spring.profiles.active=loadtest'
 ```
 
+## Grafana 로 같이 보기 (`run.sh`)
+
+`k6 run` 대신 `./k6/run.sh` 로 실행하면 k6 결과가 Prometheus 로도 들어가, Grafana 에서 서버 지표(커넥션 풀, 스레드 등)와 같은 시간축으로 볼 수 있습니다.
+
+```bash
+docker compose --profile monitoring up -d                  # 최초 1번 (README "모니터링")
+./k6/run.sh -e RATE=3000 -e QUANTITY=10000 k6/coupon-limit.js
+```
+
+- 뒤에 붙이는 옵션은 `k6 run` 과 똑같습니다. 터미널 요약도 평소처럼 나옵니다.
+- 실행마다 `testid` 태그(월일-시분초)가 붙습니다.
+- 시작할 때 나오는 `experimental-prometheus-rw output has been deprecated` 경고는 무시해도 됩니다 (k6 v3 에서 제거 예정, 그때 OpenTelemetry 출력으로 옮김).
+
 ## 선착순 쿠폰 받기 (`coupon-issue.js`)
 
 ```bash

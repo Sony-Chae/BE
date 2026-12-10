@@ -109,13 +109,28 @@ curl -X POST 'localhost:8080/dev/tokens?count=1000'   # [{ "userId": 1, "accessT
 - `/dev/tokens` 는 `provider = DUMMY` 회원을 count 명까지 만들고 토큰을 돌려줍니다. 다시 호출하면 같은 회원을 재사용합니다.
 - 다른 프로필에서는 컨트롤러 빈이 생성되지 않아 404 입니다. k6 사용법은 [`k6/README.md`](k6/README.md).
 
+### 모니터링 (Prometheus + Grafana)
+
+```bash
+docker compose --profile monitoring up -d   # MySQL, Redis + Prometheus(:9090), Grafana(:3000)
+```
+
+- 평소 `docker compose up -d` 로는 뜨지 않습니다. 부하 테스트할 때만 `--profile monitoring` 을 붙입니다.
+- Prometheus 가 호스트에서 띄운 앱(`localhost:8080/actuator/prometheus`)을 **1초마다** 수집합니다.
+- http://localhost:3000 을 열면 로그인 없이 **SonChae 부하 테스트** 대시보드가 바로 열립니다 (로컬 전용 설정).
+  - k6: 보낸 요청, 응답 시간, 쿠폰 응답 코드, 못 보낸 요청 (`./k6/run.sh` 로 실행했을 때)
+  - 서버: API별 요청·응답 시간·에러, DB 커넥션 풀(사용 중·대기·타임아웃), Tomcat 스레드, CPU·힙·GC
+- 대시보드를 고쳐서 남기려면 Grafana 에서 JSON 을 내려받아 `docker/monitoring/grafana/dashboards/sonchae.json` 에 덮어씁니다.
+- 끄기: `docker compose --profile monitoring stop prometheus grafana` (수집한 기록은 볼륨에 14일 남습니다)
+
 ## 프로젝트 구조
 
 ### 디렉터리
 
 ```
 SonChae/
-├─ docker-compose.yml          MySQL, Redis 컨테이너
+├─ docker-compose.yml          MySQL, Redis 컨테이너 (+ monitoring 프로필: Prometheus, Grafana)
+├─ docker/monitoring/          Prometheus 수집 설정, Grafana 데이터소스·대시보드
 ├─ docker/mysql/experiment/    부하 테스트용 일시 변경 SQL (Flyway 이력에 넣지 않음, 직접 실행·원복)
 ├─ k6/                         부하 테스트 스크립트
 ├─ .env.example                환경 변수 목록 (복사해서 .env 로 사용)

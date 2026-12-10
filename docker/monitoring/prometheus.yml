@@ -1,0 +1,11 @@
+# 부하 테스트 구간이 10초 남짓이라 기본값(15초)이면 그래프가 점 하나로 뭉개진다. 로컬 전용이라 1초로 촘촘하게 모은다.
+global:
+  scrape_interval: 1s
+  scrape_timeout: 1s       # 간격보다 길 수 없다. 서버가 너무 바빠 1초 안에 못 주면 그 시점은 빈칸이 된다 (그 자체가 과부하 신호)
+  evaluation_interval: 1s
+
+scrape_configs:
+  - job_name: sonchae
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:8080"]   # IntelliJ 에서 띄운 앱
