@@ -1,8 +1,11 @@
 package com.sonchae.coupon.mapper;
 
+import com.sonchae.coupon.constants.MyCouponStatus;
 import com.sonchae.coupon.domain.Coupon;
 import com.sonchae.coupon.domain.CouponHistory;
 import com.sonchae.coupon.mapper.dto.CouponCursor;
+import com.sonchae.coupon.mapper.dto.MyCouponCursor;
+import com.sonchae.coupon.mapper.dto.MyCouponRow;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +23,13 @@ public interface CouponMapper {
     List<Coupon> findAllNotExpired(@Param("now") LocalDateTime now,
                                    @Param("cursor") CouponCursor cursor,
                                    @Param("limit") int limit);
+
+    /** 내가 받은 쿠폰을 받은 순서 최신순으로. status 가 null 이면 전체, limit 은 size + 1 */
+    List<MyCouponRow> findMyCoupons(@Param("userId") Long userId,
+                                    @Param("status") MyCouponStatus status,
+                                    @Param("now") LocalDateTime now,
+                                    @Param("cursor") MyCouponCursor cursor,
+                                    @Param("limit") int limit);
 
     // ===== 발급 (CouponIssuer 가 사용) =====
 

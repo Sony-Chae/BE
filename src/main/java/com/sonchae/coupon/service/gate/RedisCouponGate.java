@@ -30,7 +30,7 @@ public class RedisCouponGate implements CouponGate {
     public <T> T pass(Long couponId, Long userId, LocalDateTime now, Supplier<T> issueInDb) {
         enter(couponId, userId, now);
         try {
-            return issueInDb.get();
+                return issueInDb.get();
         } catch (RuntimeException e) {
             restore(couponId, userId, e);
             throw e;
@@ -39,7 +39,7 @@ public class RedisCouponGate implements CouponGate {
 
     private void enter(Long couponId, Long userId, LocalDateTime now) {
         CouponGateResult result = store.enter(couponId, userId, now);
-        if (result == CouponGateResult.NOT_LOADED) {
+        if (result == CouponGateResult.NOT_LOADED) {//없으면 디비에서 다시 끌어오고 enter다시 실행
             load(couponId);
             result = store.enter(couponId, userId, now);
         }
@@ -57,6 +57,7 @@ public class RedisCouponGate implements CouponGate {
     private void load(Long couponId) {
         Coupon coupon = couponMapper.findById(couponId)
                 .orElseThrow(() -> new GeneralException(CouponErrorCode._COUPON_NOT_FOUND));
+
         store.load(coupon, couponMapper.findIssuedUserIds(couponId));
     }
 

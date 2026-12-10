@@ -27,12 +27,14 @@ public class CouponIssueService {
 
     public MyCouponResponse issue(Long userId, Long couponId) {
         LocalDateTime now = LocalDateTime.now(clock);
-        return couponGate.pass(couponId, userId, now, () -> issueInDb(userId, couponId, now));
+        return couponGate.pass(couponId, userId, now, () -> issueInDb(userId, couponId, now));//pass먼저 실행 후 연이어 issueInDb실행
     }
 
     private MyCouponResponse issueInDb(Long userId, Long couponId, LocalDateTime now) {
+
         Coupon coupon = couponMapper.findById(couponId)
                 .orElseThrow(() -> new GeneralException(CouponErrorCode._COUPON_NOT_FOUND));
+
         coupon.validateIssuePeriod(now);
         // 이미 매진이면 쿠폰 행을 잠그려고 줄 서지 않고 바로 끝낸다. 발급 수량은 줄지 않아 낡은 값이어도 매진 판정은 맞다
         if (coupon.isSoldOut()) throw new GeneralException(CouponErrorCode._COUPON_SOLD_OUT);

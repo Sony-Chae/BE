@@ -47,6 +47,11 @@ docker compose up -d      # MySQL, Redis
 | GET | `/api/wallet` | 🔒 잔액 (거래가 없으면 0) |
 | GET | `/api/wallet/ledger` | 🔒 잔액 변동 내역 무한스크롤 (`cursor`, `size`) |
 | GET | `/api/users/me/orders` | 🔒 내 주문 목록 무한스크롤 (`cursor`, `size`). 대표 상품 + 항목 수 |
+| GET | `/api/coupons` | 만료 안 된 쿠폰 목록 무한스크롤 (`cursor`, `size`). 오픈 시각 순 |
+| GET | `/api/coupons/{couponId}` | 쿠폰 상세 (상태·남은 수량) |
+| POST | `/api/admin/coupons` | 🔒 쿠폰 생성 (관리자) |
+| POST | `/api/users/me/coupons` | 🔒 선착순 쿠폰 받기 (`couponId`). 1인 1매 |
+| GET | `/api/users/me/coupons` | 🔒 내 쿠폰 목록 무한스크롤 (`status`=AVAILABLE·USED·EXPIRED, 비우면 전체). 받은 순서 최신순 |
 | POST | `/dev/tokens?count=N` | 부하 테스트용 더미 회원 + 액세스 토큰 일괄 발급 (**loadtest 프로필 전용**) |
 
 🔒 는 `Authorization: Bearer {accessToken}` 이 필요합니다. 자세한 파라미터와 응답은 Swagger 를 봅니다.
