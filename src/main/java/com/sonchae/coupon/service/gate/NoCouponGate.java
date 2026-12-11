@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 public class NoCouponGate implements CouponGate {
 
     @Override
-    public <T> T pass(Long couponId, Long userId, LocalDateTime now, Supplier<T> issueInDb) {
-        return issueInDb.get();
+    public <T> T pass(Long couponId, Long userId, LocalDateTime now, Supplier<T> issue) {
+        return issue.get();
     }
 }
