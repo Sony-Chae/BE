@@ -8,4 +8,4 @@ scrape_configs:
   - job_name: sonchae
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ["host.docker.internal:8080"]   # IntelliJ 에서 띄운 앱
+      - targets: ["host.docker.internal:8081"]   # IntelliJ 에서 띄운 앱의 지표 포트 (API 8080 과 분리, application.yml management.server.port)
