@@ -4,8 +4,10 @@ import com.sonchae.global.payload.code.error.ChargeErrorCode;
 import com.sonchae.global.payload.code.error.PaymentErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.payment.constants.ChargeStatus;
+import com.sonchae.payment.constants.WebhookResult;
 import com.sonchae.payment.controller.dto.request.ChargeConfirmRequest;
 import com.sonchae.payment.controller.dto.request.ChargeStartRequest;
+import com.sonchae.payment.controller.dto.request.TossWebhookRequest;
 import com.sonchae.payment.controller.dto.response.ChargeConfirmResponse;
 import com.sonchae.payment.exception.ChargeDeclinedException;
 import com.sonchae.payment.mapper.dto.ChargeRow;
@@ -140,5 +142,63 @@ public class ChargeService {
 
         processor.markFailed(row, e.error());
         throw new ChargeDeclinedException(e.error());
+    }
+
+    /**
+     * 웹훅으로 놓친 승인을 반영한다. <b>웹훅 본문의 값을 믿지 않는다.</b>
+     *
+     * <p>인증 없는 공개 엔드포인트라 누구나 보낼 수 있다. 본문의 {@code status: "DONE"} 을
+     * 그대로 믿으면 <b>위조 웹훅 한 번에 무료 충전</b>이 된다. 그래서 본문은
+     * "어느 거래에 관한 알림인가" 를 찾는 데만 쓰고, 승인 여부는 토스에 직접 조회해 확인한다.
+     *
+     * <p>조회 결과도 그대로 쓰지 않는다 — 공격자가 <b>남의 DONE 결제키</b>와 자기 주문번호를
+     * 섞어 보낼 수 있으므로, 조회된 {@code orderId} 와 금액이 우리 거래와 같은지 대조한다.
+     *
+     * <p>이 경로가 노리는 것은 하나다 — {@code CONFIRMING} 으로 남은 거래,
+     * 즉 "우리가 승인 요청을 보냈지만 결과를 못 들은" 건을 확정하는 것.
+     */
+    public WebhookResult applyFromWebhook(TossWebhookRequest request) {
+        String orderId = request.orderId();
+        if (orderId == null) {
+            return WebhookResult.UNMATCHED;
+        }
+
+        ChargeRow row = processor.findChargeForSystem(orderId).orElse(null);
+        if (row == null) {
+            // 우리 거래가 아니다. 다른 상점의 웹훅이거나 위조다
+            log.warn("모르는 거래의 웹훅 orderId={}", orderId);
+            return WebhookResult.UNMATCHED;
+        }
+        if (row.chargeStatus() == ChargeStatus.DONE) {
+            return WebhookResult.DUPLICATE;
+        }
+        if (row.pgPaymentKey() == null) {
+            // 우리가 승인 요청을 보내지 않은 건이다. 웹훅만 보고 반영하지 않는다 —
+            // 조회 수단(결제키)이 우리 것이 아니라 본문에서 온 값이 되기 때문이다.
+            // 이 상태는 대사 배치가 전체 맥락을 보고 처리한다
+            log.warn("승인 요청 전인 거래의 웹훅 orderId={} status={}", orderId, row.status());
+            return WebhookResult.SKIPPED;
+        }
+
+        // 우리가 저장한 결제키로 조회한다 (본문의 결제키가 아니다)
+        TossPaymentResponse verified = tossClient.findByPaymentKey(row.pgPaymentKey()).orElse(null);
+        if (verified == null) {
+            log.error("웹훅 검증 조회에서 거래를 찾지 못했다 orderId={}", orderId);
+            return WebhookResult.ERROR;
+        }
+        if (!orderId.equals(verified.orderId())
+                || !Integer.valueOf(row.amount()).equals(verified.totalAmount())) {
+            log.error("웹훅 검증 불일치 orderId={} 조회orderId={} 저장금액={} 조회금액={}",
+                    orderId, verified.orderId(), row.amount(), verified.totalAmount());
+            return WebhookResult.UNMATCHED;
+        }
+        if (!verified.isDone()) {
+            // 아직 승인 전이다 (IN_PROGRESS 등). 정상이고 반영할 것이 없다
+            return WebhookResult.SKIPPED;
+        }
+
+        processor.apply(row, verified);
+        log.info("웹훅으로 충전을 반영했다 orderId={} amount={}", orderId, row.amount());
+        return WebhookResult.APPLIED;
     }
 }
