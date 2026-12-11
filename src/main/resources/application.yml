@@ -30,6 +30,17 @@ spring:
   # coupon.issue.mode=kafka 일 때만 접속한다. sync(기본)면 Kafka 가 없어도 된다
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      acks: all                  # 브로커가 저장했다고 답해야 성공. 멱등 프로듀서(중복 발행 방지)는 기본으로 켜져 있다
+      properties:
+        linger.ms: 5             # 5ms 동안 모아서 한 번에 보낸다. 요청마다 따로 보내지 않아 몰릴 때 덜 막힌다
+        # 브로커가 죽었을 때 요청 스레드가 오래 묶이지 않게 짧게 끊는다 (기본 60초/30초/2분)
+        max.block.ms: 2000
+        request.timeout.ms: 2000
+        delivery.timeout.ms: 3000
+        spring.json.add.type.headers: false   # 클래스 이름을 헤더에 싣지 않는다. 컨슈머가 받을 타입을 직접 정한다
 
 jwt:
   secret: ${JWT_SECRET}        # Base64, 디코딩 후 32바이트 이상 (openssl rand -base64 32)

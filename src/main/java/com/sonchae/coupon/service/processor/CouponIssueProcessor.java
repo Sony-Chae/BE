@@ -1,6 +1,6 @@
 package com.sonchae.coupon.service.processor;
 
-import com.sonchae.coupon.controller.dto.response.MyCouponResponse;
+import com.sonchae.coupon.controller.dto.response.CouponIssueResponse;
 import java.time.LocalDateTime;
 
 /**
@@ -13,5 +13,5 @@ import java.time.LocalDateTime;
  */
 public interface CouponIssueProcessor {
 
-    MyCouponResponse process(Long userId, Long couponId, LocalDateTime now);
+    CouponIssueResponse process(Long userId, Long couponId, LocalDateTime now);
 }

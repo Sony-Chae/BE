@@ -6,6 +6,7 @@ import com.sonchae.coupon.domain.CouponHistory;
 import com.sonchae.coupon.mapper.dto.MyCouponRow;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import org.springframework.http.HttpStatus;
 
 @Schema(description = "내가 받은 쿠폰. 시각은 모두 한국 시간(KST)")
 public record MyCouponResponse(
@@ -17,7 +18,14 @@ public record MyCouponResponse(
         MyCouponStatus status,
         @Schema(description = "받은 시각", example = "2026-12-08T12:00:01") LocalDateTime issuedAt,
         @Schema(description = "만료 시각. 시드 쿠폰만 null", example = "2026-12-15T23:59:59") LocalDateTime expiresAt
-) {
+) implements CouponIssueResponse {
+
+    /** 쿠폰 받기(sync)로 방금 저장됐을 때 */
+    @Override
+    public HttpStatus httpStatus() {
+        return HttpStatus.CREATED;
+    }
+
     /** 방금 받은 쿠폰: 아직 안 썼고 만료 전에만 받을 수 있으니 항상 AVAILABLE */
     public static MyCouponResponse of(Coupon coupon, CouponHistory history) {
         return new MyCouponResponse(history.getId(), coupon.getId(), coupon.getName(),

@@ -2,6 +2,8 @@ package com.sonchae.coupon.controller.specification;
 
 import com.sonchae.coupon.controller.dto.request.CouponIssueRequest;
 import com.sonchae.coupon.controller.dto.request.MyCouponListRequest;
+import com.sonchae.coupon.controller.dto.response.CouponIssuePendingResponse;
+import com.sonchae.coupon.controller.dto.response.CouponIssueResponse;
 import com.sonchae.coupon.controller.dto.response.MyCouponResponse;
 import com.sonchae.global.common.CursorResponse;
 import com.sonchae.global.payload.code.ReasonDTO;
@@ -16,8 +18,16 @@ import org.springframework.http.ResponseEntity;
 @Tag(name = "내 쿠폰", description = "선착순 쿠폰 받기, 내 쿠폰 목록 API (인증 필요)")
 public interface MyCouponSpecification {
 
-    @Operation(summary = "쿠폰 받기 (선착순)", description = "오픈된 쿠폰을 선착순으로 1인 1매 받습니다.")
-    @ApiResponse(responseCode = "201", description = "발급 성공")
+    @Operation(summary = "쿠폰 받기 (선착순)", description = """
+            오픈된 쿠폰을 선착순으로 1인 1매 받습니다.
+
+            - 기본(sync): 바로 저장하고 201 + 받은 쿠폰
+            - 서버가 Kafka 모드(coupon.issue.mode=kafka)면 신청만 접수하고 202 + PENDING.
+              자리는 확보된 상태이고, 저장되면 내 쿠폰 목록에 나타납니다 (보통 1초 이내)""")
+    @ApiResponse(responseCode = "201", description = "발급 성공 (sync)",
+            content = @Content(schema = @Schema(implementation = MyCouponResponse.class)))
+    @ApiResponse(responseCode = "202", description = "발급 신청 접수 (kafka)",
+            content = @Content(schema = @Schema(implementation = CouponIssuePendingResponse.class)))
     @ApiResponse(responseCode = "400", description = "요청 값 오류",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "401", description = "로그인 필요",
@@ -27,7 +37,9 @@ public interface MyCouponSpecification {
     @ApiResponse(responseCode = "409", description = "오픈 전 (COUPON409-NOT_OPEN), 만료 (COUPON409-EXPIRED), "
             + "소진 (COUPON409-SOLD_OUT), 이미 받음 (COUPON409-ALREADY_ISSUED)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
-    ResponseEntity<MyCouponResponse> issueCoupon(@Parameter(hidden = true) Long userId, CouponIssueRequest request);
+    @ApiResponse(responseCode = "503", description = "발급 신청을 Kafka 로 보내지 못함 (COUPON503-ISSUE_UNAVAILABLE). 자리는 되돌려지니 다시 시도",
+            content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
+    ResponseEntity<CouponIssueResponse> issueCoupon(@Parameter(hidden = true) Long userId, CouponIssueRequest request);
 
     @Operation(summary = "내 쿠폰 목록 (무한스크롤)", description = """
             내가 받은 쿠폰을 받은 순서 최신순으로 돌려줍니다.

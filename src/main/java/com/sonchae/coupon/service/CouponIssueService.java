@@ -1,6 +1,6 @@
 package com.sonchae.coupon.service;
 
-import com.sonchae.coupon.controller.dto.response.MyCouponResponse;
+import com.sonchae.coupon.controller.dto.response.CouponIssueResponse;
 import com.sonchae.coupon.service.gate.CouponGate;
 import com.sonchae.coupon.service.processor.CouponIssueProcessor;
 import java.time.Clock;
@@ -23,7 +23,7 @@ public class CouponIssueService {
     private final CouponIssueProcessor couponIssueProcessor;
     private final Clock clock;
 
-    public MyCouponResponse issue(Long userId, Long couponId) {
+    public CouponIssueResponse issue(Long userId, Long couponId) {
         LocalDateTime now = LocalDateTime.now(clock);
         // 관문에서 자리를 잡은 뒤 process 를 실행한다. process 가 실패하면 관문이 자리를 되돌린다
         return couponGate.pass(couponId, userId, now, () -> couponIssueProcessor.process(userId, couponId, now));
