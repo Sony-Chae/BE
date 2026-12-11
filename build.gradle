@@ -47,6 +47,9 @@ dependencies {
 	// Redis (2단계: Lua Script 게이트키퍼)
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 
+	// Kafka (3단계: 쿠폰 비동기 발급). coupon.issue.mode=kafka 일 때만 브로커에 붙는다
+	implementation 'org.springframework.boot:spring-boot-starter-kafka'
+
 	// 부하테스트 관측용 (HikariCP 커넥션, P99 지연 등)
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
