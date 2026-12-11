@@ -45,4 +45,26 @@ public class StockHistory {
                 .refId(orderId)
                 .build();
     }
+
+    /** 외부 결제 시작으로 점유. delta 는 음수다 (실제로 재고가 줄어든다). */
+    public static StockHistory orderReserved(Long productId, int quantity, int quantityAfter, Long orderId) {
+        return StockHistory.builder()
+                .productId(productId)
+                .delta(-quantity)
+                .quantityAfter(quantityAfter)
+                .reason(StockChangeReason.ORDER_RESERVED)
+                .refId(orderId)
+                .build();
+    }
+
+    /** 점유 해제. delta 는 양수다. */
+    public static StockHistory orderReleased(Long productId, int quantity, int quantityAfter, Long orderId) {
+        return StockHistory.builder()
+                .productId(productId)
+                .delta(quantity)
+                .quantityAfter(quantityAfter)
+                .reason(StockChangeReason.ORDER_RELEASED)
+                .refId(orderId)
+                .build();
+    }
 }

@@ -211,6 +211,19 @@ public class OrderService {
     }
 
     /**
+     * 외부 결제 확정. <b>만료를 보지 않는다</b> — 이미 승인받은 건을 만료로 막으면
+     * 돈을 받았는데 주문을 성립시킬 수 없다. 만료는 결제 시도를 만들 때 검사한다.
+     *
+     * <p>조건부 전이는 그대로다 ({@code status='PENDING'}) — 이중 결제는 여전히 막힌다.
+     */
+    @Transactional
+    public void markPaidFromPg(Long orderId) {
+        if (orderMapper.updatePaidFromPg(orderId) == 0) {
+            throw new GeneralException(PaymentErrorCode._ORDER_NOT_PAYABLE);
+        }
+    }
+
+    /**
      * 결제 전 취소. 조건부 UPDATE 로 PENDING 인 주문만 CANCELED 로 바꾼다.
      * 만료된 주문서(expires_at 지남)도 허용한다 — 되돌릴 자원이 없고 목록에서 치우는 행위다.
      *
