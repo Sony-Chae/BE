@@ -1,9 +1,18 @@
 package com.sonchae.payment.service;
 
+import com.sonchae.global.payload.code.error.ChargeErrorCode;
 import com.sonchae.global.payload.code.error.PaymentErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.payment.constants.PaymentMethod;
+import com.sonchae.payment.constants.PaymentStatus;
+import com.sonchae.payment.controller.dto.request.ChargeConfirmRequest;
 import com.sonchae.payment.controller.dto.request.PaymentRequest;
+import com.sonchae.payment.domain.PgTransaction;
+import com.sonchae.payment.exception.ChargeDeclinedException;
+import com.sonchae.payment.mapper.dto.PgPaymentRow;
+import com.sonchae.payment.toss.TossApiException;
+import com.sonchae.payment.toss.TossClient;
+import com.sonchae.payment.toss.TossPaymentResponse;
 import com.sonchae.payment.controller.dto.response.PaymentResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,9 +34,19 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class PaymentService {
 
+    /** 토스가 "이미 처리된 결제" 라고 답하는 코드. <b>실패가 아니라 "이미 승인됐다" 는 뜻이다</b> */
+    private static final String ALREADY_PROCESSED = "ALREADY_PROCESSED_PAYMENT";
+
+    /** 시크릿 키가 틀렸다. 사용자 잘못이 아니라 우리 설정 오류다 */
+    private static final int UNAUTHORIZED = 401;
+
     private final PaymentProcessor processor;
+    private final TossClient tossClient;
 
     public PaymentResponse pay(Long userId, Long orderId, PaymentRequest request) {
+        if (request.method() == PaymentMethod.TOSS) {
+            return startPg(userId, orderId);
+        }
         if (request.method() != PaymentMethod.WALLET) {
             throw new GeneralException(PaymentErrorCode._UNSUPPORTED_METHOD);
         }
@@ -67,5 +86,94 @@ public class PaymentService {
         } catch (RuntimeException e) {
             log.error("결제 실패 기록 실패 paymentId={} failCode={}", paymentId, failCode, e);
         }
+    }
+
+    // ---------- 토스 바로결제 ----------
+
+    /**
+     * 토스 결제 시작. 결제창을 띄우기 전에 거래를 기록하고 <b>재고를 점유한다</b>.
+     *
+     * <p>잔액 결제와 달리 한 요청으로 끝나지 않는다 — 외부 승인이 끼기 때문이다.
+     * 그래서 {@code POST /payments} 의 의미가 수단에 따라 갈린다.
+     *
+     * <pre>
+     * WALLET   결제를 완료한다          한 요청
+     * TOSS     결제 시도를 만든다        결제창 → confirm 이 뒤따른다
+     * </pre>
+     */
+    private PaymentResponse startPg(Long userId, Long orderId) {
+        PgTransaction transaction = processor.startPgPayment(userId, orderId);   // TX
+        PgPaymentRow row = processor.findPgPayment(userId, orderId)
+                .orElseThrow(() -> new GeneralException(PaymentErrorCode._ORDER_NOT_PAYABLE));
+        return PaymentResponse.pgStarted(row.paymentId(), orderId,
+                transaction.getAmount(), transaction.getPgOrderId());
+    }
+
+    /**
+     * 토스 결제 확정. 외부 응답별 정책은 <b>충전과 동일하다</b> —
+     * 같은 {@code TossClient} 와 같은 분기를 쓴다. 다른 것은 반영 대상뿐이다
+     * (잔액·원장이 아니라 주문 상태와 결제 시도).
+     *
+     * <p>실패 시 <b>점유한 재고를 해제한다</b>. 이것이 충전에 없던 단계다.
+     */
+    public PaymentResponse confirmPg(Long userId, Long orderId, ChargeConfirmRequest request) {
+        PgPaymentRow row = processor.findPgPayment(userId, orderId)
+                .orElseThrow(() -> new GeneralException(ChargeErrorCode._NOT_FOUND));
+
+        // 이미 결제됐다. 409 를 주면 성공한 결제가 사용자에게 "실패" 로 보인다
+        if (row.paymentStatus() == PaymentStatus.PAID) {
+            return PaymentResponse.pgPaid(row.paymentId(), orderId, row.amount());
+        }
+        if (!Integer.valueOf(row.amount()).equals(request.amount())) {
+            log.error("결제 금액 불일치 orderId={} 저장={} 요청={}", orderId, row.amount(), request.amount());
+            throw new GeneralException(ChargeErrorCode._AMOUNT_MISMATCH);
+        }
+        if (!processor.claimPg(row.pgTransactionId(), request.paymentKey())) {
+            throw new GeneralException(ChargeErrorCode._NOT_CONFIRMABLE);
+        }
+
+        TossPaymentResponse payment;
+        try {
+            // 금액은 우리 DB 값을 보낸다. 멱등키는 pgOrderId 라 재시도해도 중복 승인되지 않는다
+            payment = tossClient.confirm(request.paymentKey(), row.pgOrderId(), row.amount());
+        } catch (TossApiException e) {
+            payment = onPgConfirmFailed(row, request.paymentKey(), e);
+        }
+
+        if (!payment.isDone()) {
+            // 200 인데 DONE 이 아니다 — 아직 승인 전이다. CONFIRMING 으로 남겨 대사가 확정한다.
+            // 재고는 풀지 않는다 — 승인됐을 가능성이 있는데 풀면 이중 판매가 된다
+            log.error("결제 승인이 완료되지 않았다 orderId={} status={}", orderId, payment.status());
+            throw new GeneralException(PaymentErrorCode._PG_UNAVAILABLE);
+        }
+
+        processor.applyPgPayment(row, payment);
+        return PaymentResponse.pgPaid(row.paymentId(), orderId, row.amount());
+    }
+
+    /**
+     * 승인 호출이 200 이 아니었다. <b>"확정 실패" 와 "결과를 모른다" 를 가르는 것이 핵심이다.</b>
+     *
+     * <p>재고 때문에 충전보다 더 중요하다 — 결과를 모르는데 재고를 풀면
+     * 승인된 주문의 재고가 다른 사람에게 팔릴 수 있다 (이중 판매).
+     */
+    private TossPaymentResponse onPgConfirmFailed(PgPaymentRow row, String paymentKey,
+                                                  TossApiException e) {
+        if (ALREADY_PROCESSED.equals(e.code())) {
+            log.warn("이미 승인된 결제다. 조회해서 반영한다 orderId={}", row.orderId());
+            return tossClient.findByPaymentKey(paymentKey)
+                    .orElseThrow(() -> new GeneralException(PaymentErrorCode._PG_UNAVAILABLE));
+        }
+
+        if (e.resultUnknown() || UNAUTHORIZED == (e.httpStatus() == null ? -1 : e.httpStatus())) {
+            // CONFIRMING 으로 남는다. 재고도 풀지 않는다 — 승인됐을 수 있다
+            log.error("결제 승인 결과를 알 수 없다 orderId={} status={} code={}",
+                    row.orderId(), e.httpStatus(), e.code());
+            throw new GeneralException(PaymentErrorCode._PG_UNAVAILABLE);
+        }
+
+        // 확정 실패다. 돈이 안 움직였으니 점유를 풀어준다
+        processor.failPgPayment(row, e.error());
+        throw new ChargeDeclinedException(e.error());
     }
 }

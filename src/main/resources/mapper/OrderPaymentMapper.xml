@@ -46,4 +46,27 @@
             canceled_at = NOW(6)
         WHERE id = #{paymentId}
     </update>
+
+    <!--
+      소유권을 orders 조인으로 확인한다. 가장 최근 TOSS 시도 한 건 —
+      실패 후 재시도가 쌓이므로 ORDER BY id DESC LIMIT 1 이 필요하다.
+    -->
+    <select id="findPgPaymentByOrderId" resultType="com.sonchae.payment.mapper.dto.PgPaymentRow">
+        SELECT p.id          AS payment_id,
+               p.order_id    AS order_id,
+               t.id          AS pg_transaction_id,
+               t.pg_order_id AS pg_order_id,
+               t.pg_payment_key,
+               p.amount      AS amount,
+               t.status      AS pg_status,
+               p.status      AS payment_status
+        FROM order_payment p
+                 JOIN pg_transaction t ON t.id = p.pg_transaction_id
+                 JOIN orders o ON o.id = p.order_id
+        WHERE p.order_id = #{orderId}
+          AND o.user_id = #{userId}
+          AND p.method = 'TOSS'
+        ORDER BY p.id DESC
+        LIMIT 1
+    </select>
 </mapper>

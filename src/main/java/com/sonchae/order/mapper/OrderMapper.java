@@ -62,5 +62,11 @@ public interface OrderMapper {
      *
      * @return 적용 행 수. 0 이면 이미 결제·취소됐거나 만료된 것이다 — 이중 결제를 여기서 막는다
      */
+    /**
+     * 외부 결제 확정. <b>만료 조건이 없다</b> — 이미 승인받은 건을 만료로 막으면
+     * 돈을 받았는데 주문을 성립시킬 수 없다. 만료는 시작 시점에만 검사한다.
+     */
+    int updatePaidFromPg(@Param("orderId") Long orderId);
+
     int updatePaid(@Param("orderId") Long orderId);
 }
