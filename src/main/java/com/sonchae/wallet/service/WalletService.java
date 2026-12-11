@@ -86,6 +86,31 @@ public class WalletService {
         return balanceAfter;
     }
 
+    /**
+     * 충전으로 잔액을 늘리고 CHARGE 원장을 남긴다. 충전 확정 트랜잭션 안에서 호출된다.
+     *
+     * <p><b>지갑 행이 없으면 만든다.</b> 조회가 행을 만들지 않으므로 첫 충전 시점에 행이 없다.
+     * upsert 한 문장으로 두는 이유는 조회 후 분기하면 동시 첫 충전 두 건이 둘 다 INSERT 를
+     * 시도해 하나가 깨지기 때문이다.
+     *
+     * <p>이중 적립은 여기서 막지 않는다 —
+     * {@code uk_ledger_ref ('WALLET_CHARGE', chargeId, 'CHARGE')} 가 DB 에서 막는다.
+     * confirm·웹훅·대사가 같은 충전을 각각 반영하려 해도 원장은 한 줄이다.
+     *
+     * @return 충전 후 잔액
+     */
+    @Transactional
+    public int creditForCharge(Long userId, int amount, Long chargeId) {
+        walletMapper.creditBalance(userId, amount);
+
+        int balanceAfter = walletMapper.findByUserId(userId)
+                .map(WalletRow::balance)
+                .orElseThrow(() -> new GeneralException(WalletErrorCode._INSUFFICIENT_BALANCE));
+
+        walletMapper.insertLedger(WalletLedger.charge(userId, amount, balanceAfter, chargeId));
+        return balanceAfter;
+    }
+
     @Transactional(readOnly = true)
     public WalletResponse getWallet(Long userId) {
         return walletMapper.findByUserId(userId)

@@ -29,7 +29,14 @@ public enum PaymentErrorCode implements BaseCode {
      * 주문은 PENDING 으로 남아 재시도가 안전하다. 그래서 500 이 아니라 503 으로 "다시 시도" 를 말한다.
      */
     _PAYMENT_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT503-UNAVAILABLE",
-            "결제를 처리할 수 없습니다. 잠시 후 다시 시도해 주세요.");
+            "결제를 처리할 수 없습니다. 잠시 후 다시 시도해 주세요."),
+
+    /**
+     * 외부 PG 통신 실패. <b>돈이 움직였는지 알 수 없는 상태</b>라 성공·실패를 단정하지 않는다.
+     * 대사·복구가 뒤에서 상태를 맞춘다.
+     */
+    _PG_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT503-PG_UNAVAILABLE",
+            "결제 상태를 확인하고 있습니다. 잠시 후 다시 확인해 주세요.");
 
     private final HttpStatus httpStatus;
     private final String code;

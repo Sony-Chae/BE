@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.payment.mapper.PgTransactionMapper">
+
+    <!--
+      pg_order_id 는 자바에서 만든 UUID 다. uk_pg_tx_order_id 가 한 주문번호 = 한 거래를 보장한다.
+      pg_payment_key 는 여기서 넣지 않는다 — 결제창 인증 후 confirm 요청에서 받는다.
+    -->
+    <insert id="insert" parameterType="com.sonchae.payment.domain.PgTransaction"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO pg_transaction (pg_provider, purpose, pg_order_id, amount, status)
+        VALUES (#{pgProvider}, #{purpose}, #{pgOrderId}, #{amount}, #{status})
+    </insert>
+
+    <!--
+      소유권(user_id)을 조건에 넣는다. 조회 후 자바에서 비교하면 빼먹을 수 있고,
+      남의 거래가 "존재한다" 는 사실도 알려주지 않는다 (403 대신 404).
+    -->
+    <select id="findChargeByOrderId" resultType="com.sonchae.payment.mapper.dto.ChargeRow">
+        SELECT t.id          AS pg_transaction_id,
+               c.id          AS charge_id,
+               c.user_id     AS user_id,
+               t.pg_order_id AS pg_order_id,
+               t.pg_payment_key,
+               t.amount      AS amount,
+               t.status      AS status,
+               c.status      AS charge_status
+        FROM pg_transaction t
+                 JOIN wallet_charge c ON c.pg_transaction_id = t.id
+        WHERE t.pg_order_id = #{pgOrderId}
+          AND t.purpose = 'WALLET_CHARGE'
+          AND c.user_id = #{userId}
+    </select>
+
+    <!--
+      REQUESTED 에서만 전이된다. 상태가 바뀌어야 두 번째 요청이 0행을 받는다 —
+      상태를 그대로 두면 둘 다 조건을 통과해 토스를 두 번 부른다.
+    -->
+    <update id="claimConfirming">
+        UPDATE pg_transaction
+        SET pg_payment_key = #{pgPaymentKey},
+            status         = 'CONFIRMING'
+        WHERE id = #{id}
+          AND status = 'REQUESTED'
+    </update>
+
+    <!-- pg_status 는 토스 원문이다. 우리 status 와 비교해 미정합을 찾는다 -->
+    <update id="markApproved">
+        UPDATE pg_transaction
+        SET status         = 'APPROVED',
+            pg_status      = #{pgStatus},
+            pg_method      = #{pgMethod},
+            approved_at    = #{approvedAt},
+            raw_response   = #{rawResponse},
+            last_synced_at = NOW(6)
+        WHERE id = #{id}
+    </update>
+
+    <update id="markFailed">
+        UPDATE pg_transaction
+        SET status          = 'FAILED',
+            failure_code    = #{failureCode},
+            failure_message = #{failureMessage},
+            last_synced_at  = NOW(6)
+        WHERE id = #{id}
+    </update>
+</mapper>
