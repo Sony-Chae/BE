@@ -31,8 +31,8 @@ public class CouponIssueProducer {
         try {
             kafkaTemplate.send(CouponKafkaConfig.ISSUE_TOPIC, String.valueOf(message.couponId()), message)
                     .get(SEND_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+        } catch (InterruptedException e) {// jvm이 인터룹트 상태를 false로 지워버림
+            Thread.currentThread().interrupt();// true로 복구
             throw unavailable(message, e);
         } catch (ExecutionException | TimeoutException | KafkaException e) {
             // KafkaException: 브로커가 없어 토픽 정보를 max.block.ms(2초) 안에 못 받으면 send() 가 결과를 돌려주기 전에 바로 던진다

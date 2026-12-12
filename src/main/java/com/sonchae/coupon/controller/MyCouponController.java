@@ -32,7 +32,13 @@ public class MyCouponController implements MyCouponSpecification {
     public ResponseEntity<CouponIssueResponse> issueCoupon(@LoginUser Long userId,
                                                            @Valid @RequestBody CouponIssueRequest request) {
         CouponIssueResponse response = couponIssueService.issue(userId, request.couponId());
-        return ResponseEntity.status(response.httpStatus()).body(response);
+        return ResponseEntity
+                .status(response.httpStatus())
+                .body(response);
+
+        //return ResponseEntity.ok(couponService.getMyCoupons(userId, request));
+        //내부적으로 ResponseEntity.status(HttpStatus.OK).body(response) 와 완전히 같음
+        // 직접 상태코드 동적 처리해주며 바디값을 줄뿐임 !
     }
 
     @GetMapping
