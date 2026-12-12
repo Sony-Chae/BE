@@ -42,6 +42,14 @@ public interface CouponMapper {
 
     int insertHistory(CouponHistory history);
 
+    // ===== Kafka 모드 배치 저장 (CouponIssueBatchService 가 사용) =====
+
+    /** 여러 명을 INSERT 한 번으로. 이미 받은 회원(uk_coupon_user)은 건너뛰고, 실제로 들어간 행 수를 돌려준다 */
+    int insertHistoriesIgnoringDuplicates(@Param("histories") List<CouponHistory> histories);
+
+    /** 배치로 저장한 수만큼 한 번에 올린다. findByIdForUpdate 로 잠그고 남은 수량을 확인한 뒤에만 부른다 */
+    int increaseIssuedQuantity(@Param("id") Long id, @Param("count") int count);
+
     /** 이미 받은 회원 (Redis 관문을 채울 때 사용) */
     List<Long> findIssuedUserIds(@Param("couponId") Long couponId);
 

@@ -6,6 +6,11 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
+import org.springframework.kafka.core.KafkaOperations;
+import org.springframework.kafka.listener.CommonErrorHandler;
+import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
+import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.util.backoff.FixedBackOff;
 
 /**
  * 쿠폰 비동기 발급(coupon.issue.mode=kafka)용 Kafka 설정.
@@ -19,6 +24,8 @@ import org.springframework.kafka.config.TopicBuilder;
 public class CouponKafkaConfig {
 
     public static final String ISSUE_TOPIC = "coupon-issue";
+    /** 재시도해도 저장하지 못한 신청을 옮겨 두는 곳. 원인을 고친 뒤 다시 보내거나 보상한다 */
+    public static final String ISSUE_DLT = ISSUE_TOPIC + ".DLT";
 
     public CouponKafkaConfig(@Value("${coupon.issue.gate:redis}") String gate) {
         if (!"redis".equals(gate)) {
@@ -34,5 +41,20 @@ public class CouponKafkaConfig {
     @Bean
     public NewTopic couponIssueTopic() {
         return TopicBuilder.name(ISSUE_TOPIC).partitions(3).replicas(1).build();
+    }
+
+    /** 실패한 메시지를 원래와 같은 번호의 파티션으로 보내므로 파티션 수를 맞춘다 */
+    @Bean
+    public NewTopic couponIssueDeadLetterTopic() {
+        return TopicBuilder.name(ISSUE_DLT).partitions(3).replicas(1).build();
+    }
+
+    /**
+     * 저장 중 예외(DB 장애 등)가 나면 배치를 1초 간격으로 3번 다시 처리하고, 그래도 실패하면 그 배치의 메시지를 DLT 로 옮긴 뒤 넘어간다.
+     * 넘어가지 않으면 같은 배치에서 계속 막혀 뒤의 신청이 영영 저장되지 않는다
+     */
+    @Bean
+    public CommonErrorHandler couponIssueErrorHandler(KafkaOperations<Object, Object> kafkaOperations) {
+        return new DefaultErrorHandler(new DeadLetterPublishingRecoverer(kafkaOperations), new FixedBackOff(1_000L, 3));
     }
 }

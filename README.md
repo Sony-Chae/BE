@@ -117,7 +117,7 @@ curl -X POST 'localhost:8080/dev/tokens?count=1000'   # [{ "userId": 1, "accessT
 |---|---|---|
 | `coupon.issue.gate` (`COUPON_ISSUE_GATE`) | **`redis`** / `none` | DB 앞 관문. `redis`는 Redis 에서 수량·중복을 먼저 걸러 당첨자만 DB 로 보냄. `none`은 모든 요청이 DB 로 감 |
 | `coupon.issue.strategy` (`COUPON_ISSUE_STRATEGY`) | **`conditional-update`** / `pessimistic-lock` / `no-lock` | DB 에서 수량을 올리는 방식. `no-lock`은 초과 발급 비교용이라 `loadtest` 프로필에서만 켜짐 |
-| `coupon.issue.mode` (`COUPON_ISSUE_MODE`) | **`sync`** / `kafka` | 관문 통과 뒤 저장. `sync`는 요청 안에서 바로 저장(201). `kafka`는 Kafka 로 보내고 202 (컨슈머 저장은 구현 중) |
+| `coupon.issue.mode` (`COUPON_ISSUE_MODE`) | **`sync`** / `kafka` | 관문 통과 뒤 저장. `sync`는 요청 안에서 바로 저장(201). `kafka`는 Kafka 로 보내고 202, 컨슈머가 최대 500건씩 모아 한 번에 저장 |
 
 굵은 값이 기본값입니다. 방식별 측정 결과는 [`k6/README.md`](k6/README.md).
 

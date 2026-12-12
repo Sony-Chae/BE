@@ -41,6 +41,19 @@ spring:
         request.timeout.ms: 2000
         delivery.timeout.ms: 3000
         spring.json.add.type.headers: false   # 클래스 이름을 헤더에 싣지 않는다. 컨슈머가 받을 타입을 직접 정한다
+    consumer:
+      group-id: coupon-issue-saver
+      auto-offset-reset: earliest   # 처음 붙을 때 쌓여 있던 신청부터 저장한다
+      max-poll-records: 500         # 한 번에 받아 한 트랜잭션으로 저장할 최대 건수
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # JSON 이 깨진 메시지가 와도 컨슈머가 멈추지 않게 감싼다 (값이 null 로 들어와 건너뜀)
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        spring.json.value.default.type: com.sonchae.coupon.kafka.CouponIssueMessage
+        spring.json.use.type.headers: false
+    listener:
+      concurrency: 3   # 파티션 수만큼. 한 쿠폰은 한 파티션이라 한 컨슈머만 맡는다
 
 jwt:
   secret: ${JWT_SECRET}        # Base64, 디코딩 후 32바이트 이상 (openssl rand -base64 32)
