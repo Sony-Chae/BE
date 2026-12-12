@@ -2,6 +2,9 @@ package com.sonchae.payment.mapper;
 
 import com.sonchae.payment.domain.PgTransaction;
 import com.sonchae.payment.mapper.dto.ChargeRow;
+import com.sonchae.payment.mapper.dto.StaleTransactionRow;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;
@@ -56,4 +59,22 @@ public interface PgTransactionMapper {
     int markFailed(@Param("id") Long id,
                    @Param("failureCode") String failureCode,
                    @Param("failureMessage") String failureMessage);
+
+    /**
+     * 대사 대상 — <b>우리 기준으로 너무 오래 머문 거래</b>.
+     *
+     * <p>두 시한이 다르다.
+     * <pre>
+     * CONFIRMING   confirm 을 보냈고 결과를 못 들었다. 짧게 (분 단위)
+     * REQUESTED    사용자가 결제창에 머무는 중일 수 있다. 길게 (십분 단위)
+     * </pre>
+     *
+     * <p>오래된 것부터 처리한다 — 밀려 있을 때 최신 건만 반복 처리하면 오래된 건이 영구히 남는다.
+     */
+    List<StaleTransactionRow> findStale(@Param("confirmingBefore") LocalDateTime confirmingBefore,
+                                        @Param("requestedBefore") LocalDateTime requestedBefore,
+                                        @Param("limit") int limit);
+
+    /** 결제창을 안 띄웠거나 confirm 을 안 보낸 거래. 승인이 없으므로 돈이 안 움직였다. */
+    int markExpired(@Param("id") Long id);
 }

@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
@@ -30,6 +31,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
  * 인증 없는 공개 엔드포인트라 누구나 보낼 수 있고, 본문을 믿으면 무료 충전이 된다.
  */
 @SpringBootTest
+// 대사 배치가 테스트 중에 돌면 CONFIRMING 행을 만료시켜 비결정적이 된다
+@TestPropertySource(properties = "toss.reconcile.enabled=false")
 @DisplayName("토스 웹훅")
 class TossWebhookTest {
 

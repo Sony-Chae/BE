@@ -4,6 +4,8 @@ import com.sonchae.global.payload.code.error.ChargeErrorCode;
 import com.sonchae.global.payload.code.error.PaymentErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.payment.constants.ChargeStatus;
+import com.sonchae.payment.constants.PgStatus;
+import com.sonchae.payment.constants.ReconcileOutcome;
 import com.sonchae.payment.constants.WebhookResult;
 import com.sonchae.payment.controller.dto.request.ChargeConfirmRequest;
 import com.sonchae.payment.controller.dto.request.ChargeStartRequest;
@@ -140,7 +142,8 @@ public class ChargeService {
             throw new GeneralException(PaymentErrorCode._PG_UNAVAILABLE);
         }
 
-        processor.markFailed(row, e.error());
+        // 대사와 같은 문을 지난다 (사건 하나, 처리 한 곳)
+        processor.terminateCharge(row, e.error(), false);
         throw new ChargeDeclinedException(e.error());
     }
 
@@ -169,36 +172,89 @@ public class ChargeService {
             log.warn("모르는 거래의 웹훅 orderId={}", orderId);
             return WebhookResult.UNMATCHED;
         }
-        if (row.chargeStatus() == ChargeStatus.DONE) {
-            return WebhookResult.DUPLICATE;
-        }
-        if (row.pgPaymentKey() == null) {
+        if (row.pgPaymentKey() == null && row.chargeStatus() != ChargeStatus.DONE) {
             // 우리가 승인 요청을 보내지 않은 건이다. 웹훅만 보고 반영하지 않는다 —
             // 조회 수단(결제키)이 우리 것이 아니라 본문에서 온 값이 되기 때문이다.
             // 이 상태는 대사 배치가 전체 맥락을 보고 처리한다
             log.warn("승인 요청 전인 거래의 웹훅 orderId={} status={}", orderId, row.status());
             return WebhookResult.SKIPPED;
         }
+        return toWebhookResult(reconcile(row));
+    }
 
-        // 우리가 저장한 결제키로 조회한다 (본문의 결제키가 아니다)
+    /** 웹훅 로그에는 웹훅 관점의 결과를 적는다. 복구 자체는 대사와 같은 로직이다. */
+    private WebhookResult toWebhookResult(ReconcileOutcome outcome) {
+        return switch (outcome) {
+            case APPLIED -> WebhookResult.APPLIED;
+            case ALREADY -> WebhookResult.DUPLICATE;
+            case MISMATCH -> WebhookResult.UNMATCHED;
+            case ERROR -> WebhookResult.ERROR;
+            // 상태를 확정했지만 잔액에 반영한 것은 없다
+            case FAILED, EXPIRED, PENDING -> WebhookResult.SKIPPED;
+        };
+    }
+
+    /** 대사가 쓰는 조회. 소유권 검사가 없다 — 배치에는 사용자 컨텍스트가 없다. */
+    public java.util.Optional<ChargeRow> findChargeForReconcile(String pgOrderId) {
+        return processor.findChargeForSystem(pgOrderId);
+    }
+
+    /**
+     * 충전 한 건을 토스 기준으로 맞춘다. <b>웹훅과 대사 배치가 이것을 공유한다</b> —
+     * 조회로 토스 쪽 상태를 확인하고 우리를 그쪽에 맞추는 일이 양쪽 다 같고,
+     * 다른 것은 "누가 트리거하는가" 뿐이다 (push / pull).
+     *
+     * <p><b>우리가 저장한 결제키로만 조회한다.</b> 웹훅 본문의 값을 쓰면
+     * 남의 DONE 결제키와 자기 주문번호를 섞어 보내는 공격이 통한다.
+     * 조회 결과의 {@code orderId}·금액도 우리 거래와 대조한다.
+     */
+    public ReconcileOutcome reconcile(ChargeRow row) {
+        if (row.chargeStatus() == ChargeStatus.DONE || isClosed(row.status())) {
+            // findStale 은 REQUESTED·CONFIRMING 만 고르지만, 같은 건이 두 번 들어오거나
+            // 웹훅과 배치가 겹칠 수 있다. 종료된 건은 건드리지 않는다
+            return ReconcileOutcome.ALREADY;
+        }
+        if (row.pgPaymentKey() == null) {
+            // 물어볼 수단이 없다 (orderId 조회는 우리 키로 막혀 있다).
+            // confirm 을 보내지 않았다는 뜻이므로 승인도 없다 → 만료가 안전하다
+            processor.terminateCharge(row, null, true);
+            log.info("승인 요청 전 충전을 만료 처리했다 orderId={}", row.pgOrderId());
+            return ReconcileOutcome.EXPIRED;
+        }
+
         TossPaymentResponse verified = tossClient.findByPaymentKey(row.pgPaymentKey()).orElse(null);
         if (verified == null) {
-            log.error("웹훅 검증 조회에서 거래를 찾지 못했다 orderId={}", orderId);
-            return WebhookResult.ERROR;
+            // 토스가 그 결제를 모른다 → 우리만 들고 있는 거래다
+            processor.terminateCharge(row, null, true);
+            log.warn("토스가 모르는 충전을 만료 처리했다 orderId={}", row.pgOrderId());
+            return ReconcileOutcome.EXPIRED;
         }
-        if (!orderId.equals(verified.orderId())
+        if (!row.pgOrderId().equals(verified.orderId())
                 || !Integer.valueOf(row.amount()).equals(verified.totalAmount())) {
-            log.error("웹훅 검증 불일치 orderId={} 조회orderId={} 저장금액={} 조회금액={}",
-                    orderId, verified.orderId(), row.amount(), verified.totalAmount());
-            return WebhookResult.UNMATCHED;
-        }
-        if (!verified.isDone()) {
-            // 아직 승인 전이다 (IN_PROGRESS 등). 정상이고 반영할 것이 없다
-            return WebhookResult.SKIPPED;
+            // 상태를 바꾸지 않는다 — 데이터가 깨졌거나 위조다. 사람이 봐야 한다
+            log.error("충전 대사 불일치 orderId={} 조회orderId={} 저장금액={} 조회금액={}",
+                    row.pgOrderId(), verified.orderId(), row.amount(), verified.totalAmount());
+            return ReconcileOutcome.MISMATCH;
         }
 
-        processor.apply(row, verified);
-        log.info("웹훅으로 충전을 반영했다 orderId={} amount={}", orderId, row.amount());
-        return WebhookResult.APPLIED;
+        if (verified.isDone()) {
+            processor.apply(row, verified);
+            log.info("충전을 복구했다 orderId={} amount={}", row.pgOrderId(), row.amount());
+            return ReconcileOutcome.APPLIED;
+        }
+        if (verified.isInProgress()) {
+            // 사용자가 인증했지만 승인 전이다. 아직 확정하지 않는다
+            return ReconcileOutcome.PENDING;
+        }
+
+        // ABORTED · EXPIRED · CANCELED — 돈이 움직이지 않았다
+        processor.terminateCharge(row, verified.failure(), "EXPIRED".equals(verified.status()));
+        log.info("충전을 실패로 확정했다 orderId={} status={}", row.pgOrderId(), verified.status());
+        return "EXPIRED".equals(verified.status()) ? ReconcileOutcome.EXPIRED : ReconcileOutcome.FAILED;
+    }
+
+    /** 더 진행할 수 없는 상태. 대사가 손대면 안 된다. */
+    private static boolean isClosed(PgStatus status) {
+        return status != PgStatus.REQUESTED && status != PgStatus.CONFIRMING;
     }
 }

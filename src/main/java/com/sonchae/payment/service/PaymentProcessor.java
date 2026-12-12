@@ -169,21 +169,55 @@ public class PaymentProcessor {
         orderPaymentMapper.updatePaid(row.paymentId());
     }
 
+
+    /** 소유권 검사가 없다. 웹훅·대사에서만 쓴다. */
+    @Transactional(readOnly = true)
+    public Optional<PgPaymentRow> findPgPaymentForSystem(Long pgTransactionId) {
+        return orderPaymentMapper.findPgPaymentByPgTransactionId(pgTransactionId);
+    }
+
     /**
-     * TX — 확정 실패. <b>점유한 재고를 해제한다</b>.
-     * 재시도 불가 응답(4xx)일 때만 호출한다 — 결과를 모르는 실패를 여기로 보내면
-     * 승인된 돈이 있는데 재고를 풀어버린다.
+     * TX — <b>terminate: 승인 전에 거래를 끝낸다</b> + 점유 해제.
+     *
+     * <p>돈이 움직이지 않았으므로 되돌릴 돈이 없다. 점유한 재고만 푼다.
+     * 승인 후 취소는 {@code cancel} 쪽이고({@code OrderCancelService}) 그쪽은
+     * 잔액을 복구하며 원장에 REFUND 를 남긴다.
+     *
+     * <pre>
+     * terminate   승인 전 종료   자원만 푼다. 원장에 안 쓴다     FAILED · EXPIRED
+     * cancel      승인 후 취소   환불 + 자원 복구               CANCELED
+     * </pre>
+     *
+     * <p>이게 바로결제에만 있는 단계다. 충전은 되돌릴 자원이 없지만,
+     * 바로결제는 재고를 묶어둔 상태라 풀어주지 않으면 <b>다른 사용자가 그 상품을 못 산다.</b>
+     *
+     * <p>호출 조건이 엄격하다 — <b>승인이 없었다는 것이 확정된 뒤에만</b> 부른다.
+     * 결과를 모르는 상태에서 풀면 승인된 주문의 재고가 다른 사람에게 팔린다 (이중 판매).
+     *
+     * <p><b>결제 실패라는 사건의 유일한 처리 지점이다.</b> confirm 4xx 거절·대사 확정·
+     * (앞으로) 바로결제 웹훅이 모두 여기로 온다. 트리거마다 따로 쓰면 가드가 빠진다 —
+     * 실제로 전에는 confirm 경로가 적용 행 수를 보지 않아 재고를 무조건 풀었다.
+     *
+     * @param expired true 면 {@code EXPIRED}, false 면 {@code FAILED}
+     * @return 이 호출이 전이를 맡았는가. false 면 이미 확정된 건이라 아무것도 하지 않았다
      */
     @Transactional(timeout = TX_TIMEOUT_SECONDS)
-    public void failPgPayment(PgPaymentRow row, TossError error) {
-        pgTransactionMapper.markFailed(row.pgTransactionId(),
-                error == null ? null : error.code(),
-                error == null ? null : error.message());
-        orderPaymentMapper.updateFailed(row.paymentId(),
-                error == null ? null : error.code());
+    public boolean terminatePgPayment(PgPaymentRow row, TossError error, boolean expired) {
+        // 상태 전이를 먼저 잠근다. 0 행이면 이미 확정된 건이므로 재고를 풀지 않는다 —
+        // 해제는 무조건 '+' 라서 가드가 없으면 부를 때마다 재고가 생긴다
+        int applied = expired
+                ? pgTransactionMapper.markExpired(row.pgTransactionId())
+                : pgTransactionMapper.markFailed(row.pgTransactionId(),
+                        error == null ? null : error.code(),
+                        error == null ? null : error.message());
+        if (applied == 0) {
+            return false;
+        }
+        orderPaymentMapper.updateFailed(row.paymentId(), error == null ? null : error.code());
 
         for (OrderItemRow item : orderService.getItems(row.orderId())) {
             stockService.releaseForOrder(item.productId(), item.quantity(), row.orderId());
         }
+        return true;
     }
 }

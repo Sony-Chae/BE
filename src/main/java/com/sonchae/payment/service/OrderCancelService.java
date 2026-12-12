@@ -35,6 +35,22 @@ import org.springframework.transaction.annotation.Transactional;
  * 조율자를 {@code OrderService} 에 넣으면 {@code order → payment} 의존이 생겨
  * 기존 {@code payment → order} 와 순환이 되고 Spring 이 기동을 거부한다.
  *
+ * <p><b>cancel 과 terminate 의 경계</b> — 갈리는 기준은 "돈이 움직였나" 이고,
+ * 그게 되돌릴 대상을 정한다.
+ *
+ * <pre>
+ * cancel      승인 후 취소   돈이 움직였다    →  환불 + 자원 복구   원장에 REFUND   CANCELED
+ * terminate   승인 전 종료   돈이 안 움직였다  →  자원만 푼다       원장에 안 쓴다   FAILED · EXPIRED
+ * </pre>
+ *
+ * terminate 는 {@code ChargeProcessor.terminateCharge} ·
+ * {@code PaymentProcessor.terminatePgPayment} 가 담당한다.
+ *
+ * <p><b>미해결</b> — 결제 전 취소({@code cancelBeforePayment})가 진행 중인 PG 거래를 보지 않는다.
+ * 취소와 승인이 동시에 성립할 수 있고, 그러면 토스는 승인했는데 주문이 CANCELED 여서
+ * 어느 상태로도 끝낼 수 없는 거래가 남는다. {@code terminate} 를 조건부로 불러
+ * 둘 중 하나만 이기게 해야 한다 (다음 작업).
+ *
  * <p><b>토스 환불은 경계가 달라진다</b> (미설계) — 외부 취소 호출을 트랜잭션 밖으로 빼야 하고
  * {@code pg_transaction.status} 에 "취소 요청 중" 상태가 필요해진다. 2-c 단계에서 정한다.
  */

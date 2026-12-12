@@ -5,6 +5,8 @@ import com.sonchae.global.payload.code.error.PaymentErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.payment.constants.PaymentMethod;
 import com.sonchae.payment.constants.PaymentStatus;
+import com.sonchae.payment.constants.PgStatus;
+import com.sonchae.payment.constants.ReconcileOutcome;
 import com.sonchae.payment.controller.dto.request.ChargeConfirmRequest;
 import com.sonchae.payment.controller.dto.request.PaymentRequest;
 import com.sonchae.payment.domain.PgTransaction;
@@ -172,8 +174,69 @@ public class PaymentService {
             throw new GeneralException(PaymentErrorCode._PG_UNAVAILABLE);
         }
 
-        // 확정 실패다. 돈이 안 움직였으니 점유를 풀어준다
-        processor.failPgPayment(row, e.error());
+        // 확정 실패다. 돈이 안 움직였으니 점유를 풀어준다 —
+        // 대사와 같은 문을 지난다 (사건 하나, 처리 한 곳)
+        processor.terminatePgPayment(row, e.error(), false);
         throw new ChargeDeclinedException(e.error());
+    }
+
+    /** 대사가 쓰는 조회. 소유권 검사가 없다 — 배치에는 사용자 컨텍스트가 없다. */
+    public java.util.Optional<PgPaymentRow> findPgPaymentForReconcile(Long pgTransactionId) {
+        return processor.findPgPaymentForSystem(pgTransactionId);
+    }
+
+    /**
+     * 바로결제 한 건을 토스 기준으로 맞춘다. 충전의 {@code reconcile} 과 흐름이 같고
+     * <b>실패·만료에서 점유한 재고를 해제하는 것</b>만 다르다.
+     *
+     * <p>해제 조건이 엄격하다 — <b>승인이 없었다는 것이 확정된 뒤에만</b> 푼다.
+     * {@code IN_PROGRESS} 처럼 아직 모르는 상태에서는 점유를 유지한다.
+     */
+    public ReconcileOutcome reconcilePg(PgPaymentRow row) {
+        if (row.paymentStatus() == PaymentStatus.PAID || isClosed(row.pgStatus())) {
+            // 종료된 건은 건드리지 않는다 — 재고 해제가 무조건 '+' 라서 두 번 풀면 재고가 생긴다
+            return ReconcileOutcome.ALREADY;
+        }
+        if (row.pgPaymentKey() == null) {
+            // confirm 을 보내지 않았다 → 승인이 없다 → 점유를 풀어도 안전하다
+            processor.terminatePgPayment(row, null, true);
+            log.info("승인 요청 전 결제를 만료하고 점유를 풀었다 orderId={}", row.orderId());
+            return ReconcileOutcome.EXPIRED;
+        }
+
+        TossPaymentResponse verified = tossClient.findByPaymentKey(row.pgPaymentKey()).orElse(null);
+        if (verified == null) {
+            processor.terminatePgPayment(row, null, true);
+            log.warn("토스가 모르는 결제를 만료하고 점유를 풀었다 orderId={}", row.orderId());
+            return ReconcileOutcome.EXPIRED;
+        }
+        if (!row.pgOrderId().equals(verified.orderId())
+                || !Integer.valueOf(row.amount()).equals(verified.totalAmount())) {
+            // 점유를 풀지 않는다 — 데이터가 깨졌거나 위조다. 사람이 봐야 한다
+            log.error("결제 대사 불일치 orderId={} 조회orderId={} 저장금액={} 조회금액={}",
+                    row.orderId(), verified.orderId(), row.amount(), verified.totalAmount());
+            return ReconcileOutcome.MISMATCH;
+        }
+
+        if (verified.isDone()) {
+            // 점유한 재고가 그대로 판매로 확정된다
+            processor.applyPgPayment(row, verified);
+            log.info("결제를 복구했다 orderId={} amount={}", row.orderId(), row.amount());
+            return ReconcileOutcome.APPLIED;
+        }
+        if (verified.isInProgress()) {
+            // 승인될 수 있다. 점유를 유지한다
+            return ReconcileOutcome.PENDING;
+        }
+
+        processor.terminatePgPayment(row, verified.failure(), "EXPIRED".equals(verified.status()));
+        log.info("결제를 실패로 확정하고 점유를 풀었다 orderId={} status={}",
+                row.orderId(), verified.status());
+        return "EXPIRED".equals(verified.status()) ? ReconcileOutcome.EXPIRED : ReconcileOutcome.FAILED;
+    }
+
+    /** 더 진행할 수 없는 상태. 대사가 손대면 안 된다. */
+    private static boolean isClosed(PgStatus status) {
+        return status != PgStatus.REQUESTED && status != PgStatus.CONFIRMING;
     }
 }

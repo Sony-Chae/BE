@@ -105,22 +105,45 @@ public class ChargeProcessor {
         return walletService.creditForCharge(row.userId(), row.amount(), row.chargeId());
     }
 
-    /**
-     * 확정 실패 기록. <b>재시도 불가 응답(4xx)일 때만 호출한다.</b>
-     * 결과를 모르는 실패(5xx·타임아웃)를 여기로 보내면 대사 대상에서 빠져
-     * 토스가 승인한 돈이 영구히 사라진다.
-     */
-    @Transactional(timeout = TX_TIMEOUT_SECONDS)
-    public void markFailed(ChargeRow row, TossError error) {
-        pgTransactionMapper.markFailed(row.pgTransactionId(),
-                error == null ? null : error.code(),
-                error == null ? null : error.message());
-        walletChargeMapper.markFailed(row.chargeId());
-    }
 
     /** 이미 반영된 충전의 현재 잔액. 멱등 응답에 쓴다. */
     @Transactional(readOnly = true)
     public int currentBalance(Long userId) {
         return walletService.getWallet(userId).balance();
+    }
+
+    /**
+     * 확정 실패·만료 처리. 충전은 되돌릴 자원이 없다 (잔액에 반영된 적이 없다).
+     *
+     * <p><b>terminate — 승인 전에 거래를 끝낸다.</b> 돈이 움직이지 않았으므로 되돌릴 돈이 없고,
+     * 원장에 아무것도 쓰지 않는다. 승인 후 취소는 {@code cancel} 쪽이고
+     * 그쪽은 돈을 돌려주며 원장에 REFUND 를 남긴다 ({@code OrderCancelService}).
+     *
+     * <pre>
+     * terminate   승인 전 종료   돈이 안 움직였다  →  자원만 푼다. 원장에 안 쓴다
+     * cancel      승인 후 취소   돈이 움직였다    →  환불 + 자원 복구. 원장에 REFUND
+     * </pre>
+     *
+     * <p><b>충전 실패라는 사건의 유일한 처리 지점이다.</b> confirm 4xx 거절·대사 확정·
+     * 웹훅이 모두 여기로 온다.
+     *
+     * <p>재시도 불가 응답(4xx)이거나 토스가 확정해준 뒤에만 부른다 —
+     * 결과를 모르는 실패(5xx·타임아웃)를 여기로 보내면 대사 대상에서 빠진다.
+     *
+     * @param expired true 면 {@code EXPIRED}, false 면 {@code FAILED}
+     * @return 이 호출이 전이를 맡았는가
+     */
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
+    public boolean terminateCharge(ChargeRow row, TossError error, boolean expired) {
+        int applied = expired
+                ? pgTransactionMapper.markExpired(row.pgTransactionId())
+                : pgTransactionMapper.markFailed(row.pgTransactionId(),
+                        error == null ? null : error.code(),
+                        error == null ? null : error.message());
+        if (applied == 0) {
+            return false;
+        }
+        walletChargeMapper.markFailed(row.chargeId());
+        return true;
     }
 }

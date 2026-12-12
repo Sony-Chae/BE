@@ -69,4 +69,19 @@
         ORDER BY p.id DESC
         LIMIT 1
     </select>
+
+    <!-- 시스템 전용. orders 조인이 없다 — 웹훅·대사에는 사용자 컨텍스트가 없다 -->
+    <select id="findPgPaymentByPgTransactionId" resultType="com.sonchae.payment.mapper.dto.PgPaymentRow">
+        SELECT p.id          AS payment_id,
+               p.order_id    AS order_id,
+               t.id          AS pg_transaction_id,
+               t.pg_order_id AS pg_order_id,
+               t.pg_payment_key,
+               p.amount      AS amount,
+               t.status      AS pg_status,
+               p.status      AS payment_status
+        FROM order_payment p
+                 JOIN pg_transaction t ON t.id = p.pg_transaction_id
+        WHERE p.pg_transaction_id = #{pgTransactionId}
+    </select>
 </mapper>

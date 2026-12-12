@@ -35,4 +35,10 @@ public interface OrderPaymentMapper {
      */
     Optional<PgPaymentRow> findPgPaymentByOrderId(@Param("orderId") Long orderId,
                                                   @Param("userId") Long userId);
+
+    /**
+     * <b>소유권 검사가 없다. 시스템 경로에서만 쓴다</b> (웹훅·대사).
+     * 사용자 요청 경로에서는 {@link #findPgPaymentByOrderId} 를 써야 한다.
+     */
+    Optional<PgPaymentRow> findPgPaymentByPgTransactionId(@Param("pgTransactionId") Long pgTransactionId);
 }
