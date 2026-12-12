@@ -77,4 +77,12 @@ public interface PgTransactionMapper {
 
     /** 결제창을 안 띄웠거나 confirm 을 안 보낸 거래. 승인이 없으므로 돈이 안 움직였다. */
     int markExpired(@Param("id") Long id);
+
+    /**
+     * 사용자 취소용. <b>{@code REQUESTED} 만</b> 끝낸다 —
+     * {@code CONFIRMING} 은 이미 토스에 보냈을 수 있어 취소가 끝내면 이중 판매가 된다.
+     *
+     * @return 적용 행 수. 0 이면 confirm 이 먼저 처리권을 잡았다 → 취소를 거절해야 한다
+     */
+    int markExpiredBeforeConfirm(@Param("id") Long id);
 }

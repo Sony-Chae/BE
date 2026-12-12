@@ -84,4 +84,22 @@
                  JOIN pg_transaction t ON t.id = p.pg_transaction_id
         WHERE p.pg_transaction_id = #{pgTransactionId}
     </select>
+
+    <!-- 진행 중(REQUESTED·CONFIRMING)인 것만. 끝난 시도는 끝낼 것이 없다 -->
+    <select id="findInFlightPgPaymentsByOrderId" resultType="com.sonchae.payment.mapper.dto.PgPaymentRow">
+        SELECT p.id          AS payment_id,
+               p.order_id    AS order_id,
+               t.id          AS pg_transaction_id,
+               t.pg_order_id AS pg_order_id,
+               t.pg_payment_key,
+               p.amount      AS amount,
+               t.status      AS pg_status,
+               p.status      AS payment_status
+        FROM order_payment p
+                 JOIN pg_transaction t ON t.id = p.pg_transaction_id
+        WHERE p.order_id = #{orderId}
+          AND p.method = 'TOSS'
+          AND t.status IN ('REQUESTED', 'CONFIRMING')
+        ORDER BY p.id
+    </select>
 </mapper>

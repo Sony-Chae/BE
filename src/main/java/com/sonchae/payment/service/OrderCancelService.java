@@ -11,9 +11,11 @@ import com.sonchae.payment.constants.PaymentMethod;
 import com.sonchae.payment.controller.dto.response.OrderCancelResponse;
 import com.sonchae.payment.mapper.OrderPaymentMapper;
 import com.sonchae.payment.mapper.dto.OrderPaymentRow;
+import com.sonchae.payment.mapper.dto.PgPaymentRow;
 import com.sonchae.stock.service.StockService;
 import com.sonchae.wallet.service.WalletService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,19 +48,20 @@ import org.springframework.transaction.annotation.Transactional;
  * terminate 는 {@code ChargeProcessor.terminateCharge} ·
  * {@code PaymentProcessor.terminatePgPayment} 가 담당한다.
  *
- * <p><b>미해결</b> — 결제 전 취소({@code cancelBeforePayment})가 진행 중인 PG 거래를 보지 않는다.
- * 취소와 승인이 동시에 성립할 수 있고, 그러면 토스는 승인했는데 주문이 CANCELED 여서
- * 어느 상태로도 끝낼 수 없는 거래가 남는다. {@code terminate} 를 조건부로 불러
- * 둘 중 하나만 이기게 해야 한다 (다음 작업).
+ * <p><b>취소와 승인은 동시에 성공할 수 없다</b> — 결제 전 취소가 진행 중인 PG 거래를
+ * 조건부로 끝내고 적용 행 수로 판정한다. 막지 않으면 토스는 승인했는데 주문이 CANCELED 여서
+ * 어느 상태로도 끝낼 수 없는 거래가 남는다 (돈을 받고 주문이 없다).
  *
  * <p><b>토스 환불은 경계가 달라진다</b> (미설계) — 외부 취소 호출을 트랜잭션 밖으로 빼야 하고
  * {@code pg_transaction.status} 에 "취소 요청 중" 상태가 필요해진다. 2-c 단계에서 정한다.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OrderCancelService {
 
     private final OrderService orderService;
+    private final PaymentProcessor paymentProcessor;
     private final OrderPaymentMapper orderPaymentMapper;
     private final WalletService walletService;
     private final StockService stockService;
@@ -82,8 +85,34 @@ public class OrderCancelService {
      * 만료된 주문서(PENDING 이지만 expires_at 지남)도 허용한다 — 목록에서 치우는 행위다.
      */
     private OrderCancelResponse cancelBeforePayment(Long userId, Long orderId) {
+        terminateInFlightPgPayments(orderId);
         orderService.markCanceledFromPending(userId, orderId);
         return OrderCancelResponse.withoutRefund(orderId);
+    }
+
+    /**
+     * 진행 중인 외부 결제를 모두 끝내고 점유한 재고를 푼다.
+     *
+     * <p><b>목록인 이유</b>: 결제 시작은 주문이 PENDING 인 동안 여러 번 가능하다.
+     * 사용자가 결제 버튼을 두 번 누르면 거래가 둘 생기고 재고도 두 번 점유된다.
+     * 최근 한 건만 끝내면 나머지 점유가 남는다.
+     *
+     * <p><b>하나라도 처리권을 못 잡으면 전체를 되돌린다.</b> 취소는 한 트랜잭션이라
+     * 예외 하나로 앞서 푼 재고까지 롤백된다 — 재고가 절반만 풀린 채 주문이 안 취소된
+     * 상태를 만들지 않는다.
+     *
+     * <p>잔액 결제만 쓰는 주문은 목록이 비어 있어 아무 일도 하지 않는다.
+     */
+    private void terminateInFlightPgPayments(Long orderId) {
+        for (PgPaymentRow payment : paymentProcessor.findInFlightPgPayments(orderId)) {
+            if (!paymentProcessor.terminateBeforeConfirm(payment)) {
+                // confirm 이 먼저 처리권을 잡았다 — 토스에 이미 보냈을 수 있다.
+                // 승인 결과를 기다려야 하고, PAID 가 되면 그때 환불로 취소한다
+                log.info("결제 승인이 진행 중이라 취소를 거절한다 orderId={} paymentId={}",
+                        orderId, payment.paymentId());
+                throw new GeneralException(OrderErrorCode._ORDER_PAYMENT_IN_PROGRESS);
+            }
+        }
     }
 
     /**

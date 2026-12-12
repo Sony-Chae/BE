@@ -170,6 +170,15 @@ public class PaymentProcessor {
     }
 
 
+    /**
+     * 진행 중인 외부 결제 전체. 승인 전 취소가 이것들을 모두 끝내야 한다.
+     * 호출부가 주문 소유권을 이미 확인한 뒤에 쓴다.
+     */
+    @Transactional(readOnly = true)
+    public List<PgPaymentRow> findInFlightPgPayments(Long orderId) {
+        return orderPaymentMapper.findInFlightPgPaymentsByOrderId(orderId);
+    }
+
     /** 소유권 검사가 없다. 웹훅·대사에서만 쓴다. */
     @Transactional(readOnly = true)
     public Optional<PgPaymentRow> findPgPaymentForSystem(Long pgTransactionId) {
@@ -213,11 +222,35 @@ public class PaymentProcessor {
         if (applied == 0) {
             return false;
         }
+        releaseAfterTermination(row, error);
+        return true;
+    }
+
+    /**
+     * TX — <b>사용자 취소로 끝낸다.</b> {@code REQUESTED} 인 거래만 대상이다.
+     *
+     * <p>{@code CONFIRMING} 을 건드리지 않는 이유: confirm 이 이미 토스에 보냈을 수 있고,
+     * 그 승인 응답이 {@code markApproved} 로 상태를 덮어쓴다. 그러면 재고는 풀렸는데
+     * 주문이 PAID 가 되어 <b>같은 재고가 두 번 팔린다.</b>
+     * 돈이 움직였는지 아는 쪽(confirm·대사)이 끝내야 한다.
+     *
+     * @return 처리권을 잡았는가. false 면 confirm 이 먼저 잡았다 → 취소를 거절해야 한다
+     */
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
+    public boolean terminateBeforeConfirm(PgPaymentRow row) {
+        if (pgTransactionMapper.markExpiredBeforeConfirm(row.pgTransactionId()) == 0) {
+            return false;
+        }
+        releaseAfterTermination(row, null);
+        return true;
+    }
+
+    /** 종료 뒤처리 — 진입점이 둘이라도 자원을 되돌리는 코드는 한 곳이다. */
+    private void releaseAfterTermination(PgPaymentRow row, TossError error) {
         orderPaymentMapper.updateFailed(row.paymentId(), error == null ? null : error.code());
 
         for (OrderItemRow item : orderService.getItems(row.orderId())) {
             stockService.releaseForOrder(item.productId(), item.quantity(), row.orderId());
         }
-        return true;
     }
 }

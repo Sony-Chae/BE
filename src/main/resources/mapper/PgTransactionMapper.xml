@@ -102,6 +102,20 @@
         LIMIT #{limit}
     </select>
 
+    <!--
+      사용자 취소용. REQUESTED 만 끝낸다 — confirm 이 claim 해서 CONFIRMING 이 됐으면
+      이미 토스에 보냈을 수 있고, 그걸 취소가 끝내면 승인 응답이 EXPIRED 를 APPROVED 로
+      덮어써서 재고는 풀렸는데 주문이 PAID 가 된다 (이중 판매).
+      CONFIRMING 은 돈이 움직였는지 아는 쪽(confirm·대사)이 끝낸다.
+    -->
+    <update id="markExpiredBeforeConfirm">
+        UPDATE pg_transaction
+        SET status         = 'EXPIRED',
+            last_synced_at = NOW(6)
+        WHERE id = #{id}
+          AND status = 'REQUESTED'
+    </update>
+
     <update id="markExpired">
         UPDATE pg_transaction
         SET status         = 'EXPIRED',
