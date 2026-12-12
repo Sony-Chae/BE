@@ -361,4 +361,165 @@ class TossReconcilerTest {
         return jdbc.queryForObject("SELECT status FROM pg_transaction WHERE pg_order_id = ?",
                 String.class, pgOrderId);
     }
+
+    @Nested
+    @DisplayName("취소 — 방향이 반대다. 돈이 나갔는지를 본다")
+    class PgCancel {
+
+        private Long orderId;
+        private Long productId;
+        private int amount;
+
+        /** 승인까지 끝낸 뒤 취소 처리권만 잡은 상태 — 외부 응답을 못 들은 거래다 */
+        @BeforeEach
+        void approveAndClaimCancel() {
+            productId = jdbc.queryForObject(
+                    "SELECT p.id FROM product p JOIN stock s ON s.product_id = p.id ORDER BY p.id LIMIT 1",
+                    Long.class);
+            jdbc.update("UPDATE stock SET quantity = ? WHERE product_id = ?", INITIAL_STOCK, productId);
+            orderId = orderService.create(userId,
+                    new OrderCreateRequest(List.of(new OrderItemRequest(productId, 1)))).orderId();
+            amount = jdbc.queryForObject("SELECT total_amount FROM orders WHERE id = ?",
+                    Integer.class, orderId);
+            paymentService.pay(userId, orderId, new PaymentRequest(PaymentMethod.TOSS, null));
+            given(tossClient.confirm(anyString(), anyString(), anyInt()))
+                    .willReturn(done(pgOrderId(), amount));
+            paymentService.confirmPg(userId, orderId, new ChargeConfirmRequest(paymentKey, amount));
+
+            var row = paymentService.findPgPaymentForReconcile(pgTransactionId()).orElseThrow();
+            assertThat(processor.claimCanceling(row)).isTrue();
+            assertThat(pgStatus()).isEqualTo("CANCELING");
+        }
+
+        @Test
+        @DisplayName("토스가 CANCELED 면 취소를 마무리한다 — 주문 취소 + 재고 복구")
+        void 취소를_놓친_건() {
+            given(tossClient.findByPaymentKey(paymentKey))
+                    .willReturn(Optional.of(canceled(pgOrderId())));
+
+            assertThat(reconcilePg()).isEqualTo(ReconcileOutcome.APPLIED);
+            assertThat(pgStatus()).isEqualTo("CANCELED");
+            assertThat(orderStatus()).isEqualTo("CANCELED");
+            assertThat(stockQuantity()).isEqualTo(INITIAL_STOCK);
+            assertThat(canceledCount()).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("토스가 아직 DONE 이면 승인으로 되돌린다 — 취소가 반영되지 않은 것이 확정이다")
+        void 취소가_반영되지_않은_건() {
+            given(tossClient.findByPaymentKey(paymentKey))
+                    .willReturn(Optional.of(done(pgOrderId(), amount)));
+
+            assertThat(reconcilePg()).isEqualTo(ReconcileOutcome.FAILED);
+            assertThat(pgStatus()).isEqualTo("APPROVED");       // CANCELING 에 갇히지 않는다
+            assertThat(orderStatus()).isEqualTo("PAID");
+            assertThat(stockQuantity()).isEqualTo(INITIAL_STOCK - 1);
+            assertThat(canceledCount()).isZero();
+        }
+
+        @Test
+        @DisplayName("세 번 돌려도 재고가 한 번만 복구된다")
+        void 멱등() {
+            given(tossClient.findByPaymentKey(paymentKey))
+                    .willReturn(Optional.of(canceled(pgOrderId())));
+
+            assertThat(reconcilePg()).isEqualTo(ReconcileOutcome.APPLIED);
+            reconcilePg();
+            reconcilePg();
+
+            assertThat(stockQuantity()).isEqualTo(INITIAL_STOCK);
+            assertThat(canceledCount()).isEqualTo(1);
+            assertThat(historyNetDelta()).isZero();             // 점유 -1 + 복구 +1
+        }
+
+        @Test
+        @DisplayName("토스가 모르는 결제면 손대지 않는다 — 되돌리지도 확정하지도 않는다")
+        void 조회_불가는_보류() {
+            given(tossClient.findByPaymentKey(paymentKey)).willReturn(Optional.empty());
+
+            assertThat(reconcilePg()).isEqualTo(ReconcileOutcome.MISMATCH);
+            assertThat(pgStatus()).isEqualTo("CANCELING");
+            assertThat(orderStatus()).isEqualTo("PAID");
+            assertThat(stockQuantity()).isEqualTo(INITIAL_STOCK - 1);
+        }
+
+        @Test
+        @DisplayName("applyPgCancel 을 직접 두 번 불러도 재고는 한 번만 복구된다 — 적용 행 수가 막는다")
+        void 확정이_멱등하다() {
+            // reconcilePg 의 상태 가드를 건너뛰고 아래 층만 검증한다.
+            // 위에서 걸러지면 아래 가드가 일하는지 결과만 보고는 알 수 없다
+            var row = paymentService.findPgPaymentForReconcile(pgTransactionId()).orElseThrow();
+
+            assertThat(processor.applyPgCancel(row, "CANCELED")).isTrue();
+            assertThat(processor.applyPgCancel(row, "CANCELED")).isFalse();
+            assertThat(processor.applyPgCancel(row, "CANCELED")).isFalse();
+
+            assertThat(stockQuantity()).isEqualTo(INITIAL_STOCK);
+            assertThat(canceledCount()).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("확정된 취소는 승인으로 되돌아가지 않는다 — 늦게 도착한 거절 응답을 막는다")
+        void 확정_후에는_원복되지_않는다() {
+            var row = paymentService.findPgPaymentForReconcile(pgTransactionId()).orElseThrow();
+            assertThat(processor.applyPgCancel(row, "CANCELED")).isTrue();   // 대사가 먼저 확정했다
+
+            // 그 뒤에 사용자 요청이 토스에서 403 을 받고 돌아왔다
+            assertThat(processor.abandonCancel(row, null)).isFalse();
+
+            assertThat(pgStatus()).isEqualTo("CANCELED");
+            assertThat(orderStatus()).isEqualTo("CANCELED");
+        }
+
+        private TossPaymentResponse canceled(String pgOrderId) {
+            return new TossPaymentResponse(paymentKey, pgOrderId, "CANCELED", amount, 0, "KRW",
+                    OffsetDateTime.parse("2026-12-11T21:00:00+09:00"), "카드", null, "{}");
+        }
+
+        private ReconcileOutcome reconcilePg() {
+            return paymentService.findPgPaymentForReconcile(pgTransactionId())
+                    .map(paymentService::reconcilePg).orElseThrow();
+        }
+
+        private Long pgTransactionId() {
+            return jdbc.queryForObject("""
+                    SELECT t.id FROM pg_transaction t
+                      JOIN order_payment p ON p.pg_transaction_id = t.id
+                     WHERE p.order_id = ? ORDER BY p.id DESC LIMIT 1""", Long.class, orderId);
+        }
+
+        private String pgOrderId() {
+            return jdbc.queryForObject("""
+                    SELECT t.pg_order_id FROM pg_transaction t
+                      JOIN order_payment p ON p.pg_transaction_id = t.id
+                     WHERE p.order_id = ? ORDER BY p.id DESC LIMIT 1""", String.class, orderId);
+        }
+
+        private String pgStatus() {
+            return jdbc.queryForObject("""
+                    SELECT t.status FROM pg_transaction t
+                      JOIN order_payment p ON p.pg_transaction_id = t.id
+                     WHERE p.order_id = ? ORDER BY p.id DESC LIMIT 1""", String.class, orderId);
+        }
+
+        private String orderStatus() {
+            return jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId);
+        }
+
+        private int stockQuantity() {
+            return jdbc.queryForObject("SELECT quantity FROM stock WHERE product_id = ?",
+                    Integer.class, productId);
+        }
+
+        private int canceledCount() {
+            return jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM stock_history WHERE ref_id = ? AND reason = 'ORDER_CANCELED'",
+                    Integer.class, orderId);
+        }
+
+        private int historyNetDelta() {
+            return jdbc.queryForObject("SELECT COALESCE(SUM(delta),0) FROM stock_history WHERE ref_id = ?",
+                    Integer.class, orderId);
+        }
+    }
 }

@@ -39,6 +39,9 @@ public class PaymentService {
     /** 토스가 "이미 처리된 결제" 라고 답하는 코드. <b>실패가 아니라 "이미 승인됐다" 는 뜻이다</b> */
     private static final String ALREADY_PROCESSED = "ALREADY_PROCESSED_PAYMENT";
 
+    /** 토스가 말하는 "취소됨". 우리 {@code PgStatus.CANCELED} 와 값이 같지만 출처가 다르다 */
+    private static final String CANCELED = "CANCELED";
+
     /** 시크릿 키가 틀렸다. 사용자 잘못이 아니라 우리 설정 오류다 */
     private static final int UNAUTHORIZED = 401;
 
@@ -193,6 +196,11 @@ public class PaymentService {
      * {@code IN_PROGRESS} 처럼 아직 모르는 상태에서는 점유를 유지한다.
      */
     public ReconcileOutcome reconcilePg(PgPaymentRow row) {
+        if (row.pgStatus() == PgStatus.CANCELING) {
+            // 취소를 보냈고 결과를 못 들었다. paymentStatus 는 아직 PAID 라서
+            // 아래 조기 반환에 걸린다 — 반드시 먼저 갈라야 한다
+            return reconcileCancel(row);
+        }
         if (row.paymentStatus() == PaymentStatus.PAID || isClosed(row.pgStatus())) {
             // 종료된 건은 건드리지 않는다 — 재고 해제가 무조건 '+' 라서 두 번 풀면 재고가 생긴다
             return ReconcileOutcome.ALREADY;
@@ -235,8 +243,45 @@ public class PaymentService {
         return "EXPIRED".equals(verified.status()) ? ReconcileOutcome.EXPIRED : ReconcileOutcome.FAILED;
     }
 
-    /** 더 진행할 수 없는 상태. 대사가 손대면 안 된다. */
+    /**
+     * 취소 결과를 토스에 물어 확정한다. <b>승인 대사와 방향이 반대다</b> —
+     * 승인 대사는 "돈이 들어왔나" 를 보고, 이쪽은 "돈이 나갔나" 를 본다.
+     *
+     * <pre>
+     * CANCELED     취소됐다       → 주문 취소 + 재고 복구를 마무리한다
+     * DONE         안 됐다        → 승인 상태로 되돌린다. 사용자가 다시 시도할 수 있다
+     * 조회 불가     판단 못 한다   → 손대지 않는다. 사람이 봐야 한다
+     * </pre>
+     *
+     * <p>{@code DONE} 을 보고 되돌리는 것이 안전한 이유: 조회는 토스의 현재 상태이고,
+     * 그게 {@code DONE} 이면 취소가 반영되지 않은 것이 확정이다.
+     */
+    private ReconcileOutcome reconcileCancel(PgPaymentRow row) {
+        TossPaymentResponse verified = tossClient.findByPaymentKey(row.pgPaymentKey()).orElse(null);
+        if (verified == null) {
+            // 승인됐던 결제를 토스가 모른다 — 데이터가 깨졌다. 되돌리지도 확정하지도 않는다
+            log.error("취소 대사: 토스가 모르는 결제다 orderId={}", row.orderId());
+            return ReconcileOutcome.MISMATCH;
+        }
+        if (CANCELED.equals(verified.status())) {
+            if (!processor.applyPgCancel(row, verified.status())) {
+                return ReconcileOutcome.ALREADY;
+            }
+            log.info("취소를 복구했다 orderId={} amount={}", row.orderId(), row.amount());
+            return ReconcileOutcome.APPLIED;
+        }
+        if (verified.isDone()) {
+            processor.abandonCancel(row, verified.failure());
+            log.info("취소가 반영되지 않아 승인으로 되돌렸다 orderId={}", row.orderId());
+            return ReconcileOutcome.FAILED;
+        }
+        // 승인도 취소도 아닌 상태 (IN_PROGRESS 등). 다음 주기에 다시 본다
+        return ReconcileOutcome.PENDING;
+    }
+
+    /** 더 진행할 수 없는 상태. 대사가 손대면 안 된다. {@code CANCELING} 은 진행 중이다. */
     private static boolean isClosed(PgStatus status) {
-        return status != PgStatus.REQUESTED && status != PgStatus.CONFIRMING;
+        return status != PgStatus.REQUESTED && status != PgStatus.CONFIRMING
+                && status != PgStatus.CANCELING;
     }
 }

@@ -26,6 +26,14 @@ public record OrderCancelResponse(
         return new OrderCancelResponse(orderId, OrderStatus.CANCELED, false, null, null, null);
     }
 
+    /**
+     * 토스 결제의 취소 — 돈은 카드사·토스 쪽으로 돌아가므로 우리 잔액은 변하지 않는다.
+     * 그래서 {@code balanceAfter} 가 없다. 실제 환급 시점은 결제 수단이 정한다
+     */
+    public static OrderCancelResponse withPgRefund(Long orderId, Long paymentId, int amount) {
+        return new OrderCancelResponse(orderId, OrderStatus.CANCELED, true, paymentId, amount, null);
+    }
+
     /** 결제 후 취소 — 잔액·재고를 복구했다 */
     public static OrderCancelResponse withRefund(Long orderId, Long paymentId, int amount, int balanceAfter) {
         return new OrderCancelResponse(orderId, OrderStatus.CANCELED, true, paymentId, amount, balanceAfter);

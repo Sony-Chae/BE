@@ -169,21 +169,41 @@ class CancelDuringPaymentTest {
     }
 
     @Test
-    @DisplayName("승인 완료 후에는 환불로 취소된다 — terminate 가 아니라 cancel 경로다")
+    @DisplayName("승인 완료 후에는 토스 취소로 끝난다 — terminate 가 아니라 cancel 경로다")
     void 승인_후_취소는_환불() {
+        approve();
+        assertThat(orderStatus()).isEqualTo("PAID");
+
+        given(tossClient.cancel(anyString(), anyString(), anyString()))
+                .willReturn(canceledPayment());
+
+        orderCancelService.cancel(userId, orderId);
+
+        assertThat(orderStatus()).isEqualTo("CANCELED");
+        assertThat(pgStatus()).isEqualTo("CANCELED");
+        assertThat(stockQuantity()).isEqualTo(INITIAL_STOCK);   // 점유했던 재고가 돌아왔다
+        // 점유 해제(ORDER_RELEASED)가 아니라 취소 복구(ORDER_CANCELED)로 남는다
+        assertThat(releasedCount()).isZero();
+        assertThat(canceledHistoryCount()).isEqualTo(1);
+    }
+
+    private void approve() {
         startPg();
         given(tossClient.confirm(anyString(), anyString(), anyInt())).willReturn(
                 new TossPaymentResponse(paymentKey, pgOrderId(), "DONE", amount, amount, "KRW",
                         OffsetDateTime.parse("2026-12-12T16:00:00+09:00"), "카드", null, "{}"));
         paymentService.confirmPg(userId, orderId, new ChargeConfirmRequest(paymentKey, amount));
-        assertThat(orderStatus()).isEqualTo("PAID");
+    }
 
-        // 토스 결제의 환불은 미구현이라 400 으로 거절된다 (잔액 결제만 환불 가능)
-        assertThatThrownBy(() -> orderCancelService.cancel(userId, orderId))
-                .isInstanceOf(GeneralException.class);
+    private TossPaymentResponse canceledPayment() {
+        return new TossPaymentResponse(paymentKey, pgOrderId(), "CANCELED", amount, 0, "KRW",
+                OffsetDateTime.parse("2026-12-12T16:00:00+09:00"), "카드", null, "{}");
+    }
 
-        assertThat(orderStatus()).isEqualTo("PAID");            // 바뀌지 않았다
-        assertThat(stockQuantity()).isEqualTo(INITIAL_STOCK - 1);
+    private int canceledHistoryCount() {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM stock_history WHERE ref_id = ? AND reason = 'ORDER_CANCELED'",
+                Integer.class, orderId);
     }
 
     // ---------- 조회 도우미 ----------

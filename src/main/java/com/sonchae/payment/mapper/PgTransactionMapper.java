@@ -58,6 +58,33 @@ public interface PgTransactionMapper {
                      @Param("rawResponse") String rawResponse);
 
     /**
+     * 취소 처리권을 잡는다. {@code APPROVED → CANCELING}.
+     *
+     * <p><b>외부 호출 전에 전이해야 한다.</b> 재고 복구에 DB 멱등 장치가 없어
+     * (stock_history 에 유니크 키가 없다) 동시 취소 두 건이 통과하면 재고가 두 번 늘어난다.
+     *
+     * @return 적용 행 수. 0 이면 이미 다른 요청·대사가 이 취소를 맡았다
+     */
+    int claimCanceling(@Param("id") Long id);
+
+    /**
+     * 취소 확정. {@code CANCELING → CANCELED} 만 허용한다.
+     *
+     * @return 적용 행 수. 0 이면 이미 확정된 건이므로 재고를 복구하면 안 된다
+     */
+    int markCanceled(@Param("id") Long id, @Param("pgStatus") String pgStatus);
+
+    /**
+     * 취소를 포기하고 승인 상태로 돌린다. <b>확정적으로 거절된 경우에만 호출한다</b> —
+     * 결과를 모르는 실패(5xx·타임아웃)를 여기로 보내면 "토스는 취소했는데 우리는 APPROVED" 가 된다.
+     *
+     * @return 적용 행 수. 0 이면 이미 다른 쪽이 상태를 확정했다
+     */
+    int revertToApproved(@Param("id") Long id,
+                         @Param("failureCode") String failureCode,
+                         @Param("failureMessage") String failureMessage);
+
+    /**
      * 확정 실패 기록. <b>재시도 불가 응답(4xx)일 때만 호출한다.</b>
      * 결과를 모르는 실패(5xx·타임아웃)를 여기로 보내면 대사 대상에서 빠진다.
      */

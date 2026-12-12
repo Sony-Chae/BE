@@ -2,6 +2,7 @@ package com.sonchae.payment.service;
 
 import com.sonchae.cart.service.CartService;
 import com.sonchae.global.payload.code.error.ChargeErrorCode;
+import com.sonchae.global.payload.code.error.OrderErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.order.mapper.dto.OrderItemRow;
 import com.sonchae.order.service.OrderService;
@@ -10,6 +11,7 @@ import com.sonchae.payment.controller.dto.response.PaymentResponse;
 import com.sonchae.payment.domain.OrderPayment;
 import com.sonchae.payment.domain.PgTransaction;
 import com.sonchae.payment.mapper.PgTransactionMapper;
+import com.sonchae.payment.mapper.dto.OrderPaymentRow;
 import com.sonchae.payment.mapper.dto.PgPaymentRow;
 import com.sonchae.payment.toss.TossError;
 import com.sonchae.payment.toss.TossPaymentResponse;
@@ -253,6 +255,113 @@ public class PaymentProcessor {
         }
         releaseAfterTermination(row, null);
         return true;
+    }
+
+    // ---------- 취소 (OrderCancelService 가 쓰는 트랜잭션 경계) ----------
+
+    /**
+     * TX — <b>결제 전 취소.</b> 진행 중인 외부 결제를 모두 끝내고 주문을 취소한다.
+     *
+     * <p><b>한 트랜잭션이어야 한다.</b> 거래가 여러 건일 수 있고(결제 버튼을 두 번 누르면
+     * 점유도 두 번이다) 하나라도 처리권을 못 잡으면 예외로 앞서 푼 재고까지 되돌려야 한다 —
+     * 재고가 절반만 풀린 채 주문이 안 취소된 상태를 만들지 않는다.
+     *
+     * <p>그래서 거절 판단이 이 트랜잭션 안에 있다. 롤백이 전이의 짝이다.
+     */
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
+    public void cancelBeforePayment(Long userId, Long orderId) {
+        for (PgPaymentRow payment : orderPaymentMapper.findInFlightPgPaymentsByOrderId(orderId)) {
+            if (!terminateBeforeConfirm(payment)) {
+                // confirm 이 먼저 처리권을 잡았다 — 토스에 이미 보냈을 수 있다.
+                // 승인 결과를 기다려야 하고, PAID 가 되면 그때 환불로 취소한다
+                log.info("결제 승인이 진행 중이라 취소를 거절한다 orderId={} paymentId={}",
+                        orderId, payment.paymentId());
+                throw new GeneralException(OrderErrorCode._ORDER_PAYMENT_IN_PROGRESS);
+            }
+        }
+        orderService.markCanceledFromPending(userId, orderId);
+    }
+
+    /**
+     * TX — <b>잔액 결제의 환불.</b> 상태 전이를 가장 먼저 해서 이중 취소를 잠근 뒤 돈을 만진다.
+     * 2차 방어는 원장의 {@code uk_ledger_ref ('ORDER', orderId, 'REFUND')} 다.
+     *
+     * <p>외부 호출이 없어 전이·환불·재고가 한 트랜잭션에 묶인다 — 토스 취소와 갈리는 지점이다.
+     *
+     * @return 환불 후 잔액
+     */
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
+    public int refundToWallet(Long userId, Long orderId, OrderPaymentRow payment) {
+        orderService.markCanceledFromPaid(userId, orderId);           // 먼저 잠근다
+
+        int balanceAfter = walletService.restoreForOrder(userId, payment.amount(), orderId);
+        restoreStock(orderId);
+        orderPaymentMapper.updateCanceled(payment.paymentId());
+        return balanceAfter;
+    }
+
+    /**
+     * TX1 — <b>취소 처리권을 잡는다</b> ({@code APPROVED → CANCELING}).
+     * 외부 호출 전에 커밋해야 동시 취소 두 건 중 하나만 토스를 부른다.
+     *
+     * @return 맡았으면 true. false 면 다른 요청·대사가 이미 맡았다
+     */
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
+    public boolean claimCanceling(PgPaymentRow row) {
+        return pgTransactionMapper.claimCanceling(row.pgTransactionId()) == 1;
+    }
+
+    /**
+     * TX2 — <b>토스 취소가 성공한 뒤의 반영.</b> 승인과 순서가 반대다 —
+     * 외부에서 돈이 돌아온 것을 확인한 뒤에야 주문을 CANCELED 로 적는다.
+     *
+     * <p>원장에 아무것도 쓰지 않는다. 바로결제는 잔액을 거치지 않았으므로
+     * {@code balance == Σ ledger} 가 <b>변하지 않아야</b> 한다.
+     *
+     * <p>소유권 조건 없이 주문을 취소한다. 사용자 요청은 {@code findPgPayment} 가 이미
+     * {@code orders.user_id} 로 확인했고, 대사에는 사용자 컨텍스트가 없다 —
+     * 여기서 다시 걸면 대사가 같은 코드를 쓸 수 없다 (사건 하나, 처리 한 곳).
+     *
+     * @return 이 호출이 확정을 맡았는가. false 면 대사가 먼저 확정해 재고를 건드리지 않았다
+     */
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
+    public boolean applyPgCancel(PgPaymentRow row, String pgStatus) {
+        if (pgTransactionMapper.markCanceled(row.pgTransactionId(), pgStatus) == 0) {
+            return false;
+        }
+        orderService.markCanceledFromPaidBySystem(row.orderId());
+        restoreStock(row.orderId());
+        orderPaymentMapper.updateCanceled(row.paymentId());
+        return true;
+    }
+
+    /**
+     * TX — <b>취소를 포기한다</b> ({@code CANCELING → APPROVED}).
+     * 확정적으로 거절된 경우에만 부른다 — 결과를 모르는 실패는 {@code CANCELING} 으로 남겨 대사가 본다.
+     *
+     * <p>되돌릴 자원이 없다. 주문은 아직 {@code PAID} 고 재고도 그대로다.
+     *
+     * @return 되돌렸는가. false 면 그 사이 다른 쪽이 취소를 확정했다 —
+     *         그걸 {@code APPROVED} 로 덮으면 토스는 취소했는데 우리는 결제 상태가 된다
+     */
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
+    public boolean abandonCancel(PgPaymentRow row, TossError error) {
+        return pgTransactionMapper.revertToApproved(row.pgTransactionId(),
+                error == null ? null : error.code(),
+                error == null ? null : error.message()) == 1;
+    }
+
+    /**
+     * 취소된 주문의 재고를 되돌린다. {@code ORDER_CANCELED} 이력을 남긴다 —
+     * 승인 전 종료({@code ORDER_RELEASED})와 구분해야 "팔린 것을 되돌린 것" 과
+     * "묶어둔 것을 푼 것" 이 섞이지 않는다.
+     *
+     * <p>결제와 같은 {@code product_id} 순서로 잡는다 — 순서가 다르면 데드락이 난다.
+     */
+    private void restoreStock(Long orderId) {
+        for (OrderItemRow item : orderService.getItems(orderId)) {
+            stockService.restoreForOrder(item.productId(), item.quantity(), orderId);
+        }
     }
 
     /** 종료 뒤처리 — 진입점이 둘이라도 자원을 되돌리는 코드는 한 곳이다. */
