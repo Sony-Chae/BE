@@ -12,6 +12,7 @@ import com.sonchae.payment.domain.WalletCharge;
 import com.sonchae.payment.mapper.PgTransactionMapper;
 import com.sonchae.payment.mapper.WalletChargeMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <p><b>외부 호출은 여기 들어오지 않는다.</b> 트랜잭션 안에서 토스를 부르면 외부 지연만큼
  * DB 커넥션을 쥔다 (풀이 10개다).
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ChargeProcessor {
@@ -99,8 +101,14 @@ public class ChargeProcessor {
      */
     @Transactional(timeout = TX_TIMEOUT_SECONDS)
     public int apply(ChargeRow row, TossPaymentResponse payment) {
-        pgTransactionMapper.markApproved(row.pgTransactionId(), payment.status(), payment.method(),
-                payment.approvedAt(), payment.rawBody());
+        if (pgTransactionMapper.markApproved(row.pgTransactionId(), payment.status(),
+                payment.method(), payment.approvedAt(), payment.rawBody()) != 1) {
+            // 읽고 나서 쓰기 사이에 다른 쪽이 상태를 확정했다. 잔액 반영까지 멈춘다 —
+            // 거래는 FAILED 인데 잔액은 늘어난 상태를 만들지 않는다
+            log.error("승인을 반영할 수 없다. 이미 확정된 거래다 chargeId={} pgTransactionId={}",
+                    row.chargeId(), row.pgTransactionId());
+            throw new GeneralException(ChargeErrorCode._NOT_CONFIRMABLE);
+        }
         walletChargeMapper.markDone(row.chargeId());
         return walletService.creditForCharge(row.userId(), row.amount(), row.chargeId());
     }

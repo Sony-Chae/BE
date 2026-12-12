@@ -45,7 +45,12 @@ public interface PgTransactionMapper {
      */
     int claimConfirming(@Param("id") Long id, @Param("pgPaymentKey") String pgPaymentKey);
 
-    /** 승인 기록. 토스가 말한 상태·수단·원문을 그대로 적는다. */
+    /**
+     * 승인 기록. 토스가 말한 상태·수단·원문을 그대로 적는다.
+     * {@code CONFIRMING → APPROVED} 만 허용한다.
+     *
+     * @return 적용 행 수. 0 이면 이미 다른 쪽이 상태를 확정한 거래다 — 승인을 반영하면 안 된다
+     */
     int markApproved(@Param("id") Long id,
                      @Param("pgStatus") String pgStatus,
                      @Param("pgMethod") String pgMethod,

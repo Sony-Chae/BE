@@ -1,6 +1,8 @@
 package com.sonchae.payment.service;
 
 import com.sonchae.cart.service.CartService;
+import com.sonchae.global.payload.code.error.ChargeErrorCode;
+import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.order.mapper.dto.OrderItemRow;
 import com.sonchae.order.service.OrderService;
 import com.sonchae.payment.constants.PaymentMethod;
@@ -17,6 +19,7 @@ import com.sonchae.stock.service.StockService;
 import com.sonchae.wallet.service.WalletService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 풀이 10개라서 인기 상품 하나의 재고 경합이 상품 조회·로그인까지 전부 세운다.
  * {@code innodb_lock_wait_timeout} 기본값은 50초라 DB 쪽에서도 끊어주지 않는다.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PaymentProcessor {
@@ -163,8 +167,14 @@ public class PaymentProcessor {
      */
     @Transactional(timeout = TX_TIMEOUT_SECONDS)
     public void applyPgPayment(PgPaymentRow row, TossPaymentResponse payment) {
-        pgTransactionMapper.markApproved(row.pgTransactionId(), payment.status(), payment.method(),
-                payment.approvedAt(), payment.rawBody());
+        if (pgTransactionMapper.markApproved(row.pgTransactionId(), payment.status(),
+                payment.method(), payment.approvedAt(), payment.rawBody()) != 1) {
+            // 읽고 나서 쓰기 사이에 다른 쪽이 상태를 확정했다. 뒤따르는 주문·결제 반영도 멈춘다 —
+            // 거래는 FAILED 인데 주문은 PAID 인 상태를 만들지 않는다
+            log.error("승인을 반영할 수 없다. 이미 확정된 거래다 orderId={} pgTransactionId={}",
+                    row.orderId(), row.pgTransactionId());
+            throw new GeneralException(ChargeErrorCode._NOT_CONFIRMABLE);
+        }
         orderService.markPaidFromPg(row.orderId());
         orderPaymentMapper.updatePaid(row.paymentId());
     }
