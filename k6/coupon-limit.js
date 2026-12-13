@@ -2,6 +2,7 @@
 // 쿠폰이 몰릴 때 상관없는 API(상품 조회)까지 느려지는지 본다. 응답이 늦어도 다음 요청은 계속 들어온다 (실제 사용자처럼).
 // 실행: k6 run -e RATE=1000 k6/coupon-limit.js   (RATE 를 2000, 3000 ... 으로 올려 가며 비교)
 import http from 'k6/http';
+import { sleep } from 'k6';
 import exec from 'k6/execution';
 import { Counter, Trend } from 'k6/metrics';
 
@@ -58,12 +59,28 @@ export function issueCoupon({ tokens, couponId }) {
     responseType: 'none',
   });
   coupon.add(res.timings.duration);
-  if (res.status !== 201 && res.status !== 409) couponError.add(1);
+  // 201 발급(sync), 202 발급 신청 접수(kafka), 409 매진·중복. 나머지는 실패
+  if (res.status !== 201 && res.status !== 202 && res.status !== 409) couponError.add(1);
 }
 
 export function teardown({ couponId }) {
-  const r = http.get(`${BASE}/dev/coupons/${couponId}/result`).json();
-  console.log(`[${r.issuer}] 준비 ${r.totalQuantity}장 / 기록된 수량 ${r.issuedQuantity}장 / 실제 발급 ${r.historyCount}장`);
+  const result = () => http.get(`${BASE}/dev/coupons/${couponId}/result`).json();
+  let r = result();
+  // kafka 모드는 202 로 응답한 뒤 컨슈머가 저장한다. Redis 를 통과한 수만큼 저장될 때까지 기다린다 (최대 60초)
+  const kafka = r.issuer.includes('Kafka');
+  const started = Date.now();
+  while (kafka && r.historyCount < r.gateIssuedCount && Date.now() - started < 60000) {
+    sleep(0.5);
+    r = result();
+  }
+  const gate = r.gateIssuedCount === null ? '-' : r.gateIssuedCount;
+  console.log(`[${r.issuer}] 준비 ${r.totalQuantity}장 / Redis 통과 ${gate}장 / 기록된 수량 ${r.issuedQuantity}장 / 실제 발급 ${r.historyCount}장`);
+  if (kafka) {
+    const waited = ((Date.now() - started) / 1000).toFixed(1);
+    console.log(r.historyCount < r.gateIssuedCount
+      ? `저장이 60초 안에 끝나지 않음. Grafana 의 lag·DLT 패널을 확인하세요`
+      : `저장 완료 (결과 확인 때 ${waited}초 더 기다림. 신청→저장 시간은 Grafana '신청부터 저장까지' 패널)`);
+  }
 }
 
 export function handleSummary({ metrics }) {

@@ -13,10 +13,15 @@ import static org.mockito.Mockito.verify;
 import com.sonchae.coupon.domain.Coupon;
 import com.sonchae.coupon.domain.CouponHistory;
 import com.sonchae.coupon.kafka.CouponIssueMessage;
+import com.sonchae.coupon.kafka.CouponIssueMetrics;
 import com.sonchae.coupon.mapper.CouponMapper;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -26,7 +31,10 @@ class CouponIssueBatchServiceTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 12, 12, 0);
 
     private final CouponMapper couponMapper = mock(CouponMapper.class);
-    private final CouponIssueBatchService service = new CouponIssueBatchService(couponMapper);
+    private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    private final Clock clock = Clock.fixed(NOW.plusSeconds(2).atZone(ZoneId.of("Asia/Seoul")).toInstant(), ZoneId.of("Asia/Seoul"));
+    private final CouponIssueBatchService service =
+            new CouponIssueBatchService(couponMapper, new CouponIssueMetrics(registry, clock));
 
     @Test
     void 여러_명을_한_번에_저장하고_실제로_들어간_수만큼_수량을_올린다() {
@@ -88,6 +96,19 @@ class CouponIssueBatchServiceTest {
         assertThat(service.save(COUPON_ID, List.of(message(1L)))).isZero();
 
         verify(couponMapper, never()).insertHistoriesIgnoringDuplicates(anyList());
+    }
+
+    @Test
+    void 저장하면_배치_크기_저장_수_신청부터_저장까지_걸린_시간을_기록한다() {
+        givenRemaining(10);
+        given(couponMapper.insertHistoriesIgnoringDuplicates(anyList())).willReturn(3);
+
+        service.save(COUPON_ID, List.of(message(1L), message(2L), message(3L)));
+
+        assertThat(registry.get("coupon.issue.batch.size").summary().max()).isEqualTo(3);
+        assertThat(registry.get("coupon.issue.saved").counter().count()).isEqualTo(3);
+        assertThat(registry.get("coupon.issue.save.delay").timer().max(TimeUnit.SECONDS))
+                .isEqualTo(2);
     }
 
     private void givenRemaining(int remaining) {

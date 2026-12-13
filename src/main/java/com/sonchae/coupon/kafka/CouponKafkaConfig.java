@@ -54,7 +54,12 @@ public class CouponKafkaConfig {
      * 넘어가지 않으면 같은 배치에서 계속 막혀 뒤의 신청이 영영 저장되지 않는다
      */
     @Bean
-    public CommonErrorHandler couponIssueErrorHandler(KafkaOperations<Object, Object> kafkaOperations) {
-        return new DefaultErrorHandler(new DeadLetterPublishingRecoverer(kafkaOperations), new FixedBackOff(1_000L, 3));
+    public CommonErrorHandler couponIssueErrorHandler(KafkaOperations<Object, Object> kafkaOperations,
+                                                      CouponIssueMetrics metrics) {
+        DeadLetterPublishingRecoverer toDeadLetter = new DeadLetterPublishingRecoverer(kafkaOperations);
+        return new DefaultErrorHandler((record, exception) -> {
+            toDeadLetter.accept(record, exception);
+            metrics.recordDeadLetter(); // 측정이 유효한지 볼 때 0 이어야 한다
+        }, new FixedBackOff(1_000L, 3));
     }
 }

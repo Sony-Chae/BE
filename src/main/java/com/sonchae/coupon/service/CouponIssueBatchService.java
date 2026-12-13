@@ -3,7 +3,9 @@ package com.sonchae.coupon.service;
 import com.sonchae.coupon.domain.Coupon;
 import com.sonchae.coupon.domain.CouponHistory;
 import com.sonchae.coupon.kafka.CouponIssueMessage;
+import com.sonchae.coupon.kafka.CouponIssueMetrics;
 import com.sonchae.coupon.mapper.CouponMapper;
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +15,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Kafka 모드에서 컨슈머가 모은 발급 신청을 쿠폰별로 한 번에 저장한다.
@@ -28,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CouponIssueBatchService {
 
     private final CouponMapper couponMapper;
+    private final CouponIssueMetrics metrics;
 
     /**
      * @param messages 한 쿠폰의 발급 신청. 도착 순서대로
@@ -54,7 +59,24 @@ public class CouponIssueBatchService {
 
         int saved = couponMapper.insertHistoriesIgnoringDuplicates(histories);
         if (saved > 0) couponMapper.increaseIssuedQuantity(couponId, saved);
+        recordAfterCommit(histories, saved);
         return saved;
+    }
+
+    /** 저장 지연은 커밋까지 재야 하므로 커밋 뒤에 기록한다. 롤백되면 기록하지 않는다 */
+    private void recordAfterCommit(List<CouponHistory> histories, int saved) {
+        List<LocalDateTime> requestedAts = histories.stream().map(CouponHistory::getIssuedAt).toList();
+        Runnable record = () -> metrics.recordSaved(histories.size(), saved, requestedAts);
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) { // 트랜잭션 없이 불린 경우 (단위 테스트)
+            record.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                record.run();
+            }
+        });
     }
 
     /** 같은 회원의 신청이 한 배치에 두 번 있으면(재전송) 먼저 온 것만 남긴다 */

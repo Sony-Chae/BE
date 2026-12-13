@@ -131,6 +131,8 @@ curl -X POST 'localhost:8080/dev/tokens?count=1000'   # [{ "userId": 1, "accessT
 
 Kafka 모드는 **컨테이너(`--profile kafka`)와 앱 설정(`COUPON_ISSUE_MODE=kafka`)을 둘 다** 켜야 합니다. `sync`로 띄우면 Kafka 관련 빈이 만들어지지 않아 브로커가 없어도 됩니다.
 
+> **알려진 한계 (Kafka 모드):** 저장 중 예외가 나면 배치를 1초 간격으로 3번 더 시도하고, 그래도 실패하면 배치 전체를 `coupon-issue.DLT`로 옮긴 뒤 넘어갑니다. DB가 몇 초 멈추는 일시적인 장애도 DLT로 가고, DLT는 자동으로 다시 처리하지 않습니다 (202를 받았지만 쿠폰이 없는 상태). 개선 방향: 일시적인 오류는 DLT로 보내지 않고 계속 재시도해서 Kafka에 쌓아 두고, 데이터 오류만 그 메시지 1건씩 DLT로 보냅니다. 측정할 때는 Grafana의 DLT 수가 0인지 확인합니다.
+
 ### 모니터링 (Prometheus + Grafana)
 
 ```bash
