@@ -1,0 +1,1200 @@
+Processes: 620 total, 3 running, 617 sleeping, 4151 threads 
+2026/12/14 19:45:48
+Load Avg: 2.95, 2.57, 2.39 
+CPU usage: 29.76% user, 12.41% sys, 57.81% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 342860 total, 5718M resident, 140M private, 2534M shared.
+PhysMem: 14G used (3240M wired, 1459M compressor), 9071M unused.
+VM: 268T vsize, 6144M framework vsize, 8867785(0) swapins, 13024724(0) swapouts.
+Networks: packets: 421019888/505G in, 249758527/276G out.
+Disks: 23359732/559G read, 28957129/523G written.
+
+PID    COMMAND          %CPU
+99839  DiskUnmountWatch 0.0 
+96701  applekeystored   0.0 
+91073  naturallanguaged 0.0 
+91032  Google Chrome He 0.0 
+90517  VTDecoderXPCServ 0.0 
+86553  MTLCompilerServi 0.0 
+85620  2.1.336          0.0 
+85541  junie            0.0 
+Processes: 622 total, 5 running, 617 sleeping, 4182 threads 
+2026/12/14 19:45:49
+Load Avg: 3.11, 2.61, 2.41 
+CPU usage: 18.72% user, 3.94% sys, 77.33% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 504 total, 722M resident, 140M private, 2568M shared.
+PhysMem: 14G used (2954M wired, 1460M compressor), 8632M unused.
+VM: 269T vsize, 6144M framework vsize, 8868140(355) swapins, 13024724(0) swapouts.
+Networks: packets: 421022807/505G in, 249761427/276G out.
+Disks: 23360278/559G read, 28957162/523G written.
+
+PID    COMMAND          %CPU
+62672  java             86.4
+74156  com.apple.Virtua 73.7
+85491  idea             19.5
+0      kernel_task      7.1 
+164    WindowServer     5.6 
+33450  com.docker.backe 5.0 
+62686  top              4.8 
+326    AppleCentauriAlp 1.5 
+Processes: 622 total, 4 running, 618 sleeping, 4185 threads 
+2026/12/14 19:45:50
+Load Avg: 3.11, 2.61, 2.41 
+CPU usage: 11.79% user, 3.9% sys, 85.10% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 140M private, 2568M shared.
+PhysMem: 14G used (3169M wired, 1455M compressor), 8510M unused.
+VM: 269T vsize, 6144M framework vsize, 8869608(1468) swapins, 13024724(0) swapouts.
+Networks: packets: 421024606/505G in, 249763197/276G out.
+Disks: 23361380/559G read, 28957332/523G written.
+
+PID    COMMAND          %CPU 
+74156  com.apple.Virtua 114.8
+62672  java             32.8 
+85491  idea             21.4 
+62687  k6               13.4 
+0      kernel_task      6.9  
+164    WindowServer     6.4  
+33450  com.docker.backe 4.9  
+62686  top              4.0  
+Processes: 623 total, 3 running, 620 sleeping, 4175 threads 
+2026/12/14 19:45:51
+Load Avg: 3.11, 2.61, 2.41 
+CPU usage: 12.27% user, 3.53% sys, 84.19% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 120 total, 7472K resident, 140M private, 2585M shared.
+PhysMem: 15G used (3436M wired, 1453M compressor), 8408M unused.
+VM: 269T vsize, 6144M framework vsize, 8869732(124) swapins, 13024724(0) swapouts.
+Networks: packets: 421026354/505G in, 249764946/276G out.
+Disks: 23361465/559G read, 28957356/523G written.
+
+PID    COMMAND          %CPU 
+74156  com.apple.Virtua 116.2
+62672  java             36.7 
+85491  idea             23.1 
+164    WindowServer     9.4  
+0      kernel_task      7.3  
+636    avconferenced    5.1  
+33450  com.docker.backe 4.9  
+62686  top              4.0  
+Processes: 623 total, 3 running, 620 sleeping, 4188 threads 
+2026/12/14 19:45:52
+Load Avg: 3.11, 2.61, 2.41 
+CPU usage: 11.55% user, 3.76% sys, 84.68% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 140M private, 2585M shared.
+PhysMem: 15G used (3248M wired, 1453M compressor), 8452M unused.
+VM: 269T vsize, 6144M framework vsize, 8869775(43) swapins, 13024724(0) swapouts.
+Networks: packets: 421028169/505G in, 249766825/276G out.
+Disks: 23361494/559G read, 28957372/523G written.
+
+PID    COMMAND          %CPU 
+74156  com.apple.Virtua 103.0
+85491  idea             25.2 
+62672  java             23.1 
+164    WindowServer     18.4 
+636    avconferenced    10.1 
+0      kernel_task      8.7  
+1937   Google Chrome    7.6  
+84800  VTEncoderXPCServ 6.2  
+Processes: 622 total, 5 running, 617 sleeping, 4299 threads 
+2026/12/14 19:45:53
+Load Avg: 3.11, 2.61, 2.41 
+CPU usage: 17.80% user, 6.91% sys, 75.27% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 140M private, 2585M shared.
+PhysMem: 15G used (3504M wired, 1451M compressor), 8392M unused.
+VM: 269T vsize, 6144M framework vsize, 8870532(757) swapins, 13024724(0) swapouts.
+Networks: packets: 421029921/505G in, 249768691/276G out.
+Disks: 23365036/559G read, 28957422/523G written.
+
+PID    COMMAND          %CPU 
+74156  com.apple.Virtua 122.1
+85491  idea             74.8 
+62672  java             30.8 
+164    WindowServer     22.3 
+0      kernel_task      13.5 
+636    avconferenced    8.1  
+1937   Google Chrome    7.8  
+475    ControlCenter    6.4  
+Processes: 622 total, 4 running, 618 sleeping, 4304 threads 
+2026/12/14 19:45:54
+Load Avg: 3.10, 2.61, 2.41 
+CPU usage: 26.38% user, 4.89% sys, 68.72% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 140M private, 2585M shared.
+PhysMem: 15G used (3472M wired, 1456M compressor), 8356M unused.
+VM: 269T vsize, 6144M framework vsize, 8872147(1615) swapins, 13024724(0) swapouts.
+Networks: packets: 421031735/505G in, 249770519/276G out.
+Disks: 23366539/559G read, 28957623/523G written.
+
+PID    COMMAND          %CPU 
+85491  idea             217.0
+74156  com.apple.Virtua 142.9
+62672  java             21.6 
+164    WindowServer     13.9 
+0      kernel_task      9.9  
+1937   Google Chrome    7.7  
+636    avconferenced    7.2  
+33450  com.docker.backe 6.4  
+Processes: 622 total, 2 running, 620 sleeping, 4299 threads 
+2026/12/14 19:45:55
+Load Avg: 3.10, 2.61, 2.41 
+CPU usage: 10.28% user, 2.61% sys, 87.10% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 140M private, 2585M shared.
+PhysMem: 15G used (3191M wired, 1455M compressor), 8345M unused.
+VM: 269T vsize, 6144M framework vsize, 8872215(68) swapins, 13024724(0) swapouts.
+Networks: packets: 421033469/505G in, 249772230/276G out.
+Disks: 23366781/559G read, 28957650/523G written.
+
+PID    COMMAND          %CPU 
+74156  com.apple.Virtua 98.0 
+62672  java             23.2 
+85491  idea             21.3 
+0      kernel_task      5.9  
+164    WindowServer     4.3  
+62686  top              4.2  
+636    avconferenced    3.8  
+33450  com.docker.backe 3.2  
+Processes: 622 total, 3 running, 619 sleeping, 4297 threads 
+2026/12/14 19:45:57
+Load Avg: 3.10, 2.61, 2.41 
+CPU usage: 10.23% user, 2.64% sys, 87.12% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 140M private, 2585M shared.
+PhysMem: 15G used (3351M wired, 1454M compressor), 8357M unused.
+VM: 269T vsize, 6144M framework vsize, 8872302(87) swapins, 13024724(0) swapouts.
+Networks: packets: 421035204/505G in, 249773964/276G out.
+Disks: 23366842/559G read, 28957665/523G written.
+
+PID    COMMAND          %CPU 
+74156  com.apple.Virtua 102.7
+62672  java             29.6 
+85491  idea             20.1 
+0      kernel_task      6.3  
+164    WindowServer     4.1  
+62686  top              3.8  
+636    avconferenced    3.6  
+33450  com.docker.backe 3.3  
+Processes: 622 total, 4 running, 618 sleeping, 4294 threads 
+2026/12/14 19:45:58
+Load Avg: 3.10, 2.61, 2.41 
+CPU usage: 9.16% user, 2.22% sys, 88.60% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 140M private, 2585M shared.
+PhysMem: 15G used (2847M wired, 1451M compressor), 8432M unused.
+VM: 269T vsize, 6144M framework vsize, 8872338(36) swapins, 13024724(0) swapouts.
+Networks: packets: 421036905/505G in, 249775639/276G out.
+Disks: 23366867/559G read, 28957692/523G written.
+
+PID    COMMAND          %CPU 
+74156  com.apple.Virtua 97.3 
+62672  java             22.0 
+85491  idea             20.0 
+0      kernel_task      5.7  
+62686  top              4.2  
+33450  com.docker.backe 3.3  
+164    WindowServer     2.7  
+62687  k6               2.5  
+Processes: 622 total, 8 running, 614 sleeping, 4248 threads 
+2026/12/14 19:45:59
+Load Avg: 3.10, 2.61, 2.41 
+CPU usage: 26.31% user, 8.1% sys, 65.67% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 15G used (3258M wired, 1312M compressor), 7649M unused.
+VM: 269T vsize, 6144M framework vsize, 8882476(10138) swapins, 13024724(0) swapouts.
+Networks: packets: 421039191/505G in, 249777901/276G out.
+Disks: 23371971/559G read, 28957710/523G written.
+
+PID    COMMAND          %CPU 
+85491  idea             216.7
+74156  com.apple.Virtua 123.6
+62687  k6               90.9 
+62672  java             38.7 
+0      kernel_task      7.2  
+62686  top              4.8  
+33450  com.docker.backe 3.7  
+164    WindowServer     3.0  
+Processes: 622 total, 7 running, 615 sleeping, 4298 threads 
+2026/12/14 19:46:00
+Load Avg: 6.22, 3.27, 2.64 
+CPU usage: 77.60% user, 11.35% sys, 11.4% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 20G used (3217M wired, 1324M compressor), 3317M unused.
+VM: 269T vsize, 6144M framework vsize, 8885041(2565) swapins, 13024724(0) swapouts.
+Networks: packets: 421052833/505G in, 249791517/276G out.
+Disks: 23373456/559G read, 28958999/523G written.
+
+PID    COMMAND          %CPU 
+62687  k6               714.7
+74156  com.apple.Virtua 397.9
+62672  java             137.7
+33450  com.docker.backe 21.8 
+85491  idea             17.1 
+0      kernel_task      12.2 
+62686  top              6.5  
+164    WindowServer     3.2  
+Processes: 623 total, 6 running, 617 sleeping, 4284 threads 
+2026/12/14 19:46:01
+Load Avg: 6.22, 3.27, 2.64 
+CPU usage: 73.7% user, 15.99% sys, 10.92% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 123 total, 10M resident, 0B private, 2585M shared.
+PhysMem: 23G used (3038M wired, 1279M compressor), 43M unused.
+VM: 269T vsize, 6144M framework vsize, 8886539(1498) swapins, 13024724(0) swapouts.
+Networks: packets: 421066109/505G in, 249804771/276G out.
+Disks: 23374423/559G read, 28960335/523G written.
+
+PID    COMMAND          %CPU 
+62687  k6               746.0
+74156  com.apple.Virtua 413.9
+62672  java             76.9 
+0      kernel_task      49.0 
+33450  com.docker.backe 19.7 
+85491  idea             14.8 
+62686  top              5.7  
+164    WindowServer     3.2  
+Processes: 623 total, 6 running, 617 sleeping, 4307 threads 
+2026/12/14 19:46:02
+Load Avg: 6.22, 3.27, 2.64 
+CPU usage: 40.45% user, 38.0% sys, 21.54% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3436M wired, 5353M compressor), 151M unused.
+VM: 269T vsize, 6144M framework vsize, 8886856(317) swapins, 13024724(0) swapouts.
+Networks: packets: 421068985/505G in, 249807648/276G out.
+Disks: 23374627/559G read, 28960608/523G written.
+
+PID    COMMAND          %CPU 
+62687  k6               502.4
+74156  com.apple.Virtua 332.3
+0      kernel_task      222.3
+62672  java             23.6 
+85491  idea             20.5 
+164    WindowServer     6.6  
+33450  com.docker.backe 6.6  
+62686  top              4.7  
+Processes: 622 total, 5 running, 617 sleeping, 4287 threads 
+2026/12/14 19:46:03
+Load Avg: 6.22, 3.27, 2.64 
+CPU usage: 48.3% user, 49.36% sys, 2.60% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3097M wired, 3718M compressor), 28M unused.
+VM: 269T vsize, 6144M framework vsize, 8886991(135) swapins, 13024724(0) swapouts.
+Networks: packets: 421072211/505G in, 249810847/276G out.
+Disks: 23374728/559G read, 28960758/523G written.
+
+PID    COMMAND          %CPU  
+62687  k6               1112.4
+74156  com.apple.Virtua 430.4 
+0      kernel_task      52.3  
+62672  java             34.7  
+85491  idea             21.6  
+62686  top              7.7   
+33450  com.docker.backe 6.0   
+33505  Docker Desktop H 4.8   
+Processes: 621 total, 8 running, 5 stuck, 608 sleeping, 4280 threads 
+2026/12/14 19:46:05
+Load Avg: 6.20, 3.31, 2.66 
+CPU usage: 38.12% user, 36.17% sys, 25.69% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (2924M wired, 15G compressor), 71M unused.
+VM: 268T vsize, 6144M framework vsize, 8888159(1168) swapins, 13113699(88975) swapouts.
+Networks: packets: 421077686/505G in, 249816292/276G out.
+Disks: 23375373/559G read, 28983610/524G written.
+
+PID    COMMAND          %CPU  
+62687  k6               411.1 
+74156  com.apple.Virtua 321.7 
+0      kernel_task      256.9 
+62672  java             89.9  
+85491  idea             35.7  
+33450  com.docker.backe 9.2   
+62686  top              7.6   
+164    WindowServer     6.5   
+Processes: 620 total, 6 running, 1 stuck, 613 sleeping, 4271 threads 
+2026/12/14 19:46:06
+Load Avg: 6.20, 3.31, 2.66 
+CPU usage: 29.38% user, 59.7% sys, 11.53% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (2804M wired, 12G compressor), 58M unused.
+VM: 268T vsize, 6144M framework vsize, 8900190(12031) swapins, 13291511(177812) swapouts.
+Networks: packets: 421082359/505G in, 249820944/276G out.
+Disks: 23381511/559G read, 29028370/527G written.
+
+PID    COMMAND          %CPU  
+62687  k6               579.3 
+0      kernel_task      325.2 
+74156  com.apple.Virtua 106.4 
+62672  java             35.9  
+85491  idea             27.5  
+33450  com.docker.backe 17.2  
+62686  top              5.3   
+40377  Activity Monitor 2.4   
+Processes: 619 total, 5 running, 16 stuck, 598 sleeping, 4264 threads 
+2026/12/14 19:46:07
+Load Avg: 6.20, 3.31, 2.66 
+CPU usage: 22.3% user, 57.44% sys, 20.52% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (2432M wired, 13G compressor), 24M unused.
+VM: 267T vsize, 6144M framework vsize, 8936740(36550) swapins, 13363427(71916) swapouts.
+Networks: packets: 421088107/505G in, 249826666/276G out.
+Disks: 23399933/560G read, 29046920/528G written.
+
+PID    COMMAND          %CPU  
+62687  k6               551.8 
+0      kernel_task      300.1 
+74156  com.apple.Virtua 160.5 
+62672  java             73.4  
+85491  idea             16.6  
+33450  com.docker.backe 13.4  
+59756  Google Chrome He 11.2  
+62686  top              7.9   
+Processes: 617 total, 10 running, 13 stuck, 594 sleeping, 4267 threads 
+2026/12/14 19:46:08
+Load Avg: 6.20, 3.31, 2.66 
+CPU usage: 21.74% user, 61.21% sys, 17.3% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3466M wired, 16G compressor), 34M unused.
+VM: 267T vsize, 6144M framework vsize, 8985418(48678) swapins, 13495251(131824) swapouts.
+Networks: packets: 421093086/505G in, 249831654/276G out.
+Disks: 23424443/560G read, 29080195/530G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      370.2 
+62687  k6               338.6 
+74156  com.apple.Virtua 272.1 
+62672  java             99.8  
+59756  Google Chrome He 44.3  
+85491  idea             42.8  
+84702  Google Chrome He 19.8  
+164    WindowServer     19.3  
+Processes: 616 total, 8 running, 14 stuck, 594 sleeping, 4265 threads 
+2026/12/14 19:46:09
+Load Avg: 6.20, 3.31, 2.66 
+CPU usage: 26.62% user, 37.17% sys, 36.19% idle 
+SharedLibs: 431M resident, 84M data, 57M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3049M wired, 16G compressor), 24M unused.
+VM: 266T vsize, 6144M framework vsize, 9036555(51137) swapins, 13598543(103292) swapouts.
+Networks: packets: 421102853/505G in, 249841415/276G out.
+Disks: 23450256/561G read, 29107008/532G written.
+
+PID    COMMAND          %CPU  
+62687  k6               269.5 
+74156  com.apple.Virtua 247.3 
+0      kernel_task      215.1 
+62672  java             78.8  
+85491  idea             43.1  
+33450  com.docker.backe 17.4  
+62686  top              6.4   
+164    WindowServer     5.6   
+Processes: 614 total, 3 running, 23 stuck, 588 sleeping, 4262 threads 
+2026/12/14 19:46:10
+Load Avg: 8.19, 3.77, 2.83 
+CPU usage: 22.49% user, 35.83% sys, 41.67% idle 
+SharedLibs: 242M resident, 48M data, 31M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3198M wired, 16G compressor), 156M unused.
+VM: 265T vsize, 6144M framework vsize, 9086756(50201) swapins, 13700291(101748) swapouts.
+Networks: packets: 421107065/505G in, 249845603/276G out.
+Disks: 23475646/562G read, 29132838/533G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      214.2 
+74156  com.apple.Virtua 194.0 
+62687  k6               169.8 
+85491  idea             138.8 
+62672  java             66.7  
+33450  com.docker.backe 8.7   
+164    WindowServer     8.2   
+62686  top              4.9   
+Processes: 614 total, 3 running, 9 stuck, 602 sleeping, 4261 threads 
+2026/12/14 19:46:11
+Load Avg: 8.19, 3.77, 2.83 
+CPU usage: 39.85% user, 27.69% sys, 32.44% idle 
+SharedLibs: 242M resident, 48M data, 31M linkedit.
+MemRegions: 107 total, 7136K resident, 0B private, 2585M shared.
+PhysMem: 23G used (2987M wired, 16G compressor), 81M unused.
+VM: 265T vsize, 6144M framework vsize, 9149625(62869) swapins, 13807463(107172) swapouts.
+Networks: packets: 421110814/505G in, 249849371/276G out.
+Disks: 23507449/563G read, 29160245/535G written.
+
+PID    COMMAND          %CPU  
+74156  com.apple.Virtua 515.2 
+0      kernel_task      169.2 
+62687  k6               158.5 
+85491  idea             37.4  
+62672  java             33.5  
+33450  com.docker.backe 10.7  
+85620  2.1.336          10.6  
+59756  Google Chrome He 7.7   
+Processes: 613 total, 7 running, 5 stuck, 601 sleeping, 4268 threads 
+2026/12/14 19:46:12
+Load Avg: 8.19, 3.77, 2.83 
+CPU usage: 45.28% user, 31.63% sys, 23.7% idle 
+SharedLibs: 242M resident, 48M data, 31M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3233M wired, 16G compressor), 74M unused.
+VM: 265T vsize, 6144M framework vsize, 9217524(67899) swapins, 13912307(104844) swapouts.
+Networks: packets: 421115820/505G in, 249854354/276G out.
+Disks: 23541621/564G read, 29187099/537G written.
+
+PID    COMMAND          %CPU  
+74156  com.apple.Virtua 636.5 
+62687  k6               214.4 
+0      kernel_task      175.1 
+62672  java             50.7  
+85491  idea             31.7  
+33450  com.docker.backe 14.0  
+62686  top              6.7   
+164    WindowServer     6.2   
+Processes: 611 total, 7 running, 5 stuck, 599 sleeping, 4270 threads 
+2026/12/14 19:46:14
+Load Avg: 8.19, 3.77, 2.83 
+CPU usage: 30.46% user, 39.26% sys, 30.27% idle 
+SharedLibs: 242M resident, 48M data, 31M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3011M wired, 16G compressor), 82M unused.
+VM: 264T vsize, 6144M framework vsize, 9292622(75098) swapins, 14002167(89860) swapouts.
+Networks: packets: 421120538/505G in, 249859047/276G out.
+Disks: 23579311/565G read, 29210363/538G written.
+
+PID    COMMAND          %CPU  
+74156  com.apple.Virtua 405.0 
+62687  k6               267.2 
+0      kernel_task      208.7 
+62672  java             43.0  
+85491  idea             31.9  
+33450  com.docker.backe 27.3  
+62686  top              5.9   
+164    WindowServer     4.1   
+Processes: 610 total, 5 running, 4 stuck, 601 sleeping, 4267 threads 
+2026/12/14 19:46:15
+Load Avg: 8.41, 3.89, 2.88 
+CPU usage: 31.68% user, 37.7% sys, 31.24% idle 
+SharedLibs: 242M resident, 48M data, 31M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (2928M wired, 17G compressor), 120M unused.
+VM: 264T vsize, 6144M framework vsize, 9357532(64910) swapins, 14102315(100148) swapouts.
+Networks: packets: 421125668/505G in, 249864152/276G out.
+Disks: 23611925/566G read, 29236206/539G written.
+
+PID    COMMAND          %CPU  
+74156  com.apple.Virtua 393.0 
+62687  k6               270.8 
+0      kernel_task      205.4 
+62672  java             58.5  
+85491  idea             28.4  
+33450  com.docker.backe 16.2  
+62686  top              5.8   
+164    WindowServer     4.0   
+Processes: 609 total, 4 running, 4 stuck, 601 sleeping, 4258 threads 
+2026/12/14 19:46:16
+Load Avg: 8.41, 3.89, 2.88 
+CPU usage: 7.39% user, 22.95% sys, 69.64% idle 
+SharedLibs: 242M resident, 48M data, 31M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (2947M wired, 16G compressor), 74M unused.
+VM: 263T vsize, 6144M framework vsize, 9438724(81192) swapins, 14191131(88816) swapouts.
+Networks: packets: 421127878/505G in, 249866340/276G out.
+Disks: 23652611/567G read, 29258857/541G written.
+
+PID    COMMAND          %CPU  
+62687  k6               158.3 
+0      kernel_task      144.3 
+74156  com.apple.Virtua 74.5  
+85491  idea             25.6  
+62672  java             13.5  
+33450  com.docker.backe 7.0   
+62686  top              4.7   
+164    WindowServer     4.6   
+Processes: 608 total, 2 running, 2 stuck, 604 sleeping, 4255 threads 
+2026/12/14 19:46:17
+Load Avg: 8.41, 3.89, 2.88 
+CPU usage: 8.30% user, 32.57% sys, 59.11% idle 
+SharedLibs: 242M resident, 48M data, 31M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3481M wired, 15G compressor), 236M unused.
+VM: 263T vsize, 6144M framework vsize, 9497122(58398) swapins, 14305207(114076) swapouts.
+Networks: packets: 421129778/505G in, 249868335/276G out.
+Disks: 23681902/568G read, 29287834/543G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      204.1 
+62687  k6               166.0 
+74156  com.apple.Virtua 93.5  
+85491  idea             37.4  
+59756  Google Chrome He 17.0  
+62672  java             15.6  
+164    WindowServer     13.0  
+84702  Google Chrome He 9.3   
+Processes: 605 total, 2 running, 20 stuck, 583 sleeping, 4266 threads 
+2026/12/14 19:46:18
+Load Avg: 8.41, 3.89, 2.88 
+CPU usage: 2.27% user, 16.48% sys, 81.24% idle 
+SharedLibs: 242M resident, 48M data, 31M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3154M wired, 14G compressor), 320M unused.
+VM: 262T vsize, 6144M framework vsize, 9556357(59235) swapins, 14387875(82668) swapouts.
+Networks: packets: 421130039/505G in, 249868563/276G out.
+Disks: 23711622/569G read, 29308606/544G written.
+
+PID    COMMAND          %CPU  
+62687  k6               118.7 
+0      kernel_task      88.8  
+74156  com.apple.Virtua 11.1  
+85491  idea             10.1  
+62686  top              4.3   
+164    WindowServer     2.7   
+62672  java             2.5   
+475    ControlCenter    2.3   
+Processes: 604 total, 2 running, 7 stuck, 595 sleeping, 4263 threads 
+2026/12/14 19:46:19
+Load Avg: 8.41, 3.89, 2.88 
+CPU usage: 2.32% user, 13.87% sys, 83.80% idle 
+SharedLibs: 242M resident, 48M data, 31M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3176M wired, 12G compressor), 267M unused.
+VM: 261T vsize, 6144M framework vsize, 9627921(71564) swapins, 14462371(74496) swapouts.
+Networks: packets: 421130271/505G in, 249868765/276G out.
+Disks: 23747634/570G read, 29327262/545G written.
+
+PID    COMMAND          %CPU  
+62687  k6               90.3  
+0      kernel_task      84.1  
+74156  com.apple.Virtua 18.7  
+85491  idea             12.6  
+62686  top              4.3   
+326    AppleCentauriAlp 2.3   
+636    avconferenced    2.2   
+62672  java             1.9   
+Processes: 603 total, 3 running, 8 stuck, 592 sleeping, 4263 threads 
+2026/12/14 19:46:20
+Load Avg: 7.98, 3.87, 2.88 
+CPU usage: 2.90% user, 22.88% sys, 74.21% idle 
+SharedLibs: 242M resident, 48M data, 31M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (2521M wired, 12G compressor), 86M unused.
+VM: 261T vsize, 6144M framework vsize, 9723422(95501) swapins, 14492667(30296) swapouts.
+Networks: packets: 421130792/505G in, 249869254/276G out.
+Disks: 23795480/572G read, 29335347/545G written.
+
+PID    COMMAND          %CPU  
+62687  k6               177.0 
+0      kernel_task      116.7 
+74156  com.apple.Virtua 20.6  
+85491  idea             14.8  
+62686  top              6.9   
+62672  java             4.1   
+385    sysmond          3.9   
+636    avconferenced    2.4   
+Processes: 603 total, 5 running, 3 stuck, 595 sleeping, 4257 threads 
+2026/12/14 19:46:21
+Load Avg: 7.98, 3.87, 2.88 
+CPU usage: 5.57% user, 42.13% sys, 52.28% idle 
+SharedLibs: 247M resident, 49M data, 31M linkedit.
+MemRegions: 126 total, 10M resident, 624K private, 2585M shared.
+PhysMem: 23G used (3008M wired, 11G compressor), 40M unused.
+VM: 261T vsize, 6144M framework vsize, 9814863(91441) swapins, 14502431(9764) swapouts.
+Networks: packets: 421131877/505G in, 249870311/276G out.
+Disks: 23841588/573G read, 29338029/546G written.
+
+PID    COMMAND          %CPU  
+62687  k6               400.4 
+0      kernel_task      187.8 
+74156  com.apple.Virtua 44.3  
+85491  idea             20.2  
+62672  java             8.1   
+62686  top              5.7   
+33450  com.docker.backe 5.3   
+33505  Docker Desktop H 3.7   
+Processes: 601 total, 2 running, 10 stuck, 589 sleeping, 4272 threads 
+2026/12/14 19:46:22
+Load Avg: 7.98, 3.87, 2.88 
+CPU usage: 5.50% user, 31.18% sys, 63.30% idle 
+SharedLibs: 247M resident, 49M data, 31M linkedit.
+MemRegions: 0 total, 0B resident, 624K private, 2585M shared.
+PhysMem: 23G used (3494M wired, 12G compressor), 387M unused.
+VM: 260T vsize, 6144M framework vsize, 9842767(27904) swapins, 14568671(66240) swapouts.
+Networks: packets: 421132507/505G in, 249870927/276G out.
+Disks: 23855592/574G read, 29354707/547G written.
+
+PID    COMMAND          %CPU  
+62687  k6               211.6 
+0      kernel_task      178.4 
+74156  com.apple.Virtua 50.5  
+85491  idea             16.6  
+85541  junie            11.5  
+59756  Google Chrome He 8.8   
+164    WindowServer     8.1   
+62686  top              6.8   
+Processes: 599 total, 3 running, 23 stuck, 573 sleeping, 4245 threads 
+2026/12/14 19:46:23
+Load Avg: 7.98, 3.87, 2.88 
+CPU usage: 3.48% user, 19.25% sys, 77.26% idle 
+SharedLibs: 247M resident, 49M data, 31M linkedit.
+MemRegions: 0 total, 0B resident, 624K private, 2585M shared.
+PhysMem: 23G used (3242M wired, 12G compressor), 327M unused.
+VM: 259T vsize, 6144M framework vsize, 9897467(54700) swapins, 14620259(51588) swapouts.
+Networks: packets: 421133013/505G in, 249871414/276G out.
+Disks: 23883155/574G read, 29367989/547G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      129.1 
+62687  k6               123.6 
+85491  idea             23.2  
+74156  com.apple.Virtua 16.9  
+189    airportd         5.6   
+164    WindowServer     5.3   
+62686  top              3.9   
+636    avconferenced    3.3   
+Processes: 598 total, 2 running, 9 stuck, 587 sleeping, 4243 threads 
+2026/12/14 19:46:24
+Load Avg: 7.58, 3.86, 2.88 
+CPU usage: 3.35% user, 19.30% sys, 77.34% idle 
+SharedLibs: 247M resident, 49M data, 31M linkedit.
+MemRegions: 0 total, 0B resident, 624K private, 2585M shared.
+PhysMem: 23G used (2960M wired, 12G compressor), 170M unused.
+VM: 259T vsize, 6144M framework vsize, 9952514(55047) swapins, 14672411(52152) swapouts.
+Networks: packets: 421133512/505G in, 249871893/276G out.
+Disks: 23910900/575G read, 29381244/548G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      122.7 
+62687  k6               117.2 
+85491  idea             25.9  
+74156  com.apple.Virtua 21.8  
+189    airportd         6.7   
+140    locationd        6.7   
+62686  top              4.3   
+164    WindowServer     4.1   
+Processes: 597 total, 2 running, 8 stuck, 587 sleeping, 4242 threads 
+2026/12/14 19:46:25
+Load Avg: 7.58, 3.86, 2.88 
+CPU usage: 4.11% user, 23.47% sys, 72.41% idle 
+SharedLibs: 247M resident, 49M data, 31M linkedit.
+MemRegions: 0 total, 0B resident, 624K private, 2585M shared.
+PhysMem: 23G used (2913M wired, 12G compressor), 177M unused.
+VM: 259T vsize, 6144M framework vsize, 9999972(47458) swapins, 14718067(45656) swapouts.
+Networks: packets: 421134010/505G in, 249872367/276G out.
+Disks: 23934676/576G read, 29392803/549G written.
+
+PID    COMMAND          %CPU  
+62687  k6               173.8 
+0      kernel_task      145.2 
+85491  idea             31.4  
+74156  com.apple.Virtua 14.3  
+385    sysmond          9.4   
+62686  top              4.5   
+62672  java             3.4   
+164    WindowServer     2.9   
+Processes: 597 total, 5 running, 5 stuck, 587 sleeping, 4236 threads 
+2026/12/14 19:46:26
+Load Avg: 7.58, 3.86, 2.88 
+CPU usage: 4.36% user, 21.3% sys, 74.59% idle 
+SharedLibs: 247M resident, 49M data, 31M linkedit.
+MemRegions: 36 total, 1040K resident, 624K private, 2585M shared.
+PhysMem: 23G used (3449M wired, 12G compressor), 239M unused.
+VM: 259T vsize, 6144M framework vsize, 10039763(39791) swapins, 14785719(67652) swapouts.
+Networks: packets: 421134351/505G in, 249872692/276G out.
+Disks: 23954851/577G read, 29409794/550G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      161.3 
+62687  k6               99.6  
+74156  com.apple.Virtua 36.0  
+85491  idea             26.1  
+164    WindowServer     7.9   
+59756  Google Chrome He 6.2   
+636    avconferenced    4.8   
+62686  top              4.7   
+Processes: 596 total, 3 running, 4 stuck, 589 sleeping, 4228 threads 
+2026/12/14 19:46:27
+Load Avg: 7.58, 3.86, 2.88 
+CPU usage: 2.95% user, 18.81% sys, 78.22% idle 
+SharedLibs: 247M resident, 49M data, 31M linkedit.
+MemRegions: 60 total, 1136K resident, 624K private, 2585M shared.
+PhysMem: 23G used (3429M wired, 12G compressor), 120M unused.
+VM: 258T vsize, 6144M framework vsize, 10083021(43258) swapins, 14829139(43420) swapouts.
+Networks: packets: 421134621/505G in, 249872986/276G out.
+Disks: 23976627/577G read, 29420860/551G written.
+
+PID    COMMAND          %CPU  
+62687  k6               124.2 
+0      kernel_task      116.7 
+85491  idea             21.4  
+74156  com.apple.Virtua 11.4  
+62686  top              4.4   
+636    avconferenced    3.1   
+164    WindowServer     2.2   
+85541  junie            2.1   
+Processes: 595 total, 3 running, 5 stuck, 587 sleeping, 4215 threads 
+2026/12/14 19:46:28
+Load Avg: 7.58, 3.86, 2.88 
+CPU usage: 2.83% user, 23.43% sys, 73.72% idle 
+SharedLibs: 247M resident, 49M data, 31M linkedit.
+MemRegions: 0 total, 0B resident, 624K private, 2585M shared.
+PhysMem: 23G used (3208M wired, 12G compressor), 87M unused.
+VM: 258T vsize, 6144M framework vsize, 10141749(58728) swapins, 14880063(50924) swapouts.
+Networks: packets: 421135015/505G in, 249873358/276G out.
+Disks: 24006054/578G read, 29433707/551G written.
+
+PID    COMMAND          %CPU  
+62687  k6               186.8 
+0      kernel_task      137.0 
+85491  idea             20.6  
+74156  com.apple.Virtua 13.6  
+164    WindowServer     5.2   
+62686  top              4.3   
+62672  java             3.5   
+85620  2.1.336          3.4   
+Processes: 594 total, 3 running, 5 stuck, 586 sleeping, 4231 threads 
+2026/12/14 19:46:29
+Load Avg: 7.61, 3.93, 2.91 
+CPU usage: 4.10% user, 31.62% sys, 64.27% idle 
+SharedLibs: 247M resident, 49M data, 31M linkedit.
+MemRegions: 0 total, 0B resident, 624K private, 2585M shared.
+PhysMem: 23G used (2931M wired, 12G compressor), 88M unused.
+VM: 257T vsize, 6144M framework vsize, 10195435(53686) swapins, 14917030(36967) swapouts.
+Networks: packets: 421135289/505G in, 249873611/276G out.
+Disks: 24033154/579G read, 29443023/552G written.
+
+PID    COMMAND          %CPU  
+62687  k6               264.9 
+0      kernel_task      162.1 
+85491  idea             25.3  
+74156  com.apple.Virtua 21.8  
+189    airportd         8.3   
+164    WindowServer     5.0   
+62686  top              4.7   
+85620  2.1.336          3.8   
+Processes: 589 total, 4 running, 7 stuck, 578 sleeping, 4233 threads 
+2026/12/14 19:46:31
+Load Avg: 7.61, 3.93, 2.91 
+CPU usage: 2.79% user, 18.63% sys, 78.56% idle 
+SharedLibs: 247M resident, 49M data, 31M linkedit.
+MemRegions: 126 total, 9472K resident, 624K private, 2585M shared.
+PhysMem: 23G used (2996M wired, 12G compressor), 110M unused.
+VM: 255T vsize, 6144M framework vsize, 10237270(41835) swapins, 14967433(50403) swapouts.
+Networks: packets: 421135573/505G in, 249873872/276G out.
+Disks: 24054087/580G read, 29455697/553G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      126.9 
+62687  k6               111.7 
+74156  com.apple.Virtua 20.3  
+85491  idea             17.7  
+62686  top              5.2   
+385    sysmond          2.9   
+164    WindowServer     2.5   
+62672  java             1.9   
+Processes: 587 total, 3 running, 5 stuck, 579 sleeping, 4224 threads 
+2026/12/14 19:46:32
+Load Avg: 7.61, 3.93, 2.91 
+CPU usage: 3.81% user, 17.18% sys, 79.0% idle 
+SharedLibs: 252M resident, 52M data, 33M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3466M wired, 12G compressor), 116M unused.
+VM: 254T vsize, 6144M framework vsize, 10275154(37884) swapins, 15037657(70224) swapouts.
+Networks: packets: 421135899/505G in, 249874213/276G out.
+Disks: 24073095/580G read, 29473354/554G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      125.2 
+62687  k6               91.8  
+74156  com.apple.Virtua 24.6  
+59756  Google Chrome He 17.8  
+85491  idea             11.6  
+636    avconferenced    6.9   
+164    WindowServer     6.4   
+62686  top              4.0   
+Processes: 586 total, 2 running, 3 stuck, 581 sleeping, 4218 threads 
+2026/12/14 19:46:33
+Load Avg: 7.61, 3.93, 2.91 
+CPU usage: 1.84% user, 18.42% sys, 79.73% idle 
+SharedLibs: 252M resident, 52M data, 33M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3021M wired, 12G compressor), 83M unused.
+VM: 254T vsize, 6144M framework vsize, 10325937(50783) swapins, 15070821(33164) swapouts.
+Networks: packets: 421136094/505G in, 249874386/276G out.
+Disks: 24098649/581G read, 29481707/554G written.
+
+PID    COMMAND          %CPU  
+62687  k6               141.8 
+0      kernel_task      107.3 
+85491  idea             12.1  
+74156  com.apple.Virtua 11.3  
+62686  top              6.0   
+164    WindowServer     2.1   
+62463  java             1.5   
+326    AppleCentauriAlp 1.5   
+Processes: 584 total, 3 running, 1 stuck, 580 sleeping, 4192 threads 
+2026/12/14 19:46:34
+Load Avg: 7.61, 3.93, 2.91 
+CPU usage: 2.13% user, 17.27% sys, 80.59% idle 
+SharedLibs: 252M resident, 52M data, 33M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3176M wired, 12G compressor), 122M unused.
+VM: 253T vsize, 6144M framework vsize, 10373076(47139) swapins, 15119093(48272) swapouts.
+Networks: packets: 421136325/505G in, 249874597/276G out.
+Disks: 24122234/582G read, 29493820/555G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      122.3 
+62687  k6               117.8 
+85491  idea             11.3  
+74156  com.apple.Virtua 11.2  
+62686  top              3.9   
+164    WindowServer     3.4   
+636    avconferenced    2.7   
+326    AppleCentauriAlp 1.9   
+Processes: 583 total, 4 running, 5 stuck, 574 sleeping, 4183 threads 
+2026/12/14 19:46:35
+Load Avg: 7.00, 3.86, 2.89 
+CPU usage: 2.68% user, 17.89% sys, 79.42% idle 
+SharedLibs: 252M resident, 52M data, 33M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (2819M wired, 12G compressor), 121M unused.
+VM: 253T vsize, 6144M framework vsize, 10426884(53808) swapins, 15168335(49242) swapouts.
+Networks: packets: 421136646/505G in, 249874896/276G out.
+Disks: 24149187/583G read, 29506227/556G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      119.8 
+62687  k6               113.5 
+74156  com.apple.Virtua 26.5  
+85491  idea             11.8  
+62686  top              4.4   
+62672  java             2.5   
+326    AppleCentauriAlp 1.7   
+453    ContinuityCaptur 1.4   
+Processes: 582 total, 4 running, 6 stuck, 572 sleeping, 4158 threads 
+2026/12/14 19:46:36
+Load Avg: 7.00, 3.86, 2.89 
+CPU usage: 3.4% user, 15.23% sys, 81.72% idle 
+SharedLibs: 252M resident, 52M data, 33M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (2924M wired, 12G compressor), 126M unused.
+VM: 252T vsize, 6144M framework vsize, 10471115(44231) swapins, 15214367(46032) swapouts.
+Networks: packets: 421137142/505G in, 249875372/276G out.
+Disks: 24171340/583G read, 29517741/556G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      108.1 
+62687  k6               97.1  
+85491  idea             13.3  
+189    airportd         11.3  
+74156  com.apple.Virtua 10.2  
+496    WiFiAgent        4.1   
+62686  top              4.1   
+385    sysmond          3.8   
+Processes: 581 total, 4 running, 8 stuck, 569 sleeping, 4151 threads 
+2026/12/14 19:46:37
+Load Avg: 7.00, 3.86, 2.89 
+CPU usage: 3.23% user, 15.47% sys, 81.28% idle 
+SharedLibs: 252M resident, 52M data, 33M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3421M wired, 12G compressor), 171M unused.
+VM: 252T vsize, 6144M framework vsize, 10513967(42852) swapins, 15283923(69556) swapouts.
+Networks: packets: 421138206/505G in, 249876423/276G out.
+Disks: 24192904/584G read, 29535176/558G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      102.1 
+62687  k6               87.3  
+74156  com.apple.Virtua 24.0  
+85491  idea             16.7  
+59756  Google Chrome He 4.9   
+636    avconferenced    4.9   
+164    WindowServer     4.1   
+62686  top              3.9   
+Processes: 580 total, 3 running, 5 stuck, 572 sleeping, 4138 threads 
+2026/12/14 19:46:38
+Load Avg: 7.00, 3.86, 2.89 
+CPU usage: 2.20% user, 18.58% sys, 79.20% idle 
+SharedLibs: 252M resident, 52M data, 33M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (2769M wired, 12G compressor), 178M unused.
+VM: 252T vsize, 6144M framework vsize, 10570037(56070) swapins, 15311651(27728) swapouts.
+Networks: packets: 421139289/505G in, 249877482/276G out.
+Disks: 24221066/585G read, 29542452/558G written.
+
+PID    COMMAND          %CPU  
+62687  k6               131.4 
+0      kernel_task      118.2 
+74156  com.apple.Virtua 15.1  
+85491  idea             11.4  
+62686  top              4.0   
+62672  java             2.8   
+326    AppleCentauriAlp 1.6   
+33450  com.docker.backe 1.5   
+Processes: 579 total, 3 running, 5 stuck, 571 sleeping, 4140 threads 
+2026/12/14 19:46:39
+Load Avg: 7.00, 3.86, 2.89 
+CPU usage: 2.25% user, 13.87% sys, 83.86% idle 
+SharedLibs: 252M resident, 52M data, 33M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3201M wired, 12G compressor), 117M unused.
+VM: 251T vsize, 6144M framework vsize, 10606744(36707) swapins, 15351807(40156) swapouts.
+Networks: packets: 421140582/505G in, 249878757/276G out.
+Disks: 24239494/585G read, 29552522/559G written.
+
+PID    COMMAND          %CPU  
+62687  k6               95.2  
+0      kernel_task      88.7  
+85491  idea             16.3  
+74156  com.apple.Virtua 7.7   
+164    WindowServer     4.9   
+62686  top              3.8   
+636    avconferenced    3.5   
+453    ContinuityCaptur 2.0   
+Processes: 578 total, 3 running, 5 stuck, 570 sleeping, 4134 threads 
+2026/12/14 19:46:40
+Load Avg: 7.08, 3.93, 2.92 
+CPU usage: 2.14% user, 18.49% sys, 79.36% idle 
+SharedLibs: 252M resident, 52M data, 33M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (2831M wired, 12G compressor), 197M unused.
+VM: 251T vsize, 6144M framework vsize, 10655474(48730) swapins, 15391011(39204) swapouts.
+Networks: packets: 421141498/505G in, 249879653/276G out.
+Disks: 24263946/586G read, 29562514/559G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      123.5 
+62687  k6               120.0 
+85491  idea             17.4  
+74156  com.apple.Virtua 15.7  
+1      launchd          4.9   
+62686  top              3.8   
+164    WindowServer     2.3   
+62672  java             2.1   
+Processes: 578 total, 6 running, 7 stuck, 565 sleeping, 4156 threads 
+2026/12/14 19:46:41
+Load Avg: 7.08, 3.93, 2.92 
+CPU usage: 3.62% user, 15.98% sys, 80.39% idle 
+SharedLibs: 252M resident, 52M data, 33M linkedit.
+MemRegions: 125 total, 7056K resident, 0B private, 2585M shared.
+PhysMem: 23G used (3172M wired, 12G compressor), 31M unused.
+VM: 251T vsize, 6144M framework vsize, 10713308(57834) swapins, 15460399(69388) swapouts.
+Networks: packets: 421141803/505G in, 249879935/276G out.
+Disks: 24292867/587G read, 29580021/560G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      109.4 
+62687  k6               88.0  
+74156  com.apple.Virtua 23.1  
+85491  idea             13.8  
+62686  top              5.2   
+85620  2.1.336          4.9   
+1      launchd          3.9   
+33450  com.docker.backe 3.2   
+Processes: 576 total, 3 running, 16 stuck, 557 sleeping, 4146 threads 
+2026/12/14 19:46:42
+Load Avg: 7.08, 3.93, 2.92 
+CPU usage: 3.90% user, 15.2% sys, 81.7% idle 
+SharedLibs: 253M resident, 52M data, 32M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3411M wired, 12G compressor), 179M unused.
+VM: 250T vsize, 6144M framework vsize, 10776569(63261) swapins, 15552119(91720) swapouts.
+Networks: packets: 421142084/505G in, 249880233/276G out.
+Disks: 24324695/588G read, 29602950/562G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      116.3 
+62687  k6               87.7  
+74156  com.apple.Virtua 22.5  
+85491  idea             21.5  
+164    WindowServer     6.2   
+62686  top              4.7   
+59756  Google Chrome He 3.6   
+636    avconferenced    3.4   
+Processes: 574 total, 3 running, 11 stuck, 560 sleeping, 4140 threads 
+2026/12/14 19:46:43
+Load Avg: 7.08, 3.93, 2.92 
+CPU usage: 4.89% user, 19.83% sys, 75.27% idle 
+SharedLibs: 253M resident, 52M data, 32M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3192M wired, 12G compressor), 343M unused.
+VM: 249T vsize, 6144M framework vsize, 10870343(93774) swapins, 15592663(40544) swapouts.
+Networks: packets: 421142411/505G in, 249880540/276G out.
+Disks: 24371625/589G read, 29613125/562G written.
+
+PID    COMMAND          %CPU  
+62687  k6               166.6 
+0      kernel_task      136.5 
+85491  idea             19.5  
+74156  com.apple.Virtua 11.9  
+62686  top              5.7   
+164    WindowServer     3.8   
+636    avconferenced    3.4   
+33450  com.docker.backe 2.2   
+Processes: 573 total, 3 running, 5 stuck, 565 sleeping, 4129 threads 
+2026/12/14 19:46:44
+Load Avg: 7.00, 3.97, 2.94 
+CPU usage: 4.69% user, 12.1% sys, 83.29% idle 
+SharedLibs: 253M resident, 52M data, 32M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3017M wired, 12G compressor), 109M unused.
+VM: 249T vsize, 6144M framework vsize, 10912956(42613) swapins, 15636063(43400) swapouts.
+Networks: packets: 421142742/505G in, 249880851/276G out.
+Disks: 24392941/590G read, 29623991/563G written.
+
+PID    COMMAND          %CPU  
+62687  k6               111.8 
+0      kernel_task      74.9  
+85491  idea             20.8  
+74156  com.apple.Virtua 12.7  
+164    WindowServer     4.3   
+62686  top              3.9   
+326    AppleCentauriAlp 1.9   
+62672  java             1.7   
+Processes: 572 total, 3 running, 4 stuck, 565 sleeping, 4128 threads 
+2026/12/14 19:46:45
+Load Avg: 7.00, 3.97, 2.94 
+CPU usage: 7.32% user, 15.79% sys, 76.87% idle 
+SharedLibs: 253M resident, 52M data, 32M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (2927M wired, 12G compressor), 289M unused.
+VM: 248T vsize, 6144M framework vsize, 10946486(33530) swapins, 15712435(76372) swapouts.
+Networks: packets: 421143069/505G in, 249881156/276G out.
+Disks: 24409714/591G read, 29643105/564G written.
+
+PID    COMMAND          %CPU  
+62687  k6               167.3 
+0      kernel_task      119.0 
+85491  idea             20.6  
+74156  com.apple.Virtua 18.0  
+62686  top              4.0   
+164    WindowServer     2.9   
+62672  java             1.8   
+326    AppleCentauriAlp 1.4   
+Processes: 571 total, 3 running, 5 stuck, 563 sleeping, 4127 threads 
+2026/12/14 19:46:46
+Load Avg: 7.00, 3.97, 2.94 
+CPU usage: 5.49% user, 17.19% sys, 77.31% idle 
+SharedLibs: 253M resident, 52M data, 32M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 23G used (3295M wired, 12G compressor), 453M unused.
+VM: 248T vsize, 6144M framework vsize, 10984951(38465) swapins, 15802891(90456) swapouts.
+Networks: packets: 421143451/505G in, 249881564/276G out.
+Disks: 24429006/591G read, 29665739/565G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      137.0 
+85491  idea             63.9  
+74156  com.apple.Virtua 49.8  
+62687  k6               29.7  
+59756  Google Chrome He 6.2   
+164    WindowServer     5.6   
+636    avconferenced    5.1   
+62672  java             4.8   
+Processes: 569 total, 3 running, 3 stuck, 563 sleeping, 4098 threads 
+2026/12/14 19:46:47
+Load Avg: 7.00, 3.97, 2.94 
+CPU usage: 4.3% user, 11.65% sys, 84.30% idle 
+SharedLibs: 253M resident, 52M data, 32M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 14G used (2968M wired, 6646M compressor), 8865M unused.
+VM: 247T vsize, 6144M framework vsize, 11036455(51504) swapins, 15823003(20112) swapouts.
+Networks: packets: 421143656/505G in, 249881747/276G out.
+Disks: 24455406/592G read, 29670841/566G written.
+
+PID    COMMAND          %CPU  
+85491  idea             87.9  
+0      kernel_task      43.5  
+74156  com.apple.Virtua 10.4  
+62686  top              4.3   
+453    ContinuityCaptur 3.5   
+62672  java             3.3   
+164    WindowServer     2.8   
+33505  Docker Desktop H 2.0   
+Processes: 569 total, 2 running, 567 sleeping, 4162 threads 
+2026/12/14 19:46:48
+Load Avg: 7.00, 3.97, 2.94 
+CPU usage: 8.39% user, 10.82% sys, 80.78% idle 
+SharedLibs: 253M resident, 52M data, 32M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 10G used (3184M wired, 1718M compressor), 13G unused.
+VM: 247T vsize, 6144M framework vsize, 11085100(48645) swapins, 15823003(0) swapouts.
+Networks: packets: 421153575/505G in, 249891645/276G out.
+Disks: 24481338/593G read, 29670896/566G written.
+
+PID    COMMAND          %CPU  
+85491  idea             130.5 
+62672  java             37.9  
+0      kernel_task      35.2  
+74156  com.apple.Virtua 12.2  
+33505  Docker Desktop H 10.8  
+62686  top              4.2   
+164    WindowServer     3.9   
+636    avconferenced    2.9   
+Processes: 569 total, 2 running, 567 sleeping, 4160 threads 
+2026/12/14 19:46:49
+Load Avg: 6.52, 3.92, 2.92 
+CPU usage: 1.78% user, 3.37% sys, 94.84% idle 
+SharedLibs: 253M resident, 52M data, 32M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 10G used (2478M wired, 1858M compressor), 13G unused.
+VM: 247T vsize, 6144M framework vsize, 11106648(21548) swapins, 15823517(514) swapouts.
+Networks: packets: 421153717/505G in, 249891767/276G out.
+Disks: 24493295/593G read, 29671191/566G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      26.2  
+74156  com.apple.Virtua 11.3  
+85491  idea             9.9   
+62686  top              4.3   
+62672  java             2.1   
+33505  Docker Desktop H 1.8   
+326    AppleCentauriAlp 1.6   
+33450  com.docker.backe 1.4   
+Processes: 570 total, 2 running, 568 sleeping, 4172 threads 
+2026/12/14 19:46:50
+Load Avg: 6.52, 3.92, 2.92 
+CPU usage: 1.98% user, 2.75% sys, 95.26% idle 
+SharedLibs: 253M resident, 52M data, 32M linkedit.
+MemRegions: 122 total, 6848K resident, 0B private, 2585M shared.
+PhysMem: 10G used (2464M wired, 1833M compressor), 13G unused.
+VM: 248T vsize, 6144M framework vsize, 11124663(18015) swapins, 15840377(16860) swapouts.
+Networks: packets: 421153863/505G in, 249891886/276G out.
+Disks: 24502743/593G read, 29675799/566G written.
+
+PID    COMMAND          %CPU  
+74156  com.apple.Virtua 22.0  
+0      kernel_task      18.0  
+85491  idea             10.3  
+62686  top              4.1   
+33450  com.docker.backe 2.4   
+326    AppleCentauriAlp 1.7   
+62672  java             1.6   
+394    wifip2pd         1.0   
+Processes: 570 total, 2 running, 568 sleeping, 4165 threads 
+2026/12/14 19:46:52
+Load Avg: 6.52, 3.92, 2.92 
+CPU usage: 2.47% user, 3.17% sys, 94.34% idle 
+SharedLibs: 253M resident, 52M data, 32M linkedit.
+MemRegions: 0 total, 0B resident, 0B private, 2585M shared.
+PhysMem: 10G used (2935M wired, 1808M compressor), 13G unused.
+VM: 248T vsize, 6144M framework vsize, 11142544(17881) swapins, 15857696(17319) swapouts.
+Networks: packets: 421154054/505G in, 249892069/276G out.
+Disks: 24511978/594G read, 29680445/566G written.
+
+PID    COMMAND          %CPU  
+0      kernel_task      17.4  
+74156  com.apple.Virtua 17.0  
+85491  idea             10.5  
+385    sysmond          4.4   
+62686  top              4.3   
+59756  Google Chrome He 3.8   
+636    avconferenced    3.7   
+40377  Activity Monitor 3.0   

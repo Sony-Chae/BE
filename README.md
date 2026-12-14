@@ -109,6 +109,30 @@ curl -X POST 'localhost:8080/dev/tokens?count=1000'   # [{ "userId": 1, "accessT
 - `/dev/tokens` 는 `provider = DUMMY` 회원을 count 명까지 만들고 토큰을 돌려줍니다. 다시 호출하면 같은 회원을 재사용합니다.
 - 다른 프로필에서는 컨트롤러 빈이 생성되지 않아 404 입니다. k6 사용법은 [`k6/README.md`](k6/README.md).
 
+### 쿠폰 발급 설정 (실험용 스위치)
+
+쿠폰 받기(`POST /api/users/me/coupons`)는 동시성 실험을 위해 설정으로 방식을 바꿉니다. 기본값이 배포용이고, 아무것도 안 바꾸면 Kafka 없이 동작합니다.
+
+| 설정 (환경변수) | 값 | 하는 일 |
+|---|---|---|
+| `coupon.issue.gate` (`COUPON_ISSUE_GATE`) | **`redis`** / `none` | DB 앞 관문. `redis`는 Redis 에서 수량·중복을 먼저 걸러 당첨자만 DB 로 보냄. `none`은 모든 요청이 DB 로 감 |
+| `coupon.issue.strategy` (`COUPON_ISSUE_STRATEGY`) | **`conditional-update`** / `pessimistic-lock` / `no-lock` | DB 에서 수량을 올리는 방식. `no-lock`은 초과 발급 비교용이라 `loadtest` 프로필에서만 켜짐 |
+| `coupon.issue.mode` (`COUPON_ISSUE_MODE`) | **`sync`** / `kafka` | 관문 통과 뒤 저장. `sync`는 요청 안에서 바로 저장(201). `kafka`는 Kafka 로 보내고 202, 컨슈머가 최대 500건씩 모아 한 번에 저장 |
+
+굵은 값이 기본값입니다. 방식별 측정 결과는 [`k6/README.md`](k6/README.md).
+
+**프로필 두 종류를 헷갈리지 않게:**
+
+| | 무엇을 켜나 | 켜는 법 |
+|---|---|---|
+| Spring 프로필 `loadtest` | 앱 동작 (`/dev/*` API, 긴 토큰, `no-lock`) | `--spring.profiles.active=loadtest` |
+| compose 프로필 `monitoring` | Prometheus·Grafana 컨테이너 | `docker compose --profile monitoring up -d` |
+| compose 프로필 `kafka` | Kafka 컨테이너 (`localhost:9092`) | `docker compose --profile kafka up -d` |
+
+Kafka 모드는 **컨테이너(`--profile kafka`)와 앱 설정(`COUPON_ISSUE_MODE=kafka`)을 둘 다** 켜야 합니다. `sync`로 띄우면 Kafka 관련 빈이 만들어지지 않아 브로커가 없어도 됩니다.
+
+> **알려진 한계 (Kafka 모드):** 저장 중 예외가 나면 배치를 1초 간격으로 3번 더 시도하고, 그래도 실패하면 배치 전체를 `coupon-issue.DLT`로 옮긴 뒤 넘어갑니다. DB가 몇 초 멈추는 일시적인 장애도 DLT로 가고, DLT는 자동으로 다시 처리하지 않습니다 (202를 받았지만 쿠폰이 없는 상태). 개선 방향: 일시적인 오류는 DLT로 보내지 않고 계속 재시도해서 Kafka에 쌓아 두고, 데이터 오류만 그 메시지 1건씩 DLT로 보냅니다. 측정할 때는 Grafana의 DLT 수가 0인지 확인합니다.
+
 ### 모니터링 (Prometheus + Grafana)
 
 ```bash

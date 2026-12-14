@@ -49,6 +49,12 @@ public class CouponGateStore {
         redisTemplate.execute(LOAD, key(coupon.getId()), args.toArray());
     }
 
+    /** 관문을 통과한 수. 아직 적재 전이면 null */
+    public Integer issuedCount(Long couponId) {
+        Object issued = redisTemplate.opsForHash().get(KEY_PREFIX + couponId, "issued");
+        return issued == null ? null : Integer.valueOf(issued.toString());
+    }
+
     public void evict(Long couponId) {
         redisTemplate.delete(KEY_PREFIX + couponId);
     }

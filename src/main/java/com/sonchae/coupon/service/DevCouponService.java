@@ -5,7 +5,11 @@ import com.sonchae.coupon.controller.dto.response.DevCouponResultResponse;
 import com.sonchae.coupon.domain.Coupon;
 import com.sonchae.coupon.mapper.CouponMapper;
 import com.sonchae.coupon.service.gate.CouponGate;
+import com.sonchae.coupon.service.gate.CouponGateStore;
+import com.sonchae.coupon.service.gate.NoCouponGate;
 import com.sonchae.coupon.service.issuer.CouponIssuer;
+import com.sonchae.coupon.service.processor.CouponIssueProcessor;
+import com.sonchae.coupon.service.processor.KafkaCouponIssueProcessor;
 import com.sonchae.global.payload.code.error.CouponErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
 import java.time.Clock;
@@ -24,6 +28,8 @@ public class DevCouponService {
 
     private final CouponMapper couponMapper;
     private final CouponGate couponGate;
+    private final CouponGateStore couponGateStore;
+    private final CouponIssueProcessor couponIssueProcessor;
     private final CouponIssuer couponIssuer;
     private final Clock clock;
 
@@ -40,8 +46,11 @@ public class DevCouponService {
     public DevCouponResultResponse getResult(Long couponId) {
         Coupon coupon = couponMapper.findById(couponId)
                 .orElseThrow(() -> new GeneralException(CouponErrorCode._COUPON_NOT_FOUND));
-        String issuer = name(couponGate) + " + " + name(couponIssuer);
-        return DevCouponResultResponse.of(issuer, coupon, couponMapper.countHistory(couponId));
+        // kafka 모드는 CouponIssuer 를 쓰지 않고 컨슈머가 따로 저장한다
+        Object saver = couponIssueProcessor instanceof KafkaCouponIssueProcessor ? couponIssueProcessor : couponIssuer;
+        String issuer = name(couponGate) + " + " + name(saver);
+        Integer gateIssuedCount = couponGate instanceof NoCouponGate ? null : couponGateStore.issuedCount(couponId);
+        return DevCouponResultResponse.of(issuer, coupon, gateIssuedCount, couponMapper.countHistory(couponId));
     }
 
     /** 프록시가 아닌 실제 구현체 이름 */

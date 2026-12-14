@@ -27,6 +27,34 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
 
+  # coupon.issue.mode=kafka 일 때만 접속한다. sync(기본)면 Kafka 가 없어도 된다
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      acks: all                  # 브로커가 저장했다고 답해야 성공. 멱등 프로듀서(중복 발행 방지)는 기본으로 켜져 있다
+      properties:
+        linger.ms: 5             # 5ms 동안 모아서 한 번에 보낸다. 요청마다 따로 보내지 않아 몰릴 때 덜 막힌다
+        # 브로커가 죽었을 때 요청 스레드가 오래 묶이지 않게 짧게 끊는다 (기본 60초/30초/2분)
+        max.block.ms: 2000
+        request.timeout.ms: 2000
+        delivery.timeout.ms: 3000
+        spring.json.add.type.headers: false   # 클래스 이름을 헤더에 싣지 않는다. 컨슈머가 받을 타입을 직접 정한다
+    consumer:
+      group-id: coupon-issue-saver
+      auto-offset-reset: earliest   # 처음 붙을 때 쌓여 있던 신청부터 저장한다
+      max-poll-records: 500         # 한 번에 받아 한 트랜잭션으로 저장할 최대 건수
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # JSON 이 깨진 메시지가 와도 컨슈머가 멈추지 않게 감싼다 (값이 null 로 들어와 건너뜀)
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        spring.json.value.default.type: com.sonchae.coupon.kafka.CouponIssueMessage
+        spring.json.use.type.headers: false
+    listener:
+      concurrency: 3   # 파티션 수만큼. 한 쿠폰은 한 파티션이라 한 컨슈머만 맡는다
+
 jwt:
   secret: ${JWT_SECRET}        # Base64, 디코딩 후 32바이트 이상 (openssl rand -base64 32)
   issuer: sonchae
@@ -95,6 +123,9 @@ coupon:
     # strategy: no-lock            # 락 없음: 초과 발급됨. loadtest 프로필에서만 켜짐
     # DB 앞 관문: redis(Redis 에서 먼저 걸러 당첨자만 DB 로 보냄) | none(모든 요청이 DB 까지 감)
     gate: ${COUPON_ISSUE_GATE:redis}
+    # 관문을 통과한 뒤 저장 방식: sync(요청 안에서 바로 DB 저장, 201) | kafka(Kafka 로 보내고 202, 컨슈머가 모아서 저장)
+    # kafka 는 docker compose --profile kafka up -d 로 브로커를 띄워야 한다
+    mode: ${COUPON_ISSUE_MODE:sync}
 
 product:
   discount:

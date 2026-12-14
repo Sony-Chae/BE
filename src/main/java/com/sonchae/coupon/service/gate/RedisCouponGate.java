@@ -27,10 +27,10 @@ public class RedisCouponGate implements CouponGate {
     private final CouponMapper couponMapper;
 
     @Override
-    public <T> T pass(Long couponId, Long userId, LocalDateTime now, Supplier<T> issueInDb) {
+    public <T> T pass(Long couponId, Long userId, LocalDateTime now, Supplier<T> issue) {
         enter(couponId, userId, now);
         try {
-                return issueInDb.get();
+            return issue.get();
         } catch (RuntimeException e) {
             restore(couponId, userId, e);
             throw e;

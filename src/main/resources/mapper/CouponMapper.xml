@@ -103,6 +103,21 @@
         VALUES (#{couponId}, #{userId}, #{issuedAt})
     </insert>
 
+    <!-- Kafka 모드: 컨슈머가 모은 발급 신청을 한 번에 저장. 중복(uk_coupon_user)은 무시되고 반환값은 실제로 들어간 행 수 -->
+    <insert id="insertHistoriesIgnoringDuplicates">
+        INSERT IGNORE INTO coupon_history (coupon_id, user_id, issued_at)
+        VALUES
+        <foreach collection="histories" item="h" separator=",">
+            (#{h.couponId}, #{h.userId}, #{h.issuedAt})
+        </foreach>
+    </insert>
+
+    <update id="increaseIssuedQuantity">
+        UPDATE coupon
+        SET issued_quantity = issued_quantity + #{count}
+        WHERE id = #{id}
+    </update>
+
     <select id="findIssuedUserIds" resultType="long">
         SELECT user_id FROM coupon_history WHERE coupon_id = #{couponId}
     </select>

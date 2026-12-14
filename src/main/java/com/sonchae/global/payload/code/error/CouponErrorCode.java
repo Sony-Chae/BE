@@ -17,7 +17,9 @@ public enum CouponErrorCode implements BaseCode {
     _COUPON_NOT_OPEN(HttpStatus.CONFLICT, "COUPON409-NOT_OPEN", "아직 오픈되지 않은 쿠폰입니다."),
     _COUPON_EXPIRED(HttpStatus.CONFLICT, "COUPON409-EXPIRED", "만료된 쿠폰입니다."),
     _COUPON_SOLD_OUT(HttpStatus.CONFLICT, "COUPON409-SOLD_OUT", "쿠폰이 모두 소진되었습니다."),
-    _COUPON_ALREADY_ISSUED(HttpStatus.CONFLICT, "COUPON409-ALREADY_ISSUED", "이미 발급받은 쿠폰입니다.");
+    _COUPON_ALREADY_ISSUED(HttpStatus.CONFLICT, "COUPON409-ALREADY_ISSUED", "이미 발급받은 쿠폰입니다."),
+    _COUPON_ISSUE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "COUPON503-ISSUE_UNAVAILABLE",
+            "쿠폰 발급 신청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.");
 
     private final HttpStatus httpStatus;
     private final String code;
