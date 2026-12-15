@@ -19,8 +19,8 @@ public record TodayCouponResponse(
         @Schema(description = "발급 마감까지 남은 초 (서버 시각 기준). 이미 마감됐으면 0", example = "3600") long secondsUntilClose,
         @Schema(description = "총 발급 수량", example = "100") int totalQuantity,
         @Schema(description = "남은 수량", example = "37") int remainingQuantity,
-        @Schema(description = "할인율 (%)", example = "15") int discountRate,
-        @Schema(description = "최대 할인 금액 (원). null 이면 상한 없음", example = "5000") Long maxDiscountAmount,
+        @Schema(description = "할인 금액 (원)", example = "3000") int discountAmount,
+        @Schema(description = "대상 상품 합계가 이 금액 이상이어야 쓸 수 있다 (원)", example = "10000") int minOrderAmount,
         @Schema(description = "내가 받았는지. 로그인하지 않았거나 토큰이 만료됐으면 null", example = "false", nullable = true)
         Boolean issued
 ) {
@@ -31,6 +31,6 @@ public record TodayCouponResponse(
                 CouponResponse.secondsUntil(coupon.getOpensAt(), now),
                 CouponResponse.secondsUntil(coupon.getClosesAt(), now),
                 coupon.getTotalQuantity(), coupon.remainingQuantity(),
-                coupon.getDiscountValue().intValue(), coupon.getMaxDiscountAmount(), issued);
+                coupon.getDiscountValue(), coupon.getMinOrderAmount(), issued);
     }
 }

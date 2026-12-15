@@ -81,21 +81,21 @@ class CouponTest {
     }
 
     @Test
-    void 관리자_특별_쿠폰은_전체_상품_30퍼센트_상한_없음() {
+    void 관리자_특별_쿠폰은_전체_상품_3만원_이상_5천원_할인() {
         Coupon coupon = coupon(100);
         assertThat(coupon.getCategoryId()).isNull();
-        assertThat(coupon.getDiscountType()).isEqualTo(DiscountType.PERCENTAGE);
-        assertThat(coupon.getDiscountValue()).isEqualByComparingTo("30");
-        assertThat(coupon.getMaxDiscountAmount()).isNull();
+        assertThat(coupon.getDiscountType()).isEqualTo(DiscountType.FIXED);
+        assertThat(coupon.getDiscountValue()).isEqualTo(5_000);
+        assertThat(coupon.getMinOrderAmount()).isEqualTo(30_000);
     }
 
     @Test
-    void 매일_회차_쿠폰은_대분류_전용_15퍼센트_최대_5천원() {
+    void 매일_회차_쿠폰은_대분류_전용_1만원_이상_3천원_할인() {
         Coupon coupon = Coupon.createDaily("12시 과자·간식 할인 쿠폰", 1L, 100, OPENS_AT, CLOSES_AT, NOW);
         assertThat(coupon.getCategoryId()).isEqualTo(1L);
-        assertThat(coupon.getDiscountType()).isEqualTo(DiscountType.PERCENTAGE);
-        assertThat(coupon.getDiscountValue()).isEqualByComparingTo("15");
-        assertThat(coupon.getMaxDiscountAmount()).isEqualTo(5_000L);
+        assertThat(coupon.getDiscountType()).isEqualTo(DiscountType.FIXED);
+        assertThat(coupon.getDiscountValue()).isEqualTo(3_000);
+        assertThat(coupon.getMinOrderAmount()).isEqualTo(10_000);
         assertThat(coupon.getIssuedQuantity()).isZero();
     }
 

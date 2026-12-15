@@ -3,6 +3,7 @@ package com.sonchae.coupon.mapper;
 import com.sonchae.coupon.constants.MyCouponStatus;
 import com.sonchae.coupon.domain.Coupon;
 import com.sonchae.coupon.domain.CouponHistory;
+import com.sonchae.coupon.domain.OwnedCoupon;
 import com.sonchae.coupon.mapper.dto.CouponCursor;
 import com.sonchae.coupon.mapper.dto.MyCouponCursor;
 import com.sonchae.coupon.mapper.dto.MyCouponRow;
@@ -36,6 +37,19 @@ public interface CouponMapper {
                                     @Param("now") LocalDateTime now,
                                     @Param("cursor") MyCouponCursor cursor,
                                     @Param("limit") int limit);
+
+    // ===== 사용 (CouponUsageService 가 사용) =====
+
+    /** 안 썼고 사용 기한이 남은 내 쿠폰을 기한이 빠른 순으로 */
+    List<OwnedCoupon> findUsableCoupons(@Param("userId") Long userId, @Param("now") LocalDateTime now);
+
+    /** 남의 쿠폰을 읽지 못하게 userId 를 조건에 함께 둔다 */
+    Optional<OwnedCoupon> findOwnedCoupon(@Param("userId") Long userId, @Param("couponHistoryId") Long couponHistoryId);
+
+    /** 안 쓴 쿠폰이거나 이미 이 주문에 쓴 쿠폰일 때만 1. 0 이면 다른 주문이 먼저 썼다 */
+    int markUsed(@Param("couponHistoryId") Long couponHistoryId, @Param("orderId") Long orderId);
+
+    int releaseByOrderId(@Param("orderId") Long orderId);
 
     // ===== 발급 (CouponIssuer 가 사용) =====
 

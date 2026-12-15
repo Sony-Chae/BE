@@ -11,6 +11,7 @@ public record OrderItemRow(
         int originalPrice,
         int unitPrice,
         int quantity,
-        int discountAmount
+        int discountAmount,
+        Long couponHistoryId
 ) {
 }

@@ -18,8 +18,8 @@ public interface AdminCouponSpecification {
                     + "- opensAt 이 과거면 만들자마자 열립니다 (수동 테스트용)\n"
                     + "- 기간: opensAt < closesAt, closesAt 은 현재 이후\n"
                     + "- 받은 쿠폰의 사용 기한은 받은 시각 + 7일입니다 (회차 마감과 별개)\n"
-                    + "- 전체 상품 30% 할인으로 고정이라 입력받지 않습니다 (상한 없음)\n"
-                    + "- 매일 12·14·16·20시 카테고리 쿠폰(15%, 최대 5,000원)은 스케줄러가 자동으로 만듭니다")
+                    + "- 전체 상품 합계 30,000원 이상 구매 시 5,000원 할인으로 고정이라 입력받지 않습니다\n"
+                    + "- 매일 12·14·16·20시 카테고리 쿠폰(그 카테고리 합계 10,000원 이상 구매 시 3,000원 할인)은 스케줄러가 자동으로 만듭니다")
     @ApiResponse(responseCode = "201", description = "생성 성공")
     @ApiResponse(responseCode = "400", description = "요청 값 오류, 기간 오류 (COUPON400-INVALID_PERIOD)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))

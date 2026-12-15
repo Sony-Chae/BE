@@ -9,9 +9,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDateTime;
 
-@Schema(description = "선착순 특별 쿠폰(전체 상품 30% 할인) 생성 요청. 시각은 모두 한국 시간(KST), 형식 yyyy-MM-ddTHH:mm:ss")
+@Schema(description = "선착순 특별 쿠폰(전체 상품 3만원 이상 5천원 할인) 생성 요청. 시각은 모두 한국 시간(KST), 형식 yyyy-MM-ddTHH:mm:ss")
 public record CouponCreateRequest(
-        @Schema(description = "쿠폰 이름", example = "연말 특별 30% 할인")
+        @Schema(description = "쿠폰 이름", example = "연말 특별 5천원 할인")
         @NotBlank(message = "name 은 필수입니다.")
         @Size(max = 100, message = "name 은 100자 이하로 입력해주세요.")
         String name,

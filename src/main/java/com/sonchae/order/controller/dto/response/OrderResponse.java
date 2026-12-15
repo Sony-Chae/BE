@@ -14,7 +14,7 @@ import java.util.List;
  * listAmount            정가 합계          Σ originalPrice × quantity
  * productDiscountAmount 상품 할인          listAmount - itemsAmount
  * itemsAmount           상품 금액 합계      Σ unitPrice × quantity
- * discountAmount        쿠폰 할인          현재 구현은 항상 0
+ * discountAmount        쿠폰 할인          Σ 상품별 쿠폰 할인액
  * shippingAmount        배송비
  * totalAmount           결제 금액          itemsAmount - discountAmount + shippingAmount
  * </pre>
@@ -37,7 +37,7 @@ public record OrderResponse(
         @Schema(description = "정가 합계", example = "6400") int listAmount,
         @Schema(description = "상품 할인 합계", example = "640") int productDiscountAmount,
         @Schema(description = "상품 금액 합계 (상품 할인 반영)", example = "5760") int itemsAmount,
-        @Schema(description = "쿠폰 할인 (현재 구현은 항상 0)", example = "0") int discountAmount,
+        @Schema(description = "쿠폰 할인 합계", example = "0") int discountAmount,
         @Schema(description = "배송비", example = "3000") int shippingAmount,
         @Schema(description = "결제 금액", example = "8760") int totalAmount,
 

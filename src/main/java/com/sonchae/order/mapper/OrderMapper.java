@@ -1,7 +1,9 @@
 package com.sonchae.order.mapper;
 
+import com.sonchae.order.constants.OrderStatus;
 import com.sonchae.order.domain.Order;
 import com.sonchae.order.domain.OrderItem;
+import com.sonchae.order.mapper.dto.OrderCouponTargetRow;
 import com.sonchae.order.mapper.dto.OrderItemRow;
 import com.sonchae.order.mapper.dto.OrderItemSummaryRow;
 import com.sonchae.order.mapper.dto.OrderRow;
@@ -31,6 +33,27 @@ public interface OrderMapper {
     Optional<OrderRow> findByIdAndUserId(@Param("orderId") Long orderId, @Param("userId") Long userId);
 
     List<OrderItemRow> findItemsByOrderId(@Param("orderId") Long orderId);
+
+    // ---------- 쿠폰 ----------
+
+    List<OrderCouponTargetRow> findCouponTargets(@Param("orderId") Long orderId);
+
+    /** 이 주문에 적용한 쿠폰 발급 id (오름차순) */
+    List<Long> findCouponHistoryIds(@Param("orderId") Long orderId);
+
+    /** 주문 행을 잠그고 최신 상태를 읽는다 */
+    Optional<OrderStatus> findStatusForUpdate(@Param("orderId") Long orderId);
+
+    /** 시작만 하고 끝나지 않은 결제 시도가 있는가 */
+    boolean existsReadyPayment(@Param("orderId") Long orderId);
+
+    int clearItemCoupons(@Param("orderId") Long orderId);
+
+    int updateItemCoupon(@Param("orderId") Long orderId, @Param("productId") Long productId,
+                         @Param("couponHistoryId") Long couponHistoryId, @Param("discountAmount") int discountAmount);
+
+    /** 쿠폰 할인 합계를 저장하고 결제 금액을 다시 계산한다 */
+    int updateDiscount(@Param("orderId") Long orderId, @Param("discountAmount") int discountAmount);
 
     /**
      * 내 주문 목록 한 페이지. 최신순(id DESC)이고 cursorId 가 있으면 그보다 작은 id 만 읽는다.

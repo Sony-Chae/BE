@@ -15,6 +15,11 @@ public enum OrderErrorCode implements BaseCode {
     _ORDER_DUPLICATE_ITEM(HttpStatus.BAD_REQUEST, "ORDER400-DUPLICATE_ITEM",
             "같은 상품을 두 번 주문할 수 없습니다. 수량으로 합쳐서 보내주세요."),
 
+    _ORDER_COUPON_OVERLAP(HttpStatus.BAD_REQUEST, "ORDER400-COUPON_OVERLAP",
+            "카테고리당 쿠폰은 1장만 쓸 수 있고, 전체 상품 쿠폰은 다른 쿠폰과 함께 쓸 수 없습니다."),
+    _ORDER_DUPLICATE_COUPON(HttpStatus.BAD_REQUEST, "ORDER400-DUPLICATE_COUPON",
+            "같은 쿠폰을 두 번 사용할 수 없습니다."),
+
     _ORDER_NOT_CANCELABLE(HttpStatus.CONFLICT, "ORDER409-NOT_CANCELABLE",
             "이미 결제·취소·만료된 주문은 취소할 수 없습니다."),
 

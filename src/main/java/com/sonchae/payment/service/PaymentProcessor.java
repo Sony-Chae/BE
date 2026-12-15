@@ -1,9 +1,11 @@
 package com.sonchae.payment.service;
 
 import com.sonchae.cart.service.CartService;
+import com.sonchae.coupon.service.CouponUsageService;
 import com.sonchae.global.payload.code.error.ChargeErrorCode;
 import com.sonchae.global.payload.code.error.OrderErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
+import com.sonchae.order.constants.OrderStatus;
 import com.sonchae.order.mapper.dto.OrderItemRow;
 import com.sonchae.order.service.OrderService;
 import com.sonchae.payment.constants.PaymentMethod;
@@ -63,10 +65,12 @@ public class PaymentProcessor {
     private final WalletService walletService;
     private final StockService stockService;
     private final CartService cartService;
+    private final CouponUsageService couponUsageService;
 
     /** TX1 — 주문 조회·소유권 확인·결제 가능 검증 후 시도를 기록한다. */
     @Transactional(timeout = TX_TIMEOUT_SECONDS)
     public Long recordAttempt(Long userId, Long orderId, PaymentMethod method) {
+        orderService.lockOrder(orderId);   // 시도 금액을 기록하는 동안 쿠폰이 바뀌지 않게 한다
         int amount = orderService.getPayableAmount(userId, orderId);
         OrderPayment payment = OrderPayment.start(orderId, method, amount);
         orderPaymentMapper.insert(payment);
@@ -82,6 +86,7 @@ public class PaymentProcessor {
      */
     @Transactional(timeout = TX_TIMEOUT_SECONDS)
     public PaymentResponse execute(Long userId, Long orderId, Long paymentId, PaymentMethod method) {
+        orderService.lockOrder(orderId);
         int amount = orderService.getPayableAmount(userId, orderId);
 
         // 락을 쥐기 전에 읽을 수 있는 것은 먼저 읽는다 — 아래 차감이 wallet 행을 잠근 뒤 이 SELECT 를
@@ -89,7 +94,10 @@ public class PaymentProcessor {
         // product_id 순으로 정렬돼 돌아온다 — 락 획득 순서를 고정해 데드락을 막는다
         List<OrderItemRow> items = orderService.getItems(orderId);
 
+        List<Long> couponHistoryIds = orderService.getCouponHistoryIds(orderId);
+
         int balanceAfter = walletService.deductForOrder(userId, amount, orderId);
+        couponUsageService.use(couponHistoryIds, orderId);   // 다른 주문이 먼저 썼으면 409, 전체 롤백
 
         for (OrderItemRow item : items) {
             stockService.deductForOrder(item.productId(), item.quantity(), orderId);
@@ -129,6 +137,7 @@ public class PaymentProcessor {
      */
     @Transactional(timeout = TX_TIMEOUT_SECONDS)
     public PgTransaction startPgPayment(Long userId, Long orderId) {
+        orderService.lockOrder(orderId);
         int amount = orderService.getPayableAmount(userId, orderId);
 
         PgTransaction transaction = PgTransaction.startOrderPayment(amount);
@@ -136,6 +145,9 @@ public class PaymentProcessor {
 
         OrderPayment payment = OrderPayment.startWithPg(orderId, transaction.getId(), amount);
         orderPaymentMapper.insert(payment);
+
+        // 쿠폰도 재고처럼 승인 전에 잡는다. 승인 뒤에 "이미 쓴 쿠폰" 이 드러나면 돈을 받고 취소해야 한다
+        couponUsageService.use(orderService.getCouponHistoryIds(orderId), orderId);
 
         // product_id 순으로 정렬돼 돌아온다 — 락 획득 순서를 고정해 데드락을 막는다
         for (OrderItemRow item : orderService.getItems(orderId)) {
@@ -280,6 +292,7 @@ public class PaymentProcessor {
             }
         }
         orderService.markCanceledFromPending(userId, orderId);
+        couponUsageService.release(orderId);
     }
 
     /**
@@ -295,6 +308,7 @@ public class PaymentProcessor {
         orderService.markCanceledFromPaid(userId, orderId);           // 먼저 잠근다
 
         int balanceAfter = walletService.restoreForOrder(userId, payment.amount(), orderId);
+        couponUsageService.release(orderId);
         restoreStock(orderId);
         orderPaymentMapper.updateCanceled(payment.paymentId());
         return balanceAfter;
@@ -330,6 +344,7 @@ public class PaymentProcessor {
             return false;
         }
         orderService.markCanceledFromPaidBySystem(row.orderId());
+        couponUsageService.release(row.orderId());
         restoreStock(row.orderId());
         orderPaymentMapper.updateCanceled(row.paymentId());
         return true;
@@ -367,9 +382,25 @@ public class PaymentProcessor {
     /** 종료 뒤처리 — 진입점이 둘이라도 자원을 되돌리는 코드는 한 곳이다. */
     private void releaseAfterTermination(PgPaymentRow row, TossError error) {
         orderPaymentMapper.updateFailed(row.paymentId(), error == null ? null : error.code());
+        releaseCouponsIfUnpaid(row.orderId());
 
         for (OrderItemRow item : orderService.getItems(row.orderId())) {
             stockService.releaseForOrder(item.productId(), item.quantity(), row.orderId());
+        }
+    }
+
+    /**
+     * 끝난 결제 시도가 잡아 둔 쿠폰을 돌려준다. 재고는 시도마다 따로 잡지만 <b>쿠폰은 주문에 하나로 잡으므로</b>
+     * 다른 시도가 쓰고 있으면 풀지 않는다 (결제 버튼을 두 번 눌러 하나만 만료된 경우, 다른 시도로 이미 결제된 경우).
+     *
+     * <p>주문 행을 먼저 잠가야 판정하는 사이에 새 결제가 시작되지 않는다.
+     */
+    private void releaseCouponsIfUnpaid(Long orderId) {
+        if (orderService.lockOrder(orderId) == OrderStatus.PAID) {
+            return;
+        }
+        if (orderPaymentMapper.findInFlightPgPaymentsByOrderId(orderId).isEmpty()) {
+            couponUsageService.release(orderId);
         }
     }
 }

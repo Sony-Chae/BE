@@ -14,7 +14,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 /**
- * 매일 회차 쿠폰을 만든다. 12·14·16·20시(설정값)에 열리는 대분류 전용 15% 쿠폰 (Coupon.createDaily).
+ * 매일 회차 쿠폰을 만든다. 12·14·16·20시(설정값)에 열리는 대분류 전용 3천원 할인 쿠폰 (Coupon.createDaily).
  *
  * 오픈·마감은 스케줄러가 시각마다 바꾸지 않는다. 미리 opens_at·closes_at 을 넣어 두면 Coupon.status(now) 가 계산한다.
  * 그래서 스케줄러가 늦게 돌거나 서버가 재시작돼도 오픈·마감 시각은 정확하다.

@@ -5,6 +5,7 @@ import com.sonchae.global.payload.code.error.OrderErrorCode;
 import com.sonchae.global.payload.code.error.PaymentErrorCode;
 import com.sonchae.global.payload.code.error.ProductErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
+import com.sonchae.order.constants.OrderStatus;
 import com.sonchae.order.controller.dto.request.OrderCreateRequest;
 import com.sonchae.order.controller.dto.request.OrderItemRequest;
 import com.sonchae.order.controller.dto.request.OrderListRequest;
@@ -46,8 +47,10 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>재고를 예약하지 않는다. 생성 시 재고 검증은 <b>빠른 실패</b>를 위한 것이고 보장이 아니다 —
  * 조회한 값으로 판정하므로 결제 시점까지 유효함을 보장하지 못한다. 최종 판정은 결제 트랜잭션에서만 한다.
  *
- * <p>이 단계에서 일부러 넣지 않은 것: 조건부 UPDATE · 락 · 멱등키 · 만료 배치 · 쿠폰 할인 계산.
+ * <p>이 단계에서 일부러 넣지 않은 것: 조건부 UPDATE · 락 · 멱등키 · 만료 배치.
  * 실험으로 깨뜨려 보고 넣는다.
+ *
+ * <p>쿠폰은 주문서를 만든 뒤 {@link OrderCouponService} 에서 고른다.
  */
 @Service
 @RequiredArgsConstructor
@@ -158,6 +161,24 @@ public class OrderService {
             throw new GeneralException(PaymentErrorCode._ORDER_NOT_PAYABLE);
         }
         return order.totalAmount();
+    }
+
+    /**
+     * 주문 행을 잠그고 최신 상태를 돌려준다. 결제 시작·결제 종료·쿠폰 변경이 서로 끼어들지 못하게 한다.
+     * 트랜잭션의 첫 조회로 불러야 한다 — 먼저 일반 SELECT 를 하면 그 시점 스냅샷이 잡혀,
+     * 락을 기다리는 동안 커밋된 변경을 이후 조회가 보지 못한다.
+     *
+     * @return 없는 주문이면 null (소유권·존재 검사는 이어지는 조회가 한다)
+     */
+    @Transactional
+    public OrderStatus lockOrder(Long orderId) {
+        return orderMapper.findStatusForUpdate(orderId).orElse(null);
+    }
+
+    /** 이 주문에 적용한 쿠폰 발급 id (오름차순). 결제가 사용 처리할 대상이다 */
+    @Transactional(readOnly = true)
+    public List<Long> getCouponHistoryIds(Long orderId) {
+        return orderMapper.findCouponHistoryIds(orderId);
     }
 
     /**

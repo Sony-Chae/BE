@@ -20,15 +20,15 @@ public record CouponResponse(
         long secondsUntilOpen,
         @Schema(description = "총 발급 수량", example = "100") int totalQuantity,
         @Schema(description = "남은 수량", example = "100") int remainingQuantity,
-        @Schema(description = "할인율 (%). 매일 회차 쿠폰 15, 특별 쿠폰 30", example = "15") int discountRate,
-        @Schema(description = "최대 할인 금액 (원). null 이면 상한 없음", example = "5000") Long maxDiscountAmount
+        @Schema(description = "할인 금액 (원)", example = "3000") int discountAmount,
+        @Schema(description = "대상 상품 합계가 이 금액 이상이어야 쓸 수 있다 (원)", example = "10000") int minOrderAmount
 ) {
     public static CouponResponse of(Coupon coupon, LocalDateTime now) {
         return new CouponResponse(
                 coupon.getId(), coupon.getName(), coupon.getCategoryId(), coupon.status(now),
                 coupon.getOpensAt(), coupon.getClosesAt(), secondsUntil(coupon.getOpensAt(), now),
                 coupon.getTotalQuantity(), coupon.remainingQuantity(),
-                coupon.getDiscountValue().intValue(), coupon.getMaxDiscountAmount());
+                coupon.getDiscountValue(), coupon.getMinOrderAmount());
     }
 
     /** 올림 — 0.3초 남았는데 0 을 주면 화면은 "오픈" 인데 발급은 거절되는 순간이 생긴다 */
