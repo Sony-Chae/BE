@@ -55,4 +55,22 @@ public class WalletLedger {
                 .refId(orderId)
                 .build();
     }
+
+    /**
+     * 충전으로 잔액이 늘었다. amount 는 양수로 기록한다.
+     *
+     * <p>refId 는 {@code wallet_charge.id} 다 (주문이 아니다).
+     * uk_ledger_ref ('WALLET_CHARGE', chargeId, 'CHARGE') 가 <b>이중 적립을 DB 에서 막는다</b> —
+     * confirm 과 웹훅과 대사 배치가 같은 충전을 각각 반영하려 해도 한 줄만 남는다.
+     */
+    public static WalletLedger charge(Long userId, int amount, int balanceAfter, Long chargeId) {
+        return WalletLedger.builder()
+                .userId(userId)
+                .type(LedgerType.CHARGE)
+                .amount(amount)
+                .balanceAfter(balanceAfter)
+                .refType(LedgerRefType.WALLET_CHARGE)
+                .refId(chargeId)
+                .build();
+    }
 }

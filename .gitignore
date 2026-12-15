@@ -15,3 +15,6 @@ out/
 logs/
 docker/mysql/data/
 docker/redis/data/
+
+# 결제창 수동 테스트 페이지 (로컬 전용 — 클라이언트 키를 각자 넣어 쓴다)
+src/main/resources/static/toss-charge-test.html
