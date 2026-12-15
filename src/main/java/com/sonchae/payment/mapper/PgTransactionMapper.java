@@ -21,6 +21,15 @@ public interface PgTransactionMapper {
                                             @Param("userId") Long userId);
 
     /**
+     * <b>소유권 검사가 없다. 시스템 경로에서만 쓴다</b> (웹훅·대사).
+     * 웹훅과 배치에는 사용자 컨텍스트가 없어서 userId 로 좁힐 수 없다.
+     *
+     * <p>사용자 요청 경로에서는 {@link #findChargeByOrderId} 를 써야 한다 —
+     * 이 메서드를 쓰면 남의 충전을 조작할 수 있다. 이름에 {@code ForSystem} 을 붙인 이유다.
+     */
+    Optional<ChargeRow> findChargeByOrderIdForSystem(@Param("pgOrderId") String pgOrderId);
+
+    /**
      * 승인을 맡는다. {@code REQUESTED → CONFIRMING} 으로 전이하며 결제키를 저장한다.
      *
      * <p><b>상태 전이 자체가 락이다.</b> 상태를 안 바꾸면 동시 요청 두 건이 같은 조건을

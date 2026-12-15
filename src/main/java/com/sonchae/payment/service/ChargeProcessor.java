@@ -65,6 +65,15 @@ public class ChargeProcessor {
     }
 
     /**
+     * <b>소유권 검사가 없다.</b> 웹훅·대사에는 사용자 컨텍스트가 없어서 userId 로 좁힐 수 없다.
+     * 사용자 요청 경로에서는 {@link #findCharge} 를 써야 한다.
+     */
+    @Transactional(readOnly = true)
+    public Optional<ChargeRow> findChargeForSystem(String orderId) {
+        return pgTransactionMapper.findChargeByOrderIdForSystem(orderId);
+    }
+
+    /**
      * 승인을 맡는다. <b>외부 호출 전에 커밋한다</b> —
      * 동시 요청 중 하나만 토스를 부르게 하고, 결제키를 미리 저장해 복구 수단을 확보한다.
      *
