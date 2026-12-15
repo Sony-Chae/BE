@@ -1,10 +1,12 @@
 package com.sonchae.product.mapper;
 
 import com.sonchae.product.domain.Product;
+import com.sonchae.product.mapper.dto.BestSellerRow;
 import com.sonchae.product.mapper.dto.ProductDetailRow;
 import com.sonchae.product.mapper.dto.ProductSearchCondition;
 import com.sonchae.product.mapper.dto.ProductSuggestionRow;
 import com.sonchae.product.mapper.dto.ProductSummaryRow;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;
@@ -19,6 +21,9 @@ public interface ProductMapper {
 
     /** 자동완성. keyword 는 LikeEscaper 로 이스케이프한 값이어야 한다. */
     List<ProductSuggestionRow> findSuggestions(@Param("keyword") String escapedKeyword, @Param("limit") int limit);
+
+    /** since 이후 결제 완료된 주문의 판매 수량 순 (취소 주문·품절 상품 제외) */
+    List<BestSellerRow> findBestSellers(@Param("since") LocalDateTime since, @Param("limit") int limit);
 
     Optional<ProductDetailRow> findDetailById(@Param("id") Long id);
 

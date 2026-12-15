@@ -7,6 +7,8 @@
 |---|---|
 | `20261202_hotrow_fk_toggle.sql` | 핫 로우(`users`·`product`) 참조 FK 8개를 일시 추가한다. FK 유무에 따른 처리량 차이를 측정하는 04단계 실험용. 왕복 검증 완료 (FK 8 → 16 → 8) |
 | `20261202_hotrow_fk_revert.sql` | 위 FK 8개를 제거해 기본 스키마로 되돌린다. FK 가 만든 인덱스는 남는다 (파일 주석 참고) |
+| `20261215_best_seller_demo.sql` | 홈 판매 순위(`GET /api/products/best-sellers`) 시연용 주문 12건을 넣는다. 최근 3일만 집계하므로 **발표 당일에 다시 실행**한다. 여러 번 실행해도 쌓이지 않는다 |
+| `20261215_best_seller_demo_revert.sql` | 위 시연용 주문만 지운다 |
 
 ```
 적용   docker compose exec -T mysql mysql -usonchae -psonchae sonchae < docker/mysql/experiment/<파일>

@@ -95,6 +95,31 @@
         LIMIT #{limit}
     </select>
 
+    <!--
+        최근 판매 순위. 취소하면 status 가 CANCELED 로 바뀌므로 PAID 만 세면 환불분이 빠진다.
+        주문에서 먼저 상품별로 합친 뒤 상품 정보를 붙인다 (idx_orders_status_paid_at).
+    -->
+    <select id="findBestSellers" resultType="com.sonchae.product.mapper.dto.BestSellerRow">
+        SELECT p.id, p.name, p.price, d.discount_rate, d.discounted_price,
+               st.quantity AS stock_quantity, p.image_url, p.product_gb,
+               p.category_id, s.name AS category_name, sold.sold_count
+        FROM (
+            SELECT oi.product_id, SUM(oi.quantity) AS sold_count
+            FROM orders o
+            JOIN order_item oi ON oi.order_id = o.id
+            WHERE o.status = 'PAID'
+              AND o.paid_at &gt;= #{since}
+            GROUP BY oi.product_id
+        ) sold
+        JOIN product p ON p.id = sold.product_id
+        JOIN category s ON s.id = p.category_id
+        JOIN stock st ON st.product_id = p.id
+        LEFT JOIN product_discount d ON d.product_id = p.id
+        WHERE st.quantity &gt; 0
+        ORDER BY sold.sold_count DESC, p.id DESC
+        LIMIT #{limit}
+    </select>
+
     <select id="findDetailById" resultType="com.sonchae.product.mapper.dto.ProductDetailRow">
         SELECT p.id, p.report_no, p.name, p.price, COALESCE(st.quantity, 0) AS stock_quantity, p.product_gb,
                p.category_id, s.name AS category_name,
