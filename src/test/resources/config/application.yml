@@ -1,0 +1,13 @@
+# 테스트 전용 설정. src/main/resources/application.yml 위에 덮어쓴다 (classpath:config/ 가 나중에 적용된다).
+# 테스트가 주문·지갑 테이블을 비우므로 개발용 DB(sonchae)와 나눈다. .env 의 DB_NAME 은 쓰지 않는다.
+spring:
+  datasource:
+    # DB 가 없으면 만든다. sonchae 계정은 DB 를 만들 권한이 없어 docker-compose.yml 의 로컬 root 를 쓴다
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/sonchae_test?createDatabaseIfNotExist=true&serverTimezone=Asia/Seoul&characterEncoding=UTF-8&rewriteBatchedStatements=true
+    username: root
+    password: root
+  flyway:
+    locations: classpath:db/migration,classpath:db/testdata
+  data:
+    redis:
+      database: 1   # 개발용은 0. 쿠폰 id 가 겹쳐도 개발용 남은 수량을 건드리지 않는다

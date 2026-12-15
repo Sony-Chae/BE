@@ -30,7 +30,7 @@ docker compose up -d      # MySQL, Redis
 | GET | `/api/products/{productId}/restock-subscriptions` | 재입고 알림을 신청했는지 (비로그인이면 false) |
 | POST | `/api/products/{productId}/restock-subscriptions` | 🔒 재입고 알림 신청 (품절 상품만, 1회용) |
 | DELETE | `/api/products/{productId}/restock-subscriptions` | 🔒 재입고 알림 신청 취소 |
-| POST | `/api/admin/products/{productId}/restocks` | 🔒 입고 (관리자, `quantity`). 품절이던 상품이면 신청자에게 알림 |
+| POST | `/api/admin/products/{productId}/restocks` | 🔒 입고 (관리자, `quantity`). 재입고 알림 신청자가 있으면 알림 |
 | GET | `/api/users/me/notifications` | 🔒 내 알림 목록 무한스크롤 (`cursor`, `size`) |
 | GET | `/api/users/me/notifications/unread-count` | 🔒 안 읽은 알림 수 |
 | POST | `/api/users/me/notifications/{notificationId}/read` | 🔒 알림 읽음 처리 |
@@ -360,6 +360,7 @@ FK 유무가 처리량에 미치는 영향은 부하 테스트에서 측정해 �
   - 아직 merge 전이고 내 로컬에만 적용됐다면: 파일을 고친 뒤 `DELETE FROM flyway_schema_history WHERE version = '...'` 하고 해당 변경을 손으로 되돌린 다음 다시 실행합니다.
 - **파일 하나에 변경 하나.** MySQL 은 DDL 이 롤백되지 않아서, 중간에 실패하면 앞부분만 적용된 채 남습니다. 실패한 버전은 손으로 정리한 뒤 `flyway_schema_history` 의 실패 행(`success = 0`)을 지우고 다시 실행합니다.
 - `out-of-order: true` 라서 내가 더 늦은 버전을 이미 적용했어도, 다른 사람 브랜치에서 들어온 이전 시각 버전이 적용됩니다. 그러니 **서로의 변경에 의존하는 마이그레이션은 상대 PR 이 merge 된 뒤** 만드세요.
+- `./gradlew build`·`test` 는 **테스트 전용 DB `sonchae_test`** 와 Redis 1번 DB 를 씁니다. 없으면 자동으로 만들고, 개발용 데이터(`sonchae`)는 건드리지 않습니다. 테스트용 회원·상품은 `src/test/resources/db/testdata/` 에 있습니다.
 - 부하 테스트처럼 되돌릴 일시적 변경은 마이그레이션이 아니라 `docker/mysql/experiment/` 에 둡니다.
 
 Flyway 도입 전부터 쓰던 로컬 DB (한 번만)
