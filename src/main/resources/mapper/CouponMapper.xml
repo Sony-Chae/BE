@@ -4,15 +4,15 @@
 <mapper namespace="com.sonchae.coupon.mapper.CouponMapper">
 
     <sql id="columns">
-        id, name, total_quantity, issued_quantity, opens_at, closes_at,
-        discount_type, discount_value, created_at, updated_at
+        id, name, category_id, total_quantity, issued_quantity, opens_at, closes_at,
+        discount_type, discount_value, max_discount_amount, created_at, updated_at
     </sql>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO coupon (name, total_quantity, issued_quantity, opens_at, closes_at,
-                            discount_type, discount_value)
-        VALUES (#{name}, #{totalQuantity}, #{issuedQuantity}, #{opensAt}, #{closesAt},
-                #{discountType}, #{discountValue})
+        INSERT INTO coupon (name, category_id, total_quantity, issued_quantity, opens_at, closes_at,
+                            discount_type, discount_value, max_discount_amount)
+        VALUES (#{name}, #{categoryId}, #{totalQuantity}, #{issuedQuantity}, #{opensAt}, #{closesAt},
+                #{discountType}, #{discountValue}, #{maxDiscountAmount})
     </insert>
 
     <select id="findById" resultType="com.sonchae.coupon.domain.Coupon">
@@ -47,7 +47,9 @@
         SELECT h.id             AS coupon_history_id,
                h.coupon_id      AS coupon_id,
                c.name           AS name,
+               c.category_id    AS category_id,
                c.discount_value AS discount_value,
+               c.max_discount_amount AS max_discount_amount,
                h.issued_at      AS issued_at,
                h.expires_at     AS expires_at,
                (o.id IS NOT NULL) AS used

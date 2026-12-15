@@ -8,7 +8,9 @@ public record MyCouponRow(
         Long couponHistoryId,
         Long couponId,
         String name,
+        Long categoryId,
         BigDecimal discountValue,
+        Long maxDiscountAmount,
         LocalDateTime issuedAt,
         LocalDateTime expiresAt,
         boolean used
