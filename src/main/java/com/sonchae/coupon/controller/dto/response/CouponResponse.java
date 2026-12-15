@@ -10,10 +10,10 @@ import java.time.LocalDateTime;
 public record CouponResponse(
         @Schema(description = "쿠폰 id", example = "2") Long couponId,
         @Schema(description = "쿠폰 이름", example = "12시 선착순 30% 할인") String name,
-        @Schema(description = "SCHEDULED(오픈 전) | OPEN(발급 중) | SOLD_OUT(소진) | EXPIRED(만료)", example = "SCHEDULED")
+        @Schema(description = "SCHEDULED(오픈 전) | OPEN(발급 중) | SOLD_OUT(소진) | CLOSED(발급 마감)", example = "SCHEDULED")
         CouponStatus status,
         @Schema(description = "발급 시작 시각", example = "2026-12-08T12:00:00") LocalDateTime opensAt,
-        @Schema(description = "만료 시각. 시드 쿠폰만 null", example = "2026-12-15T23:59:59") LocalDateTime expiresAt,
+        @Schema(description = "발급 마감 시각. 시드 쿠폰만 null", example = "2026-12-08T14:00:00") LocalDateTime closesAt,
         @Schema(description = "오픈까지 남은 초 (서버 시각 기준). 이미 열렸으면 0. "
                 + "기기 시계가 틀려도 카운트다운이 맞도록 이 값으로 계산한다", example = "3600")
         long secondsUntilOpen,
@@ -24,7 +24,7 @@ public record CouponResponse(
     public static CouponResponse of(Coupon coupon, LocalDateTime now) {
         return new CouponResponse(
                 coupon.getId(), coupon.getName(), coupon.status(now),
-                coupon.getOpensAt(), coupon.getExpiresAt(), secondsUntilOpen(coupon.getOpensAt(), now),
+                coupon.getOpensAt(), coupon.getClosesAt(), secondsUntilOpen(coupon.getOpensAt(), now),
                 coupon.getTotalQuantity(), coupon.remainingQuantity(),
                 coupon.getDiscountValue().intValue());
     }

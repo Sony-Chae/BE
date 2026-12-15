@@ -14,10 +14,10 @@ public record MyCouponResponse(
         @Schema(description = "쿠폰 id", example = "2") Long couponId,
         @Schema(description = "쿠폰 이름", example = "12시 선착순 30% 할인") String name,
         @Schema(description = "할인율 (%)", example = "30") int discountRate,
-        @Schema(description = "상태. AVAILABLE(사용 가능) | USED(사용됨) | EXPIRED(만료)", example = "AVAILABLE")
+        @Schema(description = "상태. AVAILABLE(사용 가능) | USED(사용됨) | EXPIRED(사용 기한 지남)", example = "AVAILABLE")
         MyCouponStatus status,
         @Schema(description = "받은 시각", example = "2026-12-08T12:00:01") LocalDateTime issuedAt,
-        @Schema(description = "만료 시각. 시드 쿠폰만 null", example = "2026-12-15T23:59:59") LocalDateTime expiresAt
+        @Schema(description = "사용 기한. 받은 시각 + 7일", example = "2026-12-15T12:00:01") LocalDateTime expiresAt
 ) implements CouponIssueResponse {
 
     /** 쿠폰 받기(sync)로 방금 저장됐을 때 */
@@ -26,11 +26,11 @@ public record MyCouponResponse(
         return HttpStatus.CREATED;
     }
 
-    /** 방금 받은 쿠폰: 아직 안 썼고 만료 전에만 받을 수 있으니 항상 AVAILABLE */
+    /** 방금 받은 쿠폰: 아직 안 썼고 기한이 7일 남았으니 항상 AVAILABLE */
     public static MyCouponResponse of(Coupon coupon, CouponHistory history) {
         return new MyCouponResponse(history.getId(), coupon.getId(), coupon.getName(),
                 coupon.getDiscountValue().intValue(), MyCouponStatus.AVAILABLE,
-                history.getIssuedAt(), coupon.getExpiresAt());
+                history.getIssuedAt(), history.getExpiresAt());
     }
 
     public static MyCouponResponse of(MyCouponRow row, LocalDateTime now) {

@@ -10,18 +10,17 @@ class MyCouponStatusTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 9, 12, 0);
 
     @Test
-    void 쓰인_쿠폰은_만료가_지나도_USED() {
+    void 쓰인_쿠폰은_사용_기한이_지나도_USED() {
         assertThat(MyCouponStatus.of(true, NOW.minusDays(1), NOW)).isEqualTo(MyCouponStatus.USED);
     }
 
     @Test
-    void 안_쓰였고_만료_시각이_지나면_EXPIRED() {
+    void 안_쓰였고_사용_기한이_지나면_EXPIRED() {
         assertThat(MyCouponStatus.of(false, NOW, NOW)).isEqualTo(MyCouponStatus.EXPIRED);
     }
 
     @Test
-    void 안_쓰였고_만료_전이거나_만료가_없으면_AVAILABLE() {
+    void 안_쓰였고_사용_기한_전이면_AVAILABLE() {
         assertThat(MyCouponStatus.of(false, NOW.plusSeconds(1), NOW)).isEqualTo(MyCouponStatus.AVAILABLE);
-        assertThat(MyCouponStatus.of(false, null, NOW)).isEqualTo(MyCouponStatus.AVAILABLE);
     }
 }

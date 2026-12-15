@@ -46,7 +46,7 @@ public class RedisCouponGate implements CouponGate {
         switch (result) {
             case ENTERED -> { }
             case NOT_OPEN -> throw new GeneralException(CouponErrorCode._COUPON_NOT_OPEN);
-            case EXPIRED -> throw new GeneralException(CouponErrorCode._COUPON_EXPIRED);
+            case CLOSED -> throw new GeneralException(CouponErrorCode._COUPON_CLOSED);
             case ALREADY_ISSUED -> throw new GeneralException(CouponErrorCode._COUPON_ALREADY_ISSUED);
             case SOLD_OUT -> throw new GeneralException(CouponErrorCode._COUPON_SOLD_OUT);
             case NOT_LOADED -> throw new IllegalStateException("쿠폰 관문 적재 실패: couponId=" + couponId);

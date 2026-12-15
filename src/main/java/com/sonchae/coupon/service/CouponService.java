@@ -37,12 +37,12 @@ public class CouponService {
         return CouponResponse.of(findCoupon(coupon.getId()), now);
     }
 
-    /** 홈 화면용: 만료 안 된 쿠폰을 오픈 시각 순으로. size + 1 건을 조회해 다음 페이지 여부를 판단한다. */
+    /** 홈 화면용: 마감 안 된 쿠폰을 오픈 시각 순으로. size + 1 건을 조회해 다음 페이지 여부를 판단한다. */
     public CursorResponse<CouponResponse> getCoupons(CouponSearchRequest request) {
         LocalDateTime now = LocalDateTime.now(clock);
         CouponCursor cursor = request.cursor() == null ? null : CouponCursor.decode(request.cursor());
 
-        List<Coupon> rows = couponMapper.findAllNotExpired(now, cursor, request.size() + 1);
+        List<Coupon> rows = couponMapper.findAllNotClosed(now, cursor, request.size() + 1);
         boolean hasNext = rows.size() > request.size();
         List<Coupon> page = hasNext ? rows.subList(0, request.size()) : rows;
 

@@ -19,8 +19,8 @@ public interface CouponMapper {
 
     Optional<Coupon> findById(@Param("id") Long id);
 
-    /** 만료 안 된 쿠폰을 오픈 시각 순으로 (홈 화면). limit 은 size + 1 */
-    List<Coupon> findAllNotExpired(@Param("now") LocalDateTime now,
+    /** 마감 안 된 쿠폰을 오픈 시각 순으로 (홈 화면). limit 은 size + 1 */
+    List<Coupon> findAllNotClosed(@Param("now") LocalDateTime now,
                                    @Param("cursor") CouponCursor cursor,
                                    @Param("limit") int limit);
 

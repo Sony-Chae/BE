@@ -4,14 +4,14 @@
 <mapper namespace="com.sonchae.coupon.mapper.CouponMapper">
 
     <sql id="columns">
-        id, name, total_quantity, issued_quantity, opens_at, expires_at,
+        id, name, total_quantity, issued_quantity, opens_at, closes_at,
         discount_type, discount_value, created_at, updated_at
     </sql>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO coupon (name, total_quantity, issued_quantity, opens_at, expires_at,
+        INSERT INTO coupon (name, total_quantity, issued_quantity, opens_at, closes_at,
                             discount_type, discount_value)
-        VALUES (#{name}, #{totalQuantity}, #{issuedQuantity}, #{opensAt}, #{expiresAt},
+        VALUES (#{name}, #{totalQuantity}, #{issuedQuantity}, #{opensAt}, #{closesAt},
                 #{discountType}, #{discountValue})
     </insert>
 
@@ -22,13 +22,13 @@
     </select>
 
     <!--
-        홈 화면용: 만료 안 된 쿠폰을 오픈 시각이 빠른 순으로 (진행 중 → 곧 열릴 것).
-        keyset 은 ORDER BY (opens_at, id) 와 같은 순서로 비교한다. expires_at NULL 은 V1 시드 쿠폰(만료 없음).
+        홈 화면용: 마감 안 된 쿠폰을 오픈 시각이 빠른 순으로 (진행 중 → 곧 열릴 것).
+        keyset 은 ORDER BY (opens_at, id) 와 같은 순서로 비교한다. closes_at NULL 은 V1 시드 쿠폰(마감 없음).
     -->
-    <select id="findAllNotExpired" resultType="com.sonchae.coupon.domain.Coupon">
+    <select id="findAllNotClosed" resultType="com.sonchae.coupon.domain.Coupon">
         SELECT <include refid="columns"/>
         FROM coupon
-        WHERE (expires_at IS NULL OR expires_at &gt; #{now})
+        WHERE (closes_at IS NULL OR closes_at &gt; #{now})
         <if test="cursor != null">
             AND (opens_at &gt; #{cursor.opensAt} OR (opens_at = #{cursor.opensAt} AND id &gt; #{cursor.id}))
         </if>
@@ -39,8 +39,8 @@
     <!--
         내 쿠폰 목록: 받은 순서 최신순(h.id DESC). 상태는 컬럼 없이 계산한다 (MyCouponStatus 와 같은 기준).
           USED      : 주문이 이 발급분을 가리킴 (uk_orders_coupon_history 라 주문은 최대 1건, 취소하면 NULL 로 풀림)
-          EXPIRED   : 안 쓰였고 expires_at &lt;= now
-          AVAILABLE : 안 쓰였고 만료 전 (expires_at NULL 은 V1 시드 쿠폰, 만료 없음)
+          EXPIRED   : 안 쓰였고 사용 기한(h.expires_at) &lt;= now
+          AVAILABLE : 안 쓰였고 사용 기한 전
         회원 기준 조회는 idx_coupon_history_user (user_id, id) 를 탄다.
     -->
     <select id="findMyCoupons" resultType="com.sonchae.coupon.mapper.dto.MyCouponRow">
@@ -49,7 +49,7 @@
                c.name           AS name,
                c.discount_value AS discount_value,
                h.issued_at      AS issued_at,
-               c.expires_at     AS expires_at,
+               h.expires_at     AS expires_at,
                (o.id IS NOT NULL) AS used
         FROM coupon_history h
         JOIN coupon c ON c.id = h.coupon_id
@@ -64,11 +64,11 @@
             </when>
             <when test="status != null and status.name() == 'EXPIRED'">
                 AND o.id IS NULL
-                AND c.expires_at &lt;= #{now}
+                AND h.expires_at &lt;= #{now}
             </when>
             <when test="status != null and status.name() == 'AVAILABLE'">
                 AND o.id IS NULL
-                AND (c.expires_at IS NULL OR c.expires_at &gt; #{now})
+                AND h.expires_at &gt; #{now}
             </when>
         </choose>
         ORDER BY h.id DESC
@@ -99,16 +99,16 @@
     </update>
 
     <insert id="insertHistory" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO coupon_history (coupon_id, user_id, issued_at)
-        VALUES (#{couponId}, #{userId}, #{issuedAt})
+        INSERT INTO coupon_history (coupon_id, user_id, issued_at, expires_at)
+        VALUES (#{couponId}, #{userId}, #{issuedAt}, #{expiresAt})
     </insert>
 
     <!-- Kafka 모드: 컨슈머가 모은 발급 신청을 한 번에 저장. 중복(uk_coupon_user)은 무시되고 반환값은 실제로 들어간 행 수 -->
     <insert id="insertHistoriesIgnoringDuplicates">
-        INSERT IGNORE INTO coupon_history (coupon_id, user_id, issued_at)
+        INSERT IGNORE INTO coupon_history (coupon_id, user_id, issued_at, expires_at)
         VALUES
         <foreach collection="histories" item="h" separator=",">
-            (#{h.couponId}, #{h.userId}, #{h.issuedAt})
+            (#{h.couponId}, #{h.userId}, #{h.issuedAt}, #{h.expiresAt})
         </foreach>
     </insert>
 

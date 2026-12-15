@@ -26,11 +26,12 @@ public record CouponCreateRequest(
         @NotNull(message = "opensAt 은 필수입니다.")
         LocalDateTime opensAt,
 
-        @Schema(description = "만료 시각 (KST). 이 시각부터 발급·사용 불가. opensAt 보다 뒤여야 한다", example = "2026-12-15T23:59:59")
-        @NotNull(message = "expiresAt 은 필수입니다.")
-        LocalDateTime expiresAt
+        @Schema(description = "발급 마감 시각 (KST). 이 시각부터 발급 불가. opensAt 보다 뒤여야 한다. "
+                + "받은 쿠폰은 받은 시각부터 7일 동안 쓸 수 있다", example = "2026-12-08T14:00:00")
+        @NotNull(message = "closesAt 은 필수입니다.")
+        LocalDateTime closesAt
 ) {
     public Coupon toCoupon(LocalDateTime now) {
-        return Coupon.create(name, totalQuantity, opensAt, expiresAt, now);
+        return Coupon.create(name, totalQuantity, opensAt, closesAt, now);
     }
 }

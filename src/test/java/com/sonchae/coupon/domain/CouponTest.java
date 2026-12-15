@@ -15,10 +15,10 @@ class CouponTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 7, 11, 0);
     private static final LocalDateTime OPENS_AT = LocalDateTime.of(2026, 12, 7, 12, 0);
-    private static final LocalDateTime EXPIRES_AT = LocalDateTime.of(2026, 12, 14, 0, 0);
+    private static final LocalDateTime CLOSES_AT = LocalDateTime.of(2026, 12, 7, 14, 0);
 
     private static Coupon coupon(int totalQuantity) {
-        return Coupon.create("선착순", totalQuantity, OPENS_AT, EXPIRES_AT, NOW);
+        return Coupon.create("선착순", totalQuantity, OPENS_AT, CLOSES_AT, NOW);
     }
 
     @Nested
@@ -35,10 +35,10 @@ class CouponTest {
         }
 
         @Test
-        void 만료_시각_정각부터_EXPIRED() {
+        void 마감_시각_정각부터_CLOSED() {
             Coupon coupon = coupon(100);
-            assertThat(coupon.status(EXPIRES_AT.minusNanos(1))).isEqualTo(CouponStatus.OPEN);
-            assertThat(coupon.status(EXPIRES_AT)).isEqualTo(CouponStatus.EXPIRED);
+            assertThat(coupon.status(CLOSES_AT.minusNanos(1))).isEqualTo(CouponStatus.OPEN);
+            assertThat(coupon.status(CLOSES_AT)).isEqualTo(CouponStatus.CLOSED);
         }
 
         @Test
@@ -55,29 +55,29 @@ class CouponTest {
 
         @Test
         void 오픈_시각이_과거여도_만들_수_있다() {
-            Coupon coupon = Coupon.create("즉시 오픈", 10, NOW.minusHours(1), EXPIRES_AT, NOW);
+            Coupon coupon = Coupon.create("즉시 오픈", 10, NOW.minusHours(1), CLOSES_AT, NOW);
             assertThat(coupon.status(NOW)).isEqualTo(CouponStatus.OPEN);
         }
 
         @Test
-        void 오픈_시각이_만료_시각과_같거나_뒤면_400() {
-            assertInvalid(CouponErrorCode._COUPON_INVALID_PERIOD, () -> Coupon.create("x", 10, EXPIRES_AT, EXPIRES_AT, NOW));
+        void 오픈_시각이_마감_시각과_같거나_뒤면_400() {
+            assertInvalid(CouponErrorCode._COUPON_INVALID_PERIOD, () -> Coupon.create("x", 10, CLOSES_AT, CLOSES_AT, NOW));
         }
 
         @Test
-        void 이미_만료된_쿠폰은_400() {
+        void 이미_마감된_쿠폰은_400() {
             assertInvalid(CouponErrorCode._COUPON_INVALID_PERIOD, () -> Coupon.create("x", 10,
                     NOW.minusDays(2), NOW.minusDays(1), NOW));
         }
     }
 
     @Test
-    void 발급은_오픈_시각부터_만료_직전까지만_가능() {
+    void 발급은_오픈_시각부터_마감_직전까지만_가능() {
         Coupon coupon = coupon(100);
         assertInvalid(CouponErrorCode._COUPON_NOT_OPEN, () -> coupon.validateIssuePeriod(OPENS_AT.minusNanos(1)));
         coupon.validateIssuePeriod(OPENS_AT);
-        coupon.validateIssuePeriod(EXPIRES_AT.minusNanos(1));
-        assertInvalid(CouponErrorCode._COUPON_EXPIRED, () -> coupon.validateIssuePeriod(EXPIRES_AT));
+        coupon.validateIssuePeriod(CLOSES_AT.minusNanos(1));
+        assertInvalid(CouponErrorCode._COUPON_CLOSED, () -> coupon.validateIssuePeriod(CLOSES_AT));
     }
 
     @Test

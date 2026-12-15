@@ -14,9 +14,10 @@ import org.springframework.http.ResponseEntity;
 public interface AdminCouponSpecification {
 
     @Operation(summary = "선착순 쿠폰 생성",
-            description = "opensAt 에 열리고 totalQuantity 장까지 1인 1매로 발급되는 쿠폰을 만듭니다. 시각은 한국 시간(KST).\n\n"
+            description = "opensAt 에 열리고 closesAt 에 마감되며, 그 사이 totalQuantity 장까지 1인 1매로 발급되는 쿠폰을 만듭니다. 시각은 한국 시간(KST).\n\n"
                     + "- opensAt 이 과거면 만들자마자 열립니다 (수동 테스트용)\n"
-                    + "- 기간: opensAt < expiresAt, expiresAt 은 현재 이후\n"
+                    + "- 기간: opensAt < closesAt, closesAt 은 현재 이후\n"
+                    + "- 받은 쿠폰의 사용 기한은 받은 시각 + 7일입니다 (회차 마감과 별개)\n"
                     + "- 할인은 모든 쿠폰이 30% 로 고정이라 입력받지 않습니다")
     @ApiResponse(responseCode = "201", description = "생성 성공")
     @ApiResponse(responseCode = "400", description = "요청 값 오류, 기간 오류 (COUPON400-INVALID_PERIOD)",

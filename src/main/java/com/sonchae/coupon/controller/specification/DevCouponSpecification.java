@@ -14,7 +14,7 @@ import org.springframework.http.ResponseEntity;
 @Tag(name = "부하 테스트 (loadtest 프로필 전용)")
 public interface DevCouponSpecification {
 
-    @Operation(summary = "테스트 쿠폰 생성", description = "바로 열리고 1시간 뒤 만료되는 쿠폰을 만듭니다. k6 의 setup() 에서 호출합니다.")
+    @Operation(summary = "테스트 쿠폰 생성", description = "바로 열리고 1시간 뒤 발급 마감되는 쿠폰을 만듭니다. k6 의 setup() 에서 호출합니다.")
     @ApiResponse(responseCode = "201", description = "생성 성공")
     ResponseEntity<CouponResponse> createCoupon(@Parameter(description = "발급 수량", example = "100") int totalQuantity);
 
