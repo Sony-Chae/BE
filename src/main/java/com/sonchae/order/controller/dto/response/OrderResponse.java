@@ -37,9 +37,9 @@ public record OrderResponse(
         @Schema(description = "정가 합계", example = "6400") int listAmount,
         @Schema(description = "상품 할인 합계", example = "640") int productDiscountAmount,
         @Schema(description = "상품 금액 합계 (상품 할인 반영)", example = "5760") int itemsAmount,
-        @Schema(description = "쿠폰 할인 합계", example = "864") int discountAmount,
+        @Schema(description = "쿠폰 할인 합계", example = "0") int discountAmount,
         @Schema(description = "배송비", example = "3000") int shippingAmount,
-        @Schema(description = "결제 금액", example = "7896") int totalAmount,
+        @Schema(description = "결제 금액", example = "8760") int totalAmount,
 
         @Schema(description = "결제 완료 시각") LocalDateTime paidAt,
         @Schema(description = "취소 시각") LocalDateTime canceledAt,

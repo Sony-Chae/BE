@@ -49,11 +49,12 @@ public interface OrderSpecification {
                                            @Parameter(description = "주문 id", example = "1") Long orderId);
 
     @Operation(summary = "주문서에서 쓸 수 있는 쿠폰 조회",
-            description = "주문 상품마다 쓸 수 있는 내 쿠폰과 예상 할인 금액을 할인이 큰 순으로 반환합니다.\n\n"
-                    + "- 카테고리 쿠폰은 그 대분류의 상품에만 나옵니다. 특별 쿠폰은 모든 상품에 나옵니다\n"
-                    + "- 할인은 상품 줄 합계(단가 × 수량) 기준이고 원 미만은 버립니다\n"
-                    + "- 같은 쿠폰이 여러 상품에 나올 수 있지만 한 상품에만 쓸 수 있습니다")
-    @ApiResponse(responseCode = "200", description = "성공. 쓸 수 있는 쿠폰이 없는 상품은 coupons 가 빈 배열")
+            description = "주문서에 대상 상품이 있는 내 쿠폰과 예상 할인 금액을 할인이 큰 순으로 반환합니다.\n\n"
+                    + "- 카테고리 쿠폰: 그 대분류 상품 합계가 10,000원 이상이면 3,000원 할인\n"
+                    + "- 특별 쿠폰: 전체 상품 합계가 30,000원 이상이면 5,000원 할인\n"
+                    + "- 합계는 상품 할인이 반영된 판매가 × 수량 기준이고 배송비는 빼고 셉니다\n"
+                    + "- 최소 금액에 못 미치는 쿠폰도 applicable=false 로 나옵니다. \"N원 더 담으면 할인\" 을 보여줄 때 씁니다")
+    @ApiResponse(responseCode = "200", description = "성공. 대상 쿠폰이 없으면 coupons 가 빈 배열")
     @ApiResponse(responseCode = "404", description = "존재하지 않거나 내 주문이 아님 (ORDER404-NOT_FOUND)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "409", description = "결제·취소·만료된 주문서 (PAYMENT409-ORDER_NOT_PAYABLE)",
@@ -63,16 +64,18 @@ public interface OrderSpecification {
 
     @Operation(summary = "주문서에 쿠폰 적용",
             description = "쿠폰을 보낸 목록으로 통째로 바꾸고, 금액이 다시 계산된 주문서를 반환합니다.\n\n"
-                    + "- 상품 하나에 쿠폰 1장, 쿠폰 1장은 상품 하나에만 쓸 수 있습니다. 한 주문에는 여러 장 쓸 수 있습니다\n"
+                    + "- 카테고리당 1장이고, 카테고리가 다르면 한 주문에 여러 장 쓸 수 있습니다\n"
+                    + "- 전체 상품 쿠폰(특별 쿠폰)은 다른 쿠폰과 함께 쓸 수 없습니다\n"
+                    + "- 할인 금액은 대상 상품에 금액 비율로 나눠 items[].discountAmount 에 담깁니다\n"
                     + "- 빈 배열을 보내면 쿠폰을 모두 뺍니다\n"
                     + "- 이때는 금액만 확정하고, 쿠폰은 **결제할 때** 사용 처리됩니다\n"
                     + "- 결제가 진행 중이면 바꿀 수 없습니다. 토스 결제창을 닫았다면 주문을 취소하고 새로 만드세요")
     @ApiResponse(responseCode = "200", description = "성공 (금액이 바뀐 주문서 전체)")
-    @ApiResponse(responseCode = "400", description = "한 상품에 쿠폰 2장 (ORDER400-DUPLICATE_ITEM_COUPON), "
-            + "같은 쿠폰 중복 (ORDER400-DUPLICATE_COUPON), 대상 카테고리가 아님 (COUPON400-NOT_APPLICABLE)",
+    @ApiResponse(responseCode = "400", description = "카테고리당 2장 또는 전체 쿠폰과 중복 (ORDER400-COUPON_OVERLAP), "
+            + "같은 쿠폰 중복 (ORDER400-DUPLICATE_COUPON), 대상 상품 없음 (COUPON400-NOT_APPLICABLE), "
+            + "최소 금액 미달 (COUPON400-MIN_AMOUNT_NOT_MET)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
-    @ApiResponse(responseCode = "404", description = "주문 없음 (ORDER404-NOT_FOUND), 주문서에 없는 상품 (ORDER404-ITEM_NOT_FOUND), "
-            + "없거나 내 쿠폰이 아님 (COUPON404-NOT_FOUND)",
+    @ApiResponse(responseCode = "404", description = "주문 없음 (ORDER404-NOT_FOUND), 없거나 내 쿠폰이 아님 (COUPON404-NOT_FOUND)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "409", description = "이미 쓴 쿠폰 (COUPON409-ALREADY_USED), 사용 기한 지남 (COUPON409-USAGE_EXPIRED), "
             + "결제 진행 중 (ORDER409-PAYMENT_IN_PROGRESS), 결제·취소·만료된 주문서 (PAYMENT409-ORDER_NOT_PAYABLE)",

@@ -56,13 +56,13 @@ class CouponDailyServiceTest {
     }
 
     @Test
-    void 회차_쿠폰은_카테고리_전용_15퍼센트_최대_5천원_100장() {
+    void 회차_쿠폰은_카테고리_1만원_이상_3천원_할인_100장() {
         service(TODAY.atStartOfDay()).createTodayCoupons();
 
         Coupon coupon = insertedCoupons(4).getFirst();
         assertThat(coupon.getCategoryId()).isNotNull();
-        assertThat(coupon.getDiscountValue()).isEqualByComparingTo("15");
-        assertThat(coupon.getMaxDiscountAmount()).isEqualTo(5_000L);
+        assertThat(coupon.getDiscountValue()).isEqualTo(3_000);
+        assertThat(coupon.getMinOrderAmount()).isEqualTo(10_000);
         assertThat(coupon.getTotalQuantity()).isEqualTo(100);
         assertThat(coupon.getName()).isEqualTo("12시 카테고리" + coupon.getCategoryId() + " 할인 쿠폰");
     }

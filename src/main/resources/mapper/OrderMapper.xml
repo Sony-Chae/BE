@@ -86,7 +86,6 @@
     <!-- 상품은 소분류에 속한다. 카테고리 쿠폰은 대분류 기준이라 부모를 읽는다 -->
     <select id="findCouponTargets" resultType="com.sonchae.order.mapper.dto.OrderCouponTargetRow">
         SELECT oi.product_id                AS product_id,
-               oi.product_name              AS product_name,
                oi.unit_price * oi.quantity  AS line_amount,
                COALESCE(c.parent_id, c.id)  AS top_category_id,
                oi.coupon_history_id         AS coupon_history_id

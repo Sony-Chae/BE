@@ -5,14 +5,14 @@
 
     <sql id="columns">
         id, name, category_id, total_quantity, issued_quantity, opens_at, closes_at,
-        discount_type, discount_value, max_discount_amount, created_at, updated_at
+        discount_type, discount_value, min_order_amount, created_at, updated_at
     </sql>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO coupon (name, category_id, total_quantity, issued_quantity, opens_at, closes_at,
-                            discount_type, discount_value, max_discount_amount)
+                            discount_type, discount_value, min_order_amount)
         VALUES (#{name}, #{categoryId}, #{totalQuantity}, #{issuedQuantity}, #{opensAt}, #{closesAt},
-                #{discountType}, #{discountValue}, #{maxDiscountAmount})
+                #{discountType}, #{discountValue}, #{minOrderAmount})
     </insert>
 
     <select id="findById" resultType="com.sonchae.coupon.domain.Coupon">
@@ -68,8 +68,8 @@
                h.coupon_id      AS coupon_id,
                c.name           AS name,
                c.category_id    AS category_id,
-               c.discount_value AS discount_value,
-               c.max_discount_amount AS max_discount_amount,
+               c.discount_value AS discount_amount,
+               c.min_order_amount AS min_order_amount,
                h.issued_at      AS issued_at,
                h.expires_at     AS expires_at,
                (h.used_order_id IS NOT NULL) AS used
@@ -101,9 +101,8 @@
                h.coupon_id           AS coupon_id,
                c.name                AS name,
                c.category_id         AS category_id,
-               c.discount_type       AS discount_type,
-               c.discount_value      AS discount_value,
-               c.max_discount_amount AS max_discount_amount,
+               c.discount_value      AS discount_amount,
+               c.min_order_amount    AS min_order_amount,
                h.expires_at          AS expires_at,
                (h.used_order_id IS NOT NULL) AS used
         FROM coupon_history h

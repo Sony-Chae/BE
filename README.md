@@ -42,8 +42,8 @@ docker compose up -d      # MySQL, Redis
 | DELETE | `/api/cart/items/{cartItemId}` | 🔒 장바구니 상품 삭제 |
 | POST | `/api/orders` | 🔒 주문서 생성 (`items` = 상품 목록 + 수량). 금액은 서버가 계산, 재고 부족은 409 + `details` |
 | GET | `/api/orders/{orderId}` | 🔒 주문 상세 (주문 상품·금액 구성·`payable`) |
-| GET | `/api/orders/{orderId}/coupons` | 🔒 주문 상품마다 쓸 수 있는 쿠폰과 예상 할인 금액 (할인 큰 순) |
-| PUT | `/api/orders/{orderId}/coupons` | 🔒 주문서에 쿠폰 적용 (`coupons` = `productId` + `couponHistoryId`). 상품당 1장, 보낸 목록으로 통째로 교체, 빈 배열이면 모두 해제 |
+| GET | `/api/orders/{orderId}/coupons` | 🔒 주문서에서 고를 수 있는 쿠폰과 예상 할인 금액 (할인 큰 순, 최소 금액 미달은 `applicable=false`) |
+| PUT | `/api/orders/{orderId}/coupons` | 🔒 주문서에 쿠폰 적용 (`couponHistoryIds`). 카테고리당 1장, 전체 상품 쿠폰은 단독 사용. 보낸 목록으로 통째로 교체, 빈 배열이면 모두 해제 |
 | POST | `/api/orders/{orderId}/payments` | 🔒 잔액 결제 (`method: WALLET`). 금액은 주문서가 확정한 값. `clearCartItemIds` 를 주면 성공 후 장바구니에서 지운다 |
 | POST | `/api/orders/{orderId}/cancel` | 🔒 주문 취소. `PENDING` 은 상태만, `PAID` 는 **잔액·재고·쿠폰 복구**까지 |
 | GET | `/api/wallet` | 🔒 잔액 (거래가 없으면 0) |
@@ -290,7 +290,7 @@ users                                         (provider, provider_id) 유니크
 users 1 ──< N cart_item                       (user_id, product_id) 유니크, 논리적 FK
 users 1 ──< N orders                          논리적 FK
 orders 1 ──< N order_item                     (order_id, product_id) 유니크
-order_item N >── 1 coupon_history              주문서에서 고른 쿠폰. (order_id, coupon_history_id) 유니크
+order_item N >── 1 coupon_history              주문서에서 고른 쿠폰. 1장이 대상 카테고리 상품 여러 개에 걸린다
 orders 1 ──< N coupon_history                 used_order_id (논리적 FK). 결제할 때 조건부 UPDATE → 쿠폰 1회 사용 보장
 orders 1 ──< N order_payment                  결제 시도. 실패 재시도가 쌓인다
 

@@ -35,7 +35,7 @@ public interface CouponSpecification {
                     + "- 로그인 없이 조회할 수 있습니다. 액세스 토큰을 보내면 issued 에 내가 받았는지를 담습니다\n"
                     + "- issued: 로그인하지 않았거나 토큰이 만료됐으면 null 입니다 (false 는 확실히 안 받은 것)\n"
                     + "- 카운트다운은 secondsUntilOpen / secondsUntilClose 로 화면에서 계산하고, 0 이 되면 다시 조회합니다\n"
-                    + "- 관리자가 만든 특별 쿠폰(전체 상품 30%)은 포함하지 않습니다. 쿠폰 목록 조회를 쓰세요")
+                    + "- 관리자가 만든 특별 쿠폰(전체 상품)은 포함하지 않습니다. 쿠폰 목록 조회를 쓰세요")
     @ApiResponse(responseCode = "200", description = "성공. 오늘 회차가 없으면 coupons 가 빈 배열")
     ResponseEntity<TodayCouponsResponse> getTodayCoupons(@Parameter(hidden = true) Long userId);
 

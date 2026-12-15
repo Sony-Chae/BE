@@ -17,7 +17,7 @@ public record OrderItemResponse(
         @Schema(description = "줄 정가 합계 = 정가 × 수량", example = "6400") int lineListAmount,
         @Schema(description = "줄 합계 = 적용 단가 × 수량", example = "5760") int lineAmount,
 
-        @Schema(description = "이 상품의 쿠폰 할인액", example = "864") int discountAmount,
+        @Schema(description = "이 상품에 나눠진 쿠폰 할인액", example = "3000") int discountAmount,
         @Schema(description = "이 상품에 적용한 쿠폰 발급 id. 없으면 null", example = "15") Long couponHistoryId
 ) {
     public static OrderItemResponse from(OrderItemRow row) {

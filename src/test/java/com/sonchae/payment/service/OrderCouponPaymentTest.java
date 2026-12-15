@@ -12,10 +12,8 @@ import com.sonchae.global.payload.code.error.OrderErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.order.controller.dto.request.OrderCouponApplyRequest;
 import com.sonchae.order.controller.dto.request.OrderCreateRequest;
-import com.sonchae.order.controller.dto.request.OrderItemCouponRequest;
 import com.sonchae.order.controller.dto.request.OrderItemRequest;
-import com.sonchae.order.controller.dto.response.ApplicableCouponResponse;
-import com.sonchae.order.controller.dto.response.OrderItemCouponsResponse;
+import com.sonchae.order.controller.dto.response.OrderCouponResponse;
 import com.sonchae.order.controller.dto.response.OrderItemResponse;
 import com.sonchae.order.controller.dto.response.OrderResponse;
 import com.sonchae.order.service.OrderCouponService;
@@ -58,6 +56,7 @@ class OrderCouponPaymentTest {
 
     private static final Long SNACK = 1L;
     private static final Long DRINK = 2L;
+    private static final Long MEAT = 3L;
     private static final int BALANCE = 10_000_000;
 
     @Autowired OrderService orderService;
@@ -72,6 +71,7 @@ class OrderCouponPaymentTest {
     private Long userId;
     private Long otherUserId;
     private Long snack;
+    private Long snack2;
     private Long drink;
     private Integer originalBalance;
     private final List<Long> couponIds = new ArrayList<>();
@@ -81,8 +81,9 @@ class OrderCouponPaymentTest {
         List<Long> users = jdbc.queryForList("SELECT id FROM users ORDER BY id LIMIT 2", Long.class);
         userId = users.get(0);
         otherUserId = users.get(1);
-        snack = productOf(SNACK);
-        drink = productOf(DRINK);
+        snack = productsOf(SNACK).get(0);
+        snack2 = productsOf(SNACK).get(1);
+        drink = productsOf(DRINK).get(0);
         originalBalance = jdbc.query("SELECT balance FROM wallet WHERE user_id = ?",
                 rs -> rs.next() ? rs.getInt(1) : null, userId);
         jdbc.update("INSERT INTO wallet (user_id, balance) VALUES (?, ?) ON DUPLICATE KEY UPDATE balance = ?",
@@ -104,39 +105,43 @@ class OrderCouponPaymentTest {
     // ---------- 주문서 ----------
 
     @Test
-    @DisplayName("상품마다 대상 카테고리 쿠폰만, 예상 할인 금액과 함께 보여준다")
-    void 쓸_수_있는_쿠폰() {
-        Long snackCoupon = issue(userId, SNACK, 15, 5_000L);
-        Long special = issue(userId, null, 30, null);
-        issue(otherUserId, SNACK, 15, 5_000L);
-        Long orderId = order(2);
+    @DisplayName("대상 상품이 있는 내 쿠폰만 예상 할인과 함께 보여주고, 최소 금액 미달이면 쓸 수 없다고 알려준다")
+    void 고를_수_있는_쿠폰() {
+        Long snackCoupon = issue(userId, SNACK);
+        Long drinkCoupon = issue(userId, DRINK);
+        Long special = issue(userId, null);
+        Long meatCoupon = issue(userId, MEAT);
+        Long others = issue(otherUserId, SNACK);
+        Long orderId = order(atLeast(snack, 6_000), atLeast(snack2, 6_000), one(drink));
 
-        List<OrderItemCouponsResponse> items = orderCouponService.getCoupons(userId, orderId).items();
-        OrderItemCouponsResponse snackItem = items.stream().filter(i -> i.productId().equals(snack)).findFirst().orElseThrow();
-        OrderItemCouponsResponse drinkItem = items.stream().filter(i -> i.productId().equals(drink)).findFirst().orElseThrow();
+        List<OrderCouponResponse> coupons = orderCouponService.getCoupons(userId, orderId).coupons();
 
-        assertThat(couponOf(snackItem, snackCoupon).expectedDiscountAmount())
-                .isEqualTo(Math.min(snackItem.lineAmount() * 15 / 100, 5_000));
-        assertThat(couponOf(snackItem, special).expectedDiscountAmount()).isEqualTo(snackItem.lineAmount() * 30 / 100);
-        assertThat(drinkItem.coupons()).extracting(ApplicableCouponResponse::couponHistoryId)
-                .contains(special).doesNotContain(snackCoupon);
+        OrderCouponResponse snackResponse = find(coupons, snackCoupon);
+        assertThat(snackResponse.targetAmount()).isGreaterThanOrEqualTo(12_000); // 두 상품의 합계로 판정한다
+        assertThat(snackResponse.applicable()).isTrue();
+        assertThat(snackResponse.expectedDiscountAmount()).isEqualTo(3_000);
+        OrderCouponResponse drinkResponse = find(coupons, drinkCoupon);
+        assertThat(drinkResponse.applicable()).isFalse();
+        assertThat(drinkResponse.expectedDiscountAmount()).isZero();
+        assertThat(find(coupons, special).applicable()).isFalse(); // 3만원 미만
+        assertThat(coupons).extracting(OrderCouponResponse::couponHistoryId).doesNotContain(meatCoupon, others);
     }
 
     @Test
-    @DisplayName("상품마다 한 장씩 여러 장을 쓰고, 상품별 할인의 합이 주문 할인과 같다. 예상 금액 그대로 적용된다")
+    @DisplayName("카테고리마다 한 장씩 쓰고, 상품별로 나눈 할인의 합이 주문 할인과 같다")
     void 여러_장_적용() {
-        Long snackCoupon = issue(userId, SNACK, 15, 5_000L);
-        Long drinkCoupon = issue(userId, DRINK, 15, 5_000L);
-        Long orderId = order(2);
-        int expected = orderCouponService.getCoupons(userId, orderId).items().stream()
-                .mapToInt(i -> couponOf(i, i.productId().equals(snack) ? snackCoupon : drinkCoupon).expectedDiscountAmount())
-                .sum();
+        Long snackCoupon = issue(userId, SNACK);
+        Long drinkCoupon = issue(userId, DRINK);
+        Long orderId = order(atLeast(snack, 6_000), atLeast(snack2, 7_000), atLeast(drink, 10_000));
 
-        OrderResponse applied = apply(orderId, use(snack, snackCoupon), use(drink, drinkCoupon));
+        OrderResponse applied = apply(orderId, snackCoupon, drinkCoupon);
 
-        assertThat(applied.discountAmount()).isEqualTo(expected).isPositive();
-        assertThat(applied.items().stream().mapToInt(OrderItemResponse::discountAmount).sum()).isEqualTo(expected);
-        assertThat(applied.totalAmount()).isEqualTo(applied.itemsAmount() - expected + applied.shippingAmount());
+        assertThat(applied.discountAmount()).isEqualTo(6_000);
+        assertThat(applied.totalAmount()).isEqualTo(applied.itemsAmount() - 6_000 + applied.shippingAmount());
+        assertThat(applied.items()).filteredOn(i -> snackCoupon.equals(i.couponHistoryId()))
+                .hasSize(2).allMatch(i -> i.discountAmount() > 0)
+                .extracting(OrderItemResponse::discountAmount).satisfies(d -> assertThat(d.stream().mapToInt(x -> x).sum()).isEqualTo(3_000));
+        assertThat(find(orderCouponService.getCoupons(userId, orderId).coupons(), snackCoupon).applied()).isTrue();
         assertThat(usedOrderId(snackCoupon)).isNull(); // 결제 전에는 사용 처리하지 않는다
 
         OrderResponse cleared = apply(orderId);
@@ -146,36 +151,39 @@ class OrderCouponPaymentTest {
     }
 
     @Test
-    @DisplayName("두 상품의 쿠폰을 맞바꿀 수 있다")
-    void 쿠폰_맞바꾸기() {
-        Long first = issue(userId, null, 30, null);
-        Long second = issue(userId, null, 30, null);
-        Long orderId = order(1);
+    @DisplayName("특별 쿠폰은 전체 상품 3만원 이상이면 5천원을 깎고, 다른 쿠폰과 함께 쓸 수 없다")
+    void 특별_쿠폰() {
+        Long special = issue(userId, null);
+        Long snackCoupon = issue(userId, SNACK);
+        Long orderId = order(atLeast(snack, 15_000), atLeast(drink, 15_000));
 
-        apply(orderId, use(snack, first), use(drink, second));
-        OrderResponse swapped = apply(orderId, use(snack, second), use(drink, first));
+        OrderResponse applied = apply(orderId, special);
 
-        assertThat(swapped.items()).filteredOn(i -> i.productId().equals(snack))
-                .extracting(OrderItemResponse::couponHistoryId).containsExactly(second);
+        assertThat(applied.discountAmount()).isEqualTo(5_000);
+        assertThat(applied.items().stream().mapToInt(OrderItemResponse::discountAmount).sum()).isEqualTo(5_000);
+        assertFails(OrderErrorCode._ORDER_COUPON_OVERLAP, () -> apply(orderId, special, snackCoupon));
+        assertFails(OrderErrorCode._ORDER_COUPON_OVERLAP, () -> apply(orderId, snackCoupon, special));
     }
 
     @Test
     @DisplayName("잘못된 적용은 거절하고 기존 쿠폰과 금액을 그대로 둔다")
     void 적용_거절() {
-        Long snackCoupon = issue(userId, SNACK, 15, 5_000L);
-        Long special = issue(userId, null, 30, null);
-        Long others = issue(otherUserId, null, 30, null);
-        Long expired = issue(userId, null, 30, null);
+        Long snackCoupon = issue(userId, SNACK);
+        Long snackCoupon2 = issue(userId, SNACK);
+        Long drinkCoupon = issue(userId, DRINK);
+        Long meatCoupon = issue(userId, MEAT);
+        Long others = issue(otherUserId, SNACK);
+        Long expired = issue(userId, SNACK);
         jdbc.update("UPDATE coupon_history SET expires_at = ? WHERE id = ?", LocalDateTime.now().minusMinutes(1), expired);
-        Long orderId = order(1);
-        int total = apply(orderId, use(snack, snackCoupon)).totalAmount();
+        Long orderId = order(atLeast(snack, 10_000), one(drink));
+        int total = apply(orderId, snackCoupon).totalAmount();
 
-        assertFails(CouponErrorCode._COUPON_NOT_APPLICABLE, () -> apply(orderId, use(drink, snackCoupon)));
-        assertFails(OrderErrorCode._ORDER_DUPLICATE_COUPON, () -> apply(orderId, use(snack, special), use(drink, special)));
-        assertFails(OrderErrorCode._ORDER_DUPLICATE_ITEM_COUPON, () -> apply(orderId, use(snack, special), use(snack, snackCoupon)));
-        assertFails(CouponErrorCode._COUPON_NOT_FOUND, () -> apply(orderId, use(snack, others)));
-        assertFails(CouponErrorCode._COUPON_USAGE_EXPIRED, () -> apply(orderId, use(snack, expired)));
-        assertFails(OrderErrorCode._ORDER_ITEM_NOT_FOUND, () -> apply(orderId, use(-1L, special)));
+        assertFails(CouponErrorCode._COUPON_NOT_APPLICABLE, () -> apply(orderId, meatCoupon));
+        assertFails(CouponErrorCode._COUPON_MIN_AMOUNT_NOT_MET, () -> apply(orderId, drinkCoupon));
+        assertFails(OrderErrorCode._ORDER_DUPLICATE_COUPON, () -> apply(orderId, snackCoupon, snackCoupon));
+        assertFails(OrderErrorCode._ORDER_COUPON_OVERLAP, () -> apply(orderId, snackCoupon, snackCoupon2));
+        assertFails(CouponErrorCode._COUPON_NOT_FOUND, () -> apply(orderId, others));
+        assertFails(CouponErrorCode._COUPON_USAGE_EXPIRED, () -> apply(orderId, expired));
         assertFails(OrderErrorCode._ORDER_NOT_FOUND, () -> orderCouponService.getCoupons(otherUserId, orderId));
 
         OrderResponse order = orderService.getOrder(userId, orderId);
@@ -189,15 +197,15 @@ class OrderCouponPaymentTest {
     @Test
     @DisplayName("할인된 금액만 빠지고 쿠폰은 사용됨, 취소하면 돈과 쿠폰이 모두 돌아온다")
     void 잔액_결제와_취소() {
-        Long coupon = issue(userId, SNACK, 15, 5_000L);
-        Long orderId = order(1);
-        int total = apply(orderId, use(snack, coupon)).totalAmount();
+        Long coupon = issue(userId, SNACK);
+        Long orderId = order();
+        int total = apply(orderId, coupon).totalAmount();
 
         payWithWallet(orderId);
         assertThat(balance()).isEqualTo(BALANCE - total);
         assertThat(usedOrderId(coupon)).isEqualTo(orderId);
-        Long nextOrderId = order(1);
-        assertFails(CouponErrorCode._COUPON_ALREADY_USED, () -> apply(nextOrderId, use(snack, coupon)));
+        Long nextOrderId = order();
+        assertFails(CouponErrorCode._COUPON_ALREADY_USED, () -> apply(nextOrderId, coupon));
 
         orderCancelService.cancel(userId, orderId);
         assertThat(balance()).isEqualTo(BALANCE);
@@ -207,12 +215,12 @@ class OrderCouponPaymentTest {
     @Test
     @DisplayName("같은 쿠폰을 고른 주문 여러 건을 동시에 결제해도 한 건만 성공하고 한 번만 빠진다")
     void 동시_결제() throws Exception {
-        Long coupon = issue(userId, SNACK, 15, 5_000L);
+        Long coupon = issue(userId, SNACK);
         List<Long> orderIds = new ArrayList<>();
         int total = 0;
         for (int i = 0; i < 5; i++) {
-            Long orderId = order(1);
-            total = apply(orderId, use(snack, coupon)).totalAmount();
+            Long orderId = order();
+            total = apply(orderId, coupon).totalAmount();
             orderIds.add(orderId);
         }
 
@@ -243,9 +251,9 @@ class OrderCouponPaymentTest {
     @Test
     @DisplayName("결제창을 두 번 열어도 하나가 끝났다고 쿠폰을 풀지 않는다. 둘 다 끝나야 풀린다")
     void 결제창_두_번() {
-        Long coupon = issue(userId, SNACK, 15, 5_000L);
-        Long orderId = order(1);
-        apply(orderId, use(snack, coupon));
+        Long coupon = issue(userId, SNACK);
+        Long orderId = order();
+        apply(orderId, coupon);
         startToss(orderId);
         startToss(orderId);
         List<PgPaymentRow> attempts = orderPaymentMapper.findInFlightPgPaymentsByOrderId(orderId);
@@ -261,9 +269,9 @@ class OrderCouponPaymentTest {
     @Test
     @DisplayName("토스 결제 중에는 쿠폰을 바꿀 수 없고, 주문을 취소하면 쿠폰이 돌아온다")
     void 결제_중_쿠폰_변경() {
-        Long coupon = issue(userId, SNACK, 15, 5_000L);
-        Long orderId = order(1);
-        apply(orderId, use(snack, coupon));
+        Long coupon = issue(userId, SNACK);
+        Long orderId = order();
+        apply(orderId, coupon);
         startToss(orderId);
 
         assertFails(OrderErrorCode._ORDER_PAYMENT_IN_PROGRESS, () -> apply(orderId));
@@ -275,9 +283,9 @@ class OrderCouponPaymentTest {
     @Test
     @DisplayName("토스에 할인된 금액을 보내고, 남은 시도가 만료돼도 결제된 주문의 쿠폰은 유지된다. 환불하면 돌아온다")
     void 토스_승인과_환불() {
-        Long coupon = issue(userId, SNACK, 15, 5_000L);
-        Long orderId = order(1);
-        int total = apply(orderId, use(snack, coupon)).totalAmount();
+        Long coupon = issue(userId, SNACK);
+        Long orderId = order();
+        int total = apply(orderId, coupon).totalAmount();
         startToss(orderId);
         startToss(orderId);
         PgPaymentRow leftover = orderPaymentMapper.findInFlightPgPaymentsByOrderId(orderId).getFirst();
@@ -298,13 +306,13 @@ class OrderCouponPaymentTest {
 
     // ---------- 도우미 ----------
 
-    private Long issue(Long owner, Long categoryId, int rate, Long maxDiscount) {
+    /** 실제 쿠폰과 같은 조건: 카테고리 1만원 이상 3천원, 전체 3만원 이상 5천원 */
+    private Long issue(Long owner, Long categoryId) {
         String name = "test-" + UUID.randomUUID();
         jdbc.update("INSERT INTO coupon (name, category_id, total_quantity, issued_quantity, opens_at, closes_at, "
-                        + "discount_type, discount_value, max_discount_amount) "
-                        + "VALUES (?, ?, 1, 1, ?, ?, 'PERCENTAGE', ?, ?)",
+                        + "discount_type, discount_value, min_order_amount) VALUES (?, ?, 1, 1, ?, ?, 'FIXED', ?, ?)",
                 name, categoryId, LocalDateTime.now().minusDays(400).plusNanos(System.nanoTime() % 1_000_000_000_000L),
-                LocalDateTime.now().minusDays(1), rate, maxDiscount);
+                LocalDateTime.now().minusDays(1), categoryId == null ? 5_000 : 3_000, categoryId == null ? 30_000 : 10_000);
         Long couponId = jdbc.queryForObject("SELECT id FROM coupon WHERE name = ?", Long.class, name);
         couponIds.add(couponId);
         jdbc.update("INSERT INTO coupon_history (coupon_id, user_id, issued_at, expires_at) VALUES (?, ?, ?, ?)",
@@ -312,27 +320,39 @@ class OrderCouponPaymentTest {
         return jdbc.queryForObject("SELECT id FROM coupon_history WHERE coupon_id = ?", Long.class, couponId);
     }
 
-    private Long productOf(Long topCategoryId) {
-        return jdbc.queryForObject("SELECT p.id FROM product p JOIN stock s ON s.product_id = p.id "
-                + "JOIN category c ON c.id = p.category_id WHERE c.parent_id = ? AND s.quantity >= 20 "
-                + "ORDER BY p.id LIMIT 1", Long.class, topCategoryId);
+    /** 1개로는 1만원이 안 되는 상품 */
+    private List<Long> productsOf(Long topCategoryId) {
+        return jdbc.queryForList("SELECT p.id FROM product p JOIN stock s ON s.product_id = p.id "
+                + "JOIN category c ON c.id = p.category_id WHERE c.parent_id = ? AND s.quantity >= 60 "
+                + "AND p.price BETWEEN 2000 AND 8000 ORDER BY p.id LIMIT 2", Long.class, topCategoryId);
     }
 
-    private Long order(int quantity) {
-        return orderService.create(userId, new OrderCreateRequest(List.of(
-                new OrderItemRequest(snack, quantity), new OrderItemRequest(drink, quantity)))).orderId();
+    /** 판매가 기준으로 amount 원 이상이 되는 가장 적은 수량 */
+    private OrderItemRequest atLeast(Long productId, int amount) {
+        int price = jdbc.queryForObject("SELECT COALESCE(d.discounted_price, p.price) FROM product p "
+                + "LEFT JOIN product_discount d ON d.product_id = p.id WHERE p.id = ?", Integer.class, productId);
+        return new OrderItemRequest(productId, (amount + price - 1) / price);
     }
 
-    private OrderResponse apply(Long orderId, OrderItemCouponRequest... coupons) {
-        return orderCouponService.apply(userId, orderId, new OrderCouponApplyRequest(Arrays.asList(coupons)));
+    private static OrderItemRequest one(Long productId) {
+        return new OrderItemRequest(productId, 1);
     }
 
-    private static OrderItemCouponRequest use(Long productId, Long couponHistoryId) {
-        return new OrderItemCouponRequest(productId, couponHistoryId);
+    private Long order(OrderItemRequest... items) {
+        return orderService.create(userId, new OrderCreateRequest(List.of(items))).orderId();
     }
 
-    private static ApplicableCouponResponse couponOf(OrderItemCouponsResponse item, Long couponHistoryId) {
-        return item.coupons().stream().filter(c -> c.couponHistoryId().equals(couponHistoryId)).findFirst().orElseThrow();
+    /** 과자 쿠폰을 쓸 수 있는 주문 */
+    private Long order() {
+        return order(atLeast(snack, 10_000), one(drink));
+    }
+
+    private OrderResponse apply(Long orderId, Long... couponHistoryIds) {
+        return orderCouponService.apply(userId, orderId, new OrderCouponApplyRequest(Arrays.asList(couponHistoryIds)));
+    }
+
+    private static OrderCouponResponse find(List<OrderCouponResponse> coupons, Long couponHistoryId) {
+        return coupons.stream().filter(c -> c.couponHistoryId().equals(couponHistoryId)).findFirst().orElseThrow();
     }
 
     private void payWithWallet(Long orderId) {
