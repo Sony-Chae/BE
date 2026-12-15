@@ -35,6 +35,8 @@ docker compose up -d      # MySQL, Redis
 | GET | `/api/users/me/notifications/unread-count` | 🔒 안 읽은 알림 수 |
 | POST | `/api/users/me/notifications/{notificationId}/read` | 🔒 알림 읽음 처리 |
 | POST | `/api/users/me/notifications/read-all` | 🔒 알림 모두 읽음 처리 |
+| GET | `/api/users/me/notification-settings` | 🔒 알림 설정 조회 (바꾼 적 없으면 켜짐) |
+| PUT | `/api/users/me/notification-settings` | 🔒 알림 켜기·끄기 (`enabled`). 끄면 새 알림이 생기지 않음 |
 | GET | `/api/users/me/notifications/stream` | 🔒 실시간 알림 연결 (SSE). 새 알림이 오면 `notification` 이벤트 |
 | GET | `/api/products/{productId}` | 상품 상세 |
 | GET | `/ping` | Redis 연결 확인 (세팅 확인용) |
@@ -300,6 +302,7 @@ users                                         (provider, provider_id) 유니크
 
 product 1 ──< N restock_subscription          (product_id, user_id) 유니크. 알림을 보내면 지운다 (논리적 FK)
 users 1 ──< N notification                    받은 알림 (논리적 FK)
+users 1 ── 0..1 notification_setting          알림 켜기·끄기. 행이 없으면 켜짐 (논리적 FK)
 users 1 ──< N cart_item                       (user_id, product_id) 유니크, 논리적 FK
 users 1 ──< N orders                          논리적 FK
 orders 1 ──< N order_item                     (order_id, product_id) 유니크

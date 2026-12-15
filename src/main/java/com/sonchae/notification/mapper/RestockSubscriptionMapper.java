@@ -15,6 +15,7 @@ public interface RestockSubscriptionMapper {
 
     int delete(@Param("userId") Long userId, @Param("productId") Long productId);
 
+    /** 신청자 중 알림을 켜 둔 회원 */
     List<RestockTargetRow> findTargets(@Param("productId") Long productId);
 
     int deleteByProductId(@Param("productId") Long productId);

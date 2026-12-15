@@ -22,7 +22,9 @@
         SELECT r.user_id, p.name AS product_name
         FROM restock_subscription r
         JOIN product p ON p.id = r.product_id
+        LEFT JOIN notification_setting s ON s.user_id = r.user_id
         WHERE r.product_id = #{productId}
+          AND COALESCE(s.enabled, TRUE)
         ORDER BY r.id
     </select>
 

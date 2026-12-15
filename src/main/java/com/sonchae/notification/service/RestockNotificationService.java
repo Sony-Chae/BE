@@ -1,5 +1,6 @@
 package com.sonchae.notification.service;
 
+import com.sonchae.global.payload.code.error.NotificationErrorCode;
 import com.sonchae.global.payload.code.error.ProductErrorCode;
 import com.sonchae.global.payload.code.error.StockErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
@@ -33,6 +34,7 @@ public class RestockNotificationService {
     private final RestockSubscriptionMapper restockSubscriptionMapper;
     private final NotificationMapper notificationMapper;
     private final StockMapper stockMapper;
+    private final NotificationSettingService notificationSettingService;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -43,13 +45,16 @@ public class RestockNotificationService {
                 userId != null && restockSubscriptionMapper.exists(userId, productId));
     }
 
-    /** 품절 상품만 신청할 수 있다. 재고가 있거나 이미 신청했으면 409 */
+    /** 품절 상품만 신청할 수 있다. 재고가 있거나 이미 신청했거나 알림을 꺼 두었으면 409 */
     @Transactional
     public RestockSubscriptionResponse subscribe(Long userId, Long productId) {
         int quantity = stockMapper.findQuantityForShare(productId)
                 .orElseThrow(() -> new GeneralException(ProductErrorCode._PRODUCT_NOT_FOUND));
         if (quantity > 0)
             throw new GeneralException(StockErrorCode._STOCK_AVAILABLE);
+
+        if (!notificationSettingService.isEnabled(userId)) // 받아 주면 오지 않을 알림을 기다리게 된다
+            throw new GeneralException(NotificationErrorCode._NOTIFICATION_DISABLED);
 
         try {
             restockSubscriptionMapper.insert(userId, productId);
@@ -67,6 +72,7 @@ public class RestockNotificationService {
 
     /**
      * 입고 트랜잭션 안에서 신청자마다 알림을 만들고 신청을 끝낸다. 입고가 롤백되면 알림도 함께 사라진다.
+     * 알림을 꺼 둔 회원은 알림 없이 신청만 끝난다.
      *
      * @return 알림을 받은 회원 수
      */
@@ -76,12 +82,12 @@ public class RestockNotificationService {
         List<Notification> notifications = restockSubscriptionMapper.findTargets(productId).stream()
                 .map(target -> Notification.restock(target.userId(), productId, target.productName(), now))
                 .toList();
+        restockSubscriptionMapper.deleteByProductId(productId);
         if (notifications.isEmpty()) return 0;
 
         for (int from = 0; from < notifications.size(); from += INSERT_CHUNK) {
             notificationMapper.insertAll(notifications.subList(from, Math.min(from + INSERT_CHUNK, notifications.size())));
         }
-        restockSubscriptionMapper.deleteByProductId(productId);
         eventPublisher.publishEvent(NotificationsCreatedEvent.from(notifications));
         return notifications.size();
     }

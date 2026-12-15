@@ -28,7 +28,8 @@ public interface RestockSubscriptionSpecification {
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "404", description = "존재하지 않는 상품 (PRODUCT404-NOT_FOUND)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
-    @ApiResponse(responseCode = "409", description = "품절이 아님 (STOCK409-AVAILABLE), 이미 신청함 (STOCK409-RESTOCK_ALREADY_SUBSCRIBED)",
+    @ApiResponse(responseCode = "409", description = "품절이 아님 (STOCK409-AVAILABLE), 이미 신청함 (STOCK409-RESTOCK_ALREADY_SUBSCRIBED), "
+            + "알림을 꺼 둠 (NOTIFICATION409-DISABLED)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     ResponseEntity<RestockSubscriptionResponse> subscribeRestock(
             @Parameter(hidden = true) Long userId, @Parameter(description = "상품 id", example = "20602") Long productId);

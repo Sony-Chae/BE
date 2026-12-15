@@ -13,6 +13,7 @@ import com.sonchae.global.security.jwt.JwtProvider;
 import com.sonchae.notification.controller.dto.request.NotificationListRequest;
 import com.sonchae.notification.controller.dto.response.NotificationResponse;
 import com.sonchae.notification.service.NotificationService;
+import com.sonchae.notification.service.NotificationSettingService;
 import com.sonchae.notification.service.RestockNotificationService;
 import com.sonchae.stock.service.RestockService;
 import com.sonchae.user.constants.Role;
@@ -53,6 +54,7 @@ class RestockNotificationTest {
     @Value("${local.server.port}") int port;
     @Autowired RestockNotificationService restockNotificationService;
     @Autowired NotificationService notificationService;
+    @Autowired NotificationSettingService notificationSettingService;
     @Autowired RestockService restockService;
     @Autowired JwtProvider jwtProvider;
     @Autowired JdbcTemplate jdbc;
@@ -136,6 +138,33 @@ class RestockNotificationTest {
 
         assertThat(restockService.restock(productId, 10).stockQuantity()).isEqualTo(10);
         assertThat(notifications(ALICE)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("알림을 끄면 저장도 전송도 되지 않고 새로 신청할 수 없다. 다시 켜면 받을 수 있다")
+    void 알림_끄기() throws Exception {
+        assertThat(notificationSettingService.getSetting(ALICE).enabled()).isTrue(); // 기본은 켜짐
+        restockNotificationService.subscribe(ALICE, productId);
+        restockNotificationService.subscribe(BOB, productId);
+        Stream stream = connect(ALICE);
+        HttpResponse<String> off = http.send(request("/api/users/me/notification-settings",
+                jwtProvider.createAccessToken(ALICE, Role.USER)).header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString("{\"enabled\": false}")).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(off.statusCode()).isEqualTo(200);
+        assertThat(off.body()).isEqualTo("{\"enabled\":false}");
+
+        assertThat(restockService.restock(productId, 10).notifiedCount()).isEqualTo(1); // BOB 만
+        Thread.sleep(300);
+        assertThat(stream.count("event:notification")).isZero();
+        assertThat(notifications(ALICE)).isEmpty();
+        assertThat(restockNotificationService.getSubscription(ALICE, productId).subscribed()).isFalse();
+
+        setQuantity(0);
+        assertFails(NotificationErrorCode._NOTIFICATION_DISABLED, () -> restockNotificationService.subscribe(ALICE, productId));
+        notificationSettingService.update(ALICE, true);
+        restockNotificationService.subscribe(ALICE, productId);
+        restockService.restock(productId, 10);
+        await().atMost(Duration.ofSeconds(3)).until(() -> stream.count("event:notification") == 1);
     }
 
     @Test
@@ -258,6 +287,7 @@ class RestockNotificationTest {
 
     private void cleanUp() {
         jdbc.update("DELETE FROM restock_subscription WHERE user_id IN (?, ?, ?)", ALICE, BOB, CAROL);
+        jdbc.update("DELETE FROM notification_setting WHERE user_id IN (?, ?, ?)", ALICE, BOB, CAROL);
         jdbc.update("DELETE FROM notification WHERE user_id IN (?, ?, ?)", ALICE, BOB, CAROL);
     }
 
