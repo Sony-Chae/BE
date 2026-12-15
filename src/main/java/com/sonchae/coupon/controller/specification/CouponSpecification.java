@@ -2,6 +2,7 @@ package com.sonchae.coupon.controller.specification;
 
 import com.sonchae.coupon.controller.dto.request.CouponSearchRequest;
 import com.sonchae.coupon.controller.dto.response.CouponResponse;
+import com.sonchae.coupon.controller.dto.response.CouponStockResponse;
 import com.sonchae.coupon.controller.dto.response.TodayCouponsResponse;
 import com.sonchae.global.common.CursorResponse;
 import com.sonchae.global.payload.code.ReasonDTO;
@@ -43,4 +44,14 @@ public interface CouponSpecification {
     @ApiResponse(responseCode = "404", description = "존재하지 않는 쿠폰 (COUPON404-NOT_FOUND)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     ResponseEntity<CouponResponse> getCoupon(@Parameter(description = "쿠폰 id", example = "2") Long couponId);
+
+    @Operation(summary = "쿠폰 남은 수량 조회 (폴링용)",
+            description = "진행 중인 회차의 남은 수량을 2~3초마다 조회할 때 씁니다. 로그인이 필요 없습니다.\n\n"
+                    + "- 수량은 서버에서 1초 캐시하므로 최대 1초 늦을 수 있습니다. status 의 오픈·마감은 제시각에 바뀝니다\n"
+                    + "- status 가 SOLD_OUT 이나 CLOSED 가 되면 폴링을 멈추세요\n"
+                    + "- 표시용입니다. 남은 수량이 있어도 쿠폰 받기는 소진(409)될 수 있습니다")
+    @ApiResponse(responseCode = "200", description = "성공")
+    @ApiResponse(responseCode = "404", description = "존재하지 않는 쿠폰 (COUPON404-NOT_FOUND)",
+            content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
+    ResponseEntity<CouponStockResponse> getCouponStock(@Parameter(description = "쿠폰 id", example = "26") Long couponId);
 }

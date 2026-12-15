@@ -2,9 +2,11 @@ package com.sonchae.coupon.controller;
 
 import com.sonchae.coupon.controller.dto.request.CouponSearchRequest;
 import com.sonchae.coupon.controller.dto.response.CouponResponse;
+import com.sonchae.coupon.controller.dto.response.CouponStockResponse;
 import com.sonchae.coupon.controller.dto.response.TodayCouponsResponse;
 import com.sonchae.coupon.controller.specification.CouponSpecification;
 import com.sonchae.coupon.service.CouponService;
+import com.sonchae.coupon.service.CouponStockService;
 import com.sonchae.global.common.CursorResponse;
 import com.sonchae.global.security.LoginUser;
 import jakarta.validation.Valid;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class CouponController implements CouponSpecification {
 
     private final CouponService couponService;
+    private final CouponStockService couponStockService;
 
     @GetMapping
     public ResponseEntity<CursorResponse<CouponResponse>> getCoupons(
@@ -38,5 +41,10 @@ public class CouponController implements CouponSpecification {
     @GetMapping("/{couponId}")
     public ResponseEntity<CouponResponse> getCoupon(@PathVariable Long couponId) {
         return ResponseEntity.ok(couponService.getCoupon(couponId));
+    }
+
+    @GetMapping("/{couponId}/stock")
+    public ResponseEntity<CouponStockResponse> getCouponStock(@PathVariable Long couponId) {
+        return ResponseEntity.ok(couponStockService.getStock(couponId));
     }
 }
