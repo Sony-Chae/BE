@@ -13,7 +13,9 @@ import org.springframework.http.HttpStatus;
 @AllArgsConstructor
 public enum StockErrorCode implements BaseCode {
 
-    _OUT_OF_STOCK(HttpStatus.CONFLICT, "STOCK409-OUT_OF_STOCK", "재고가 부족합니다.");
+    _OUT_OF_STOCK(HttpStatus.CONFLICT, "STOCK409-OUT_OF_STOCK", "재고가 부족합니다."),
+    _STOCK_AVAILABLE(HttpStatus.CONFLICT, "STOCK409-AVAILABLE", "지금 구매할 수 있는 상품입니다. 품절일 때만 재입고 알림을 신청할 수 있습니다."),
+    _RESTOCK_ALREADY_SUBSCRIBED(HttpStatus.CONFLICT, "STOCK409-RESTOCK_ALREADY_SUBSCRIBED", "이미 재입고 알림을 신청했습니다.");
 
     private final HttpStatus httpStatus;
     private final String code;

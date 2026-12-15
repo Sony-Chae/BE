@@ -4,6 +4,7 @@ import com.sonchae.global.security.handler.JwtAccessDeniedHandler;
 import com.sonchae.global.security.handler.JwtAuthenticationEntryPoint;
 import com.sonchae.global.security.jwt.JwtAuthenticationFilter;
 import com.sonchae.global.security.jwt.JwtProvider;
+import jakarta.servlet.DispatcherType;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -61,6 +62,8 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // SSE 가 끝날 때 서블릿이 같은 요청을 한 번 더 태운다. 처음 요청에서 이미 인증했고 토큰 필터는 다시 돌지 않는다
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers(PUBLIC_PATHS).permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_GET_PATHS).permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

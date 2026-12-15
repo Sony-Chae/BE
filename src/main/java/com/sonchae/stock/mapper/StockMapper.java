@@ -15,6 +15,9 @@ public interface StockMapper {
 
     Optional<Integer> findQuantity(@Param("productId") Long productId);
 
+    /** 읽는 동안 재고가 바뀌지 않게 공유 잠금을 건다. 재입고 알림 신청이 입고와 엇갈리지 않게 한다 */
+    Optional<Integer> findQuantityForShare(@Param("productId") Long productId);
+
     /**
      * 재고 차감. 검증과 차감을 한 문장으로 수행한다.
      *
