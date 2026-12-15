@@ -36,6 +36,26 @@
         LIMIT #{limit}
     </select>
 
+    <!-- 매일 회차 쿠폰은 category_id 가 있다 (관리자 특별 쿠폰은 NULL). uk_coupon_opens_category 의 opens_at 범위를 탄다 -->
+    <select id="findDailyCoupons" resultType="com.sonchae.coupon.domain.Coupon">
+        SELECT <include refid="columns"/>
+        FROM coupon
+        WHERE opens_at &gt;= #{from}
+          AND opens_at &lt; #{to}
+          AND category_id IS NOT NULL
+        ORDER BY opens_at ASC, id ASC
+    </select>
+
+    <select id="findIssuedCouponIds" resultType="long">
+        SELECT coupon_id
+        FROM coupon_history
+        WHERE user_id = #{userId}
+          AND coupon_id IN
+        <foreach collection="couponIds" item="couponId" open="(" separator="," close=")">
+            #{couponId}
+        </foreach>
+    </select>
+
     <!--
         내 쿠폰 목록: 받은 순서 최신순(h.id DESC). 상태는 컬럼 없이 계산한다 (MyCouponStatus 와 같은 기준).
           USED      : 주문이 이 발급분을 가리킴 (uk_orders_coupon_history 라 주문은 최대 1건, 취소하면 NULL 로 풀림)

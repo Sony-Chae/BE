@@ -2,9 +2,11 @@ package com.sonchae.coupon.controller;
 
 import com.sonchae.coupon.controller.dto.request.CouponSearchRequest;
 import com.sonchae.coupon.controller.dto.response.CouponResponse;
+import com.sonchae.coupon.controller.dto.response.TodayCouponsResponse;
 import com.sonchae.coupon.controller.specification.CouponSpecification;
 import com.sonchae.coupon.service.CouponService;
 import com.sonchae.global.common.CursorResponse;
+import com.sonchae.global.security.LoginUser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
@@ -26,6 +28,11 @@ public class CouponController implements CouponSpecification {
     public ResponseEntity<CursorResponse<CouponResponse>> getCoupons(
             @ParameterObject @Valid @ModelAttribute CouponSearchRequest request) {
         return ResponseEntity.ok(couponService.getCoupons(request));
+    }
+
+    @GetMapping("/today")
+    public ResponseEntity<TodayCouponsResponse> getTodayCoupons(@LoginUser Long userId) {
+        return ResponseEntity.ok(couponService.getTodayCoupons(userId));
     }
 
     @GetMapping("/{couponId}")

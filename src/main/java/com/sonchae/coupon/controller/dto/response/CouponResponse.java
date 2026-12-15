@@ -26,15 +26,15 @@ public record CouponResponse(
     public static CouponResponse of(Coupon coupon, LocalDateTime now) {
         return new CouponResponse(
                 coupon.getId(), coupon.getName(), coupon.getCategoryId(), coupon.status(now),
-                coupon.getOpensAt(), coupon.getClosesAt(), secondsUntilOpen(coupon.getOpensAt(), now),
+                coupon.getOpensAt(), coupon.getClosesAt(), secondsUntil(coupon.getOpensAt(), now),
                 coupon.getTotalQuantity(), coupon.remainingQuantity(),
                 coupon.getDiscountValue().intValue(), coupon.getMaxDiscountAmount());
     }
 
     /** 올림 — 0.3초 남았는데 0 을 주면 화면은 "오픈" 인데 발급은 거절되는 순간이 생긴다 */
-    static long secondsUntilOpen(LocalDateTime opensAt, LocalDateTime now) {
-        if (!now.isBefore(opensAt)) return 0;
-        Duration remaining = Duration.between(now, opensAt);
+    static long secondsUntil(LocalDateTime target, LocalDateTime now) {
+        if (!now.isBefore(target)) return 0;
+        Duration remaining = Duration.between(now, target);
         return remaining.toSeconds() + (remaining.toNanosPart() > 0 ? 1 : 0);
     }
 }
