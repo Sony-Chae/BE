@@ -58,9 +58,22 @@ public interface OrderMapper {
     int updateCanceledFromPaid(@Param("orderId") Long orderId, @Param("userId") Long userId);
 
     /**
+     * 시스템용 취소. 소유권 조건이 없다 — 대사 배치에는 사용자 컨텍스트가 없다.
+     *
+     * @return 적용 행 수. 0 이면 이미 취소됐거나 결제 상태가 아니다
+     */
+    int updateCanceledFromPaidBySystem(@Param("orderId") Long orderId);
+
+    /**
      * 결제 확정. PENDING 이고 만료되지 않은 주문만 PAID 로 바꾼다.
      *
      * @return 적용 행 수. 0 이면 이미 결제·취소됐거나 만료된 것이다 — 이중 결제를 여기서 막는다
      */
+    /**
+     * 외부 결제 확정. <b>만료 조건이 없다</b> — 이미 승인받은 건을 만료로 막으면
+     * 돈을 받았는데 주문을 성립시킬 수 없다. 만료는 시작 시점에만 검사한다.
+     */
+    int updatePaidFromPg(@Param("orderId") Long orderId);
+
     int updatePaid(@Param("orderId") Long orderId);
 }

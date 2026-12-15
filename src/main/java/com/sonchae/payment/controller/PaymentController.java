@@ -1,6 +1,7 @@
 package com.sonchae.payment.controller;
 
 import com.sonchae.global.security.LoginUser;
+import com.sonchae.payment.controller.dto.request.ChargeConfirmRequest;
 import com.sonchae.payment.controller.dto.request.PaymentRequest;
 import com.sonchae.payment.controller.dto.response.PaymentResponse;
 import com.sonchae.payment.controller.specification.PaymentSpecification;
@@ -33,5 +34,19 @@ public class PaymentController implements PaymentSpecification {
                                                @PathVariable Long orderId,
                                                @Valid @RequestBody PaymentRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(paymentService.pay(userId, orderId, request));
+    }
+
+    /**
+     * 토스 결제 확정. 동사형 하위 경로다 — CRUD 로 표현되지 않는 행위이고
+     * {@code /charges/{orderId}/confirm} 과 같은 모양이다.
+     *
+     * <p>잔액 결제에는 이 단계가 없다 (시작=완료).
+     */
+    @Override
+    @PostMapping("/confirm")
+    public ResponseEntity<PaymentResponse> confirmPgPayment(@LoginUser Long userId,
+                                                            @PathVariable Long orderId,
+                                                            @Valid @RequestBody ChargeConfirmRequest request) {
+        return ResponseEntity.ok(paymentService.confirmPg(userId, orderId, request));
     }
 }

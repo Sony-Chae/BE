@@ -66,6 +66,16 @@
       uk_ledger_ref (ref_type, ref_id, type) 가 같은 건에 같은 종류를 두 번 기록하는 것을 막는다.
       주문 1건에 PAYMENT 원장은 한 줄뿐이다 (DB 가 보장하는 유일한 불변조건).
     -->
+    <!--
+      행 별칭(AS new)을 쓴다. VALUES() 함수는 MySQL 8.0.20 부터 deprecated 다.
+      wallet.balance 로 한정하지 않으면 balance 가 모호해 ERROR 1052 가 난다.
+    -->
+    <insert id="creditBalance">
+        INSERT INTO wallet (user_id, balance)
+        VALUES (#{userId}, #{amount}) AS new
+        ON DUPLICATE KEY UPDATE balance = wallet.balance + new.balance
+    </insert>
+
     <insert id="insertLedger" parameterType="com.sonchae.wallet.domain.WalletLedger">
         INSERT INTO wallet_ledger (user_id, type, amount, balance_after, ref_type, ref_id)
         VALUES (#{userId}, #{type}, #{amount}, #{balanceAfter}, #{refType}, #{refId})

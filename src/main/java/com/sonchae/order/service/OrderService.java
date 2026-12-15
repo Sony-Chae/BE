@@ -187,6 +187,16 @@ public class OrderService {
     }
 
     /**
+     * 시스템용 취소. 소유권 검사가 없다 — 대사·복구에는 사용자 컨텍스트가 없다.
+     * 외부에서 이미 취소된 사실을 우리 쪽에 맞추는 데만 쓴다.
+     */
+    public void markCanceledFromPaidBySystem(Long orderId) {
+        if (orderMapper.updateCanceledFromPaidBySystem(orderId) == 0) {
+            throw new GeneralException(PaymentErrorCode._ORDER_NOT_REFUNDABLE);
+        }
+    }
+
+    /**
      * 주문 한 건. 없거나 남의 주문이면 404 (403 이 아니다 — 존재 자체를 숨긴다).
      * 취소 조율자가 상태를 보고 분기하는 데 쓴다.
      *
@@ -206,6 +216,19 @@ public class OrderService {
     @Transactional
     public void markPaid(Long orderId) {
         if (orderMapper.updatePaid(orderId) == 0) {
+            throw new GeneralException(PaymentErrorCode._ORDER_NOT_PAYABLE);
+        }
+    }
+
+    /**
+     * 외부 결제 확정. <b>만료를 보지 않는다</b> — 이미 승인받은 건을 만료로 막으면
+     * 돈을 받았는데 주문을 성립시킬 수 없다. 만료는 결제 시도를 만들 때 검사한다.
+     *
+     * <p>조건부 전이는 그대로다 ({@code status='PENDING'}) — 이중 결제는 여전히 막힌다.
+     */
+    @Transactional
+    public void markPaidFromPg(Long orderId) {
+        if (orderMapper.updatePaidFromPg(orderId) == 0) {
             throw new GeneralException(PaymentErrorCode._ORDER_NOT_PAYABLE);
         }
     }

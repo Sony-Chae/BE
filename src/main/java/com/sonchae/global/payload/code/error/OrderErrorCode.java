@@ -18,6 +18,14 @@ public enum OrderErrorCode implements BaseCode {
     _ORDER_NOT_CANCELABLE(HttpStatus.CONFLICT, "ORDER409-NOT_CANCELABLE",
             "이미 결제·취소·만료된 주문은 취소할 수 없습니다."),
 
+    /**
+     * 외부 결제 승인이 진행 중이라 취소할 수 없다.
+     * {@code _ORDER_NOT_CANCELABLE}("이미 끝났다")과 분리한 이유는 <b>사용자 행동이 다르다</b>는 것이다 —
+     * 이쪽은 잠시 뒤 다시 시도하면 되고, 승인이 끝나면 환불로 취소할 수 있다.
+     */
+    _ORDER_PAYMENT_IN_PROGRESS(HttpStatus.CONFLICT, "ORDER409-PAYMENT_IN_PROGRESS",
+            "결제가 진행 중입니다. 잠시 후 다시 시도해 주세요."),
+
     _INVALID_CURSOR(HttpStatus.BAD_REQUEST, "ORDER400-INVALID_CURSOR",
             "cursor 가 올바르지 않습니다. cursor 없이 처음부터 다시 조회해주세요.");
 

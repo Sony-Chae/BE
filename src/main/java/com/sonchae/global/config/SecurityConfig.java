@@ -33,7 +33,11 @@ public class SecurityConfig {
             "/ping",
             "/api/auth/kakao", "/api/auth/reissue", "/api/auth/logout",
             // DevTokenController 는 loadtest 프로필에서만 빈이 생성되므로 다른 프로필에선 404
-            "/dev/**"
+            "/dev/**",
+            // 외부 PG 가 부르는 콜백. 우리 토큰을 가질 수 없어 인증을 걸 수 없다.
+            // 본문을 믿지 않고 PG 에 직접 조회해 확인하므로 위조 요청은 아무것도 바꾸지 못한다
+            // (ChargeService.applyFromWebhook). 서명 검증은 보안 키를 받은 뒤 추가한다
+            "/api/webhooks/**"
     };
 
     private static final String[] PUBLIC_GET_PATHS = {
