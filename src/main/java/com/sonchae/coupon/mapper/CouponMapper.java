@@ -19,10 +19,16 @@ public interface CouponMapper {
 
     Optional<Coupon> findById(@Param("id") Long id);
 
-    /** 만료 안 된 쿠폰을 오픈 시각 순으로 (홈 화면). limit 은 size + 1 */
-    List<Coupon> findAllNotExpired(@Param("now") LocalDateTime now,
+    /** 마감 안 된 쿠폰을 오픈 시각 순으로 (홈 화면). limit 은 size + 1 */
+    List<Coupon> findAllNotClosed(@Param("now") LocalDateTime now,
                                    @Param("cursor") CouponCursor cursor,
                                    @Param("limit") int limit);
+
+    /** from 이상 to 미만에 열리는 카테고리 쿠폰(매일 회차)을 오픈 시각 순으로. 마감된 것도 포함 */
+    List<Coupon> findDailyCoupons(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /** couponIds 중 이 회원이 받은 쿠폰 id. couponIds 는 비어 있으면 안 된다 */
+    List<Long> findIssuedCouponIds(@Param("userId") Long userId, @Param("couponIds") List<Long> couponIds);
 
     /** 내가 받은 쿠폰을 받은 순서 최신순으로. status 가 null 이면 전체, limit 은 size + 1 */
     List<MyCouponRow> findMyCoupons(@Param("userId") Long userId,

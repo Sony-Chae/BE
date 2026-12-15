@@ -13,7 +13,7 @@ import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
 /**
- * 쿠폰별 발급 현황. key = coupon:gate:{couponId} (HASH), field = total, issued, opensAt, expiresAt(epoch ms, 없으면 0), u:{userId}.
+ * 쿠폰별 발급 현황. key = coupon:gate:{couponId} (HASH), field = total, issued, opensAt, closesAt(epoch ms, 없으면 0), u:{userId}.
  * 확인과 +1 사이에 다른 요청이 끼어들지 못하게 Lua 스크립트로 한 번에 실행한다.
  */
 @Component
@@ -44,7 +44,7 @@ public class CouponGateStore {
                 String.valueOf(TTL.toMillis()),
                 coupon.getTotalQuantity().toString(),
                 epochMillis(coupon.getOpensAt()),
-                coupon.getExpiresAt() == null ? "0" : epochMillis(coupon.getExpiresAt())));
+                coupon.getClosesAt() == null ? "0" : epochMillis(coupon.getClosesAt())));
         issuedUserIds.forEach(id -> args.add(id.toString()));
         redisTemplate.execute(LOAD, key(coupon.getId()), args.toArray());
     }

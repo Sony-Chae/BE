@@ -33,7 +33,7 @@ public class DevCouponService {
     private final CouponIssuer couponIssuer;
     private final Clock clock;
 
-    /** 바로 열리고 1시간 뒤 만료되는 쿠폰. 만료되면 쿠폰 목록에서 빠진다. */
+    /** 바로 열리고 1시간 뒤 발급 마감되는 쿠폰. 마감되면 쿠폰 목록에서 빠진다. */
     @Transactional
     public CouponResponse create(int totalQuantity) {
         LocalDateTime now = LocalDateTime.now(clock);

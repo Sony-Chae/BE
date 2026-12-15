@@ -5,7 +5,7 @@ public enum CouponGateResult {
     ENTERED,
     NOT_LOADED,
     NOT_OPEN,
-    EXPIRED,
+    CLOSED,
     ALREADY_ISSUED,
     SOLD_OUT
 }

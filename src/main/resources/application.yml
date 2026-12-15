@@ -143,6 +143,12 @@ coupon:
     # 관문을 통과한 뒤 저장 방식: sync(요청 안에서 바로 DB 저장, 201) | kafka(Kafka 로 보내고 202, 컨슈머가 모아서 저장)
     # kafka 는 docker compose --profile kafka up -d 로 브로커를 띄워야 한다
     mode: ${COUPON_ISSUE_MODE:sync}
+  # 매일 회차 쿠폰: 자정 + 앱 시작 시 그날 회차를 만든다. 대분류 전용 15% (최대 5,000원), 받은 시각부터 7일 사용
+  daily:
+    enabled: ${COUPON_DAILY_ENABLED:true}
+    open-hours: [12, 14, 16, 20]        # 각 회차는 다음 회차 오픈 시각에, 마지막 회차는 자정에 마감
+    quantity: 100                        # 회차당 선착순 수량
+    category-ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]   # 날마다 돌아가며 붙일 대분류 (11 기타 제외)
 
 product:
   discount:

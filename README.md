@@ -47,8 +47,10 @@ docker compose up -d      # MySQL, Redis
 | GET | `/api/wallet` | 🔒 잔액 (거래가 없으면 0) |
 | GET | `/api/wallet/ledger` | 🔒 잔액 변동 내역 무한스크롤 (`cursor`, `size`) |
 | GET | `/api/users/me/orders` | 🔒 내 주문 목록 무한스크롤 (`cursor`, `size`). 대표 상품 + 항목 수 |
-| GET | `/api/coupons` | 만료 안 된 쿠폰 목록 무한스크롤 (`cursor`, `size`). 오픈 시각 순 |
+| GET | `/api/coupons` | 발급 마감 안 된 쿠폰 목록 무한스크롤 (`cursor`, `size`). 오픈 시각 순 |
+| GET | `/api/coupons/today` | 오늘의 회차 쿠폰 (12·14·16·20시). 남은 시간·남은 수량, 로그인하면 내가 받았는지(`issued`) |
 | GET | `/api/coupons/{couponId}` | 쿠폰 상세 (상태·남은 수량) |
+| GET | `/api/coupons/{couponId}/stock` | 남은 수량 폴링용 (상태·수량만, 서버 1초 캐시) |
 | POST | `/api/admin/coupons` | 🔒 쿠폰 생성 (관리자) |
 | POST | `/api/users/me/coupons` | 🔒 선착순 쿠폰 받기 (`couponId`). 1인 1매 |
 | GET | `/api/users/me/coupons` | 🔒 내 쿠폰 목록 무한스크롤 (`status`=AVAILABLE·USED·EXPIRED, 비우면 전체). 받은 순서 최신순 |
