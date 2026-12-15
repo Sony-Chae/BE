@@ -30,7 +30,8 @@ public interface PaymentSpecification {
     @ApiResponse(responseCode = "404", description = "존재하지 않거나 내 주문이 아님 (ORDER404-NOT_FOUND)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "409", description = "결제할 수 없는 주문 (PAYMENT409-ORDER_NOT_PAYABLE) · "
-            + "잔액 부족 (WALLET409-INSUFFICIENT_BALANCE) · 재고 부족 (STOCK409-OUT_OF_STOCK)",
+            + "잔액 부족 (WALLET409-INSUFFICIENT_BALANCE) · 재고 부족 (STOCK409-OUT_OF_STOCK) · "
+            + "주문서에 고른 쿠폰을 다른 주문에서 이미 사용 (COUPON409-ALREADY_USED)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     ResponseEntity<PaymentResponse> pay(@Parameter(hidden = true) Long userId,
                                         @Parameter(description = "주문 id", example = "1") Long orderId,

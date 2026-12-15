@@ -15,7 +15,6 @@ public record OrderRow(
         int discountAmount,
         int shippingAmount,
         int totalAmount,
-        Long couponHistoryId,
         LocalDateTime expiresAt,
         LocalDateTime paidAt,
         LocalDateTime canceledAt,

@@ -31,7 +31,6 @@ public class Order {
     private int discountAmount;
     private int shippingAmount;
     private int totalAmount;
-    private Long couponHistoryId;
     private LocalDateTime expiresAt;
     private LocalDateTime paidAt;
     private LocalDateTime canceledAt;
@@ -39,7 +38,7 @@ public class Order {
     private LocalDateTime updatedAt;
 
     /**
-     * 주문서 생성. 쿠폰은 연결점만 두고 할인은 아직 적용하지 않는다 (discountAmount = 0).
+     * 주문서 생성. 쿠폰은 주문서를 만든 뒤에 고르므로 처음에는 할인이 없다 (OrderCouponService.apply).
      *
      * @param itemsAmount    order_item 의 unit_price * quantity 합 (상품 할인이 반영된 판매가 합계)
      * @param shippingAmount 배송비

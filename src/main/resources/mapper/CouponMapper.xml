@@ -58,7 +58,7 @@
 
     <!--
         내 쿠폰 목록: 받은 순서 최신순(h.id DESC). 상태는 컬럼 없이 계산한다 (MyCouponStatus 와 같은 기준).
-          USED      : 주문이 이 발급분을 가리킴 (uk_orders_coupon_history 라 주문은 최대 1건, 취소하면 NULL 로 풀림)
+          USED      : 결제에 쓰임 (h.used_order_id). 결제 실패·주문 취소면 NULL 로 풀림
           EXPIRED   : 안 쓰였고 사용 기한(h.expires_at) &lt;= now
           AVAILABLE : 안 쓰였고 사용 기한 전
         회원 기준 조회는 idx_coupon_history_user (user_id, id) 를 탄다.
@@ -72,30 +72,71 @@
                c.max_discount_amount AS max_discount_amount,
                h.issued_at      AS issued_at,
                h.expires_at     AS expires_at,
-               (o.id IS NOT NULL) AS used
+               (h.used_order_id IS NOT NULL) AS used
         FROM coupon_history h
         JOIN coupon c ON c.id = h.coupon_id
-        LEFT JOIN orders o ON o.coupon_history_id = h.id
         WHERE h.user_id = #{userId}
         <if test="cursor != null">
             AND h.id &lt; #{cursor.id}
         </if>
         <choose>
             <when test="status != null and status.name() == 'USED'">
-                AND o.id IS NOT NULL
+                AND h.used_order_id IS NOT NULL
             </when>
             <when test="status != null and status.name() == 'EXPIRED'">
-                AND o.id IS NULL
+                AND h.used_order_id IS NULL
                 AND h.expires_at &lt;= #{now}
             </when>
             <when test="status != null and status.name() == 'AVAILABLE'">
-                AND o.id IS NULL
+                AND h.used_order_id IS NULL
                 AND h.expires_at &gt; #{now}
             </when>
         </choose>
         ORDER BY h.id DESC
         LIMIT #{limit}
     </select>
+
+    <sql id="ownedCoupon">
+        SELECT h.id                  AS coupon_history_id,
+               h.coupon_id           AS coupon_id,
+               c.name                AS name,
+               c.category_id         AS category_id,
+               c.discount_type       AS discount_type,
+               c.discount_value      AS discount_value,
+               c.max_discount_amount AS max_discount_amount,
+               h.expires_at          AS expires_at,
+               (h.used_order_id IS NOT NULL) AS used
+        FROM coupon_history h
+        JOIN coupon c ON c.id = h.coupon_id
+    </sql>
+
+    <select id="findUsableCoupons" resultType="com.sonchae.coupon.domain.OwnedCoupon">
+        <include refid="ownedCoupon"/>
+        WHERE h.user_id = #{userId}
+          AND h.used_order_id IS NULL
+          AND h.expires_at &gt; #{now}
+        ORDER BY h.expires_at, h.id
+    </select>
+
+    <select id="findOwnedCoupon" resultType="com.sonchae.coupon.domain.OwnedCoupon">
+        <include refid="ownedCoupon"/>
+        WHERE h.id = #{couponHistoryId}
+          AND h.user_id = #{userId}
+    </select>
+
+    <!-- 적용 행 수로 이중 사용을 막는다. 같은 주문의 재시도는 통과한다 (드라이버가 바뀐 행이 아니라 찾은 행 수를 돌려준다) -->
+    <update id="markUsed">
+        UPDATE coupon_history
+        SET used_order_id = #{orderId}
+        WHERE id = #{couponHistoryId}
+          AND (used_order_id IS NULL OR used_order_id = #{orderId})
+    </update>
+
+    <update id="releaseByOrderId">
+        UPDATE coupon_history
+        SET used_order_id = NULL
+        WHERE used_order_id = #{orderId}
+    </update>
 
     <!-- 조회값 + 1 을 그대로 덮어쓴다. 행을 잠그지 않고 쓰면 lost update 가 난다 (NoLockCouponIssuer) -->
     <update id="updateIssuedQuantity">

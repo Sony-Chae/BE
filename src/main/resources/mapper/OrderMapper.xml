@@ -31,9 +31,9 @@
     <insert id="insert" parameterType="com.sonchae.order.domain.Order"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO orders (user_id, status, items_amount, discount_amount, shipping_amount,
-                            total_amount, coupon_history_id, expires_at)
+                            total_amount, expires_at)
         VALUES (#{userId}, #{status}, #{itemsAmount}, #{discountAmount}, #{shippingAmount},
-                #{totalAmount}, #{couponHistoryId},
+                #{totalAmount},
                 DATE_ADD(NOW(6), INTERVAL 10 MINUTE))
     </insert>
 
@@ -59,7 +59,6 @@
                o.discount_amount   AS discount_amount,
                o.shipping_amount   AS shipping_amount,
                o.total_amount      AS total_amount,
-               o.coupon_history_id AS coupon_history_id,
                o.expires_at        AS expires_at,
                o.paid_at           AS paid_at,
                o.canceled_at       AS canceled_at,
@@ -76,12 +75,72 @@
                oi.original_price AS original_price,
                oi.unit_price     AS unit_price,
                oi.quantity       AS quantity,
-               oi.discount_amount AS discount_amount
+               oi.discount_amount AS discount_amount,
+               oi.coupon_history_id AS coupon_history_id
         FROM order_item oi
                  LEFT JOIN product p ON p.id = oi.product_id
         WHERE oi.order_id = #{orderId}
         ORDER BY oi.id
     </select>
+
+    <!-- 상품은 소분류에 속한다. 카테고리 쿠폰은 대분류 기준이라 부모를 읽는다 -->
+    <select id="findCouponTargets" resultType="com.sonchae.order.mapper.dto.OrderCouponTargetRow">
+        SELECT oi.product_id                AS product_id,
+               oi.product_name              AS product_name,
+               oi.unit_price * oi.quantity  AS line_amount,
+               COALESCE(c.parent_id, c.id)  AS top_category_id,
+               oi.coupon_history_id         AS coupon_history_id
+        FROM order_item oi
+                 JOIN product p ON p.id = oi.product_id
+                 LEFT JOIN category c ON c.id = p.category_id
+        WHERE oi.order_id = #{orderId}
+        ORDER BY oi.id
+    </select>
+
+    <!-- 결제(사용 처리) 때 잠글 순서대로 정렬한다 -->
+    <select id="findCouponHistoryIds" resultType="long">
+        SELECT coupon_history_id
+        FROM order_item
+        WHERE order_id = #{orderId}
+          AND coupon_history_id IS NOT NULL
+        ORDER BY coupon_history_id
+    </select>
+
+    <select id="findStatusForUpdate" resultType="com.sonchae.order.constants.OrderStatus">
+        SELECT status
+        FROM orders
+        WHERE id = #{orderId}
+        FOR UPDATE
+    </select>
+
+    <!-- 시작만 하고 끝나지 않은 결제 시도 (잔액·토스 모두) -->
+    <select id="existsReadyPayment" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM order_payment WHERE order_id = #{orderId} AND status = 'READY')
+    </select>
+
+    <update id="clearItemCoupons">
+        UPDATE order_item
+        SET coupon_history_id = NULL,
+            discount_amount   = 0
+        WHERE order_id = #{orderId}
+    </update>
+
+    <update id="updateItemCoupon">
+        UPDATE order_item
+        SET coupon_history_id = #{couponHistoryId},
+            discount_amount   = #{discountAmount}
+        WHERE order_id = #{orderId}
+          AND product_id = #{productId}
+    </update>
+
+    <update id="updateDiscount">
+        UPDATE orders
+        SET discount_amount = #{discountAmount},
+            total_amount    = items_amount - #{discountAmount} + shipping_amount
+        WHERE id = #{orderId}
+          AND status = 'PENDING'
+    </update>
+
     <!--
       내 주문 목록. 최신순(id DESC) 하나뿐이라 커서는 id 만으로 충분하다.
       hasNext 판정을 위해 호출부가 size + 1 을 limit 으로 넘긴다.

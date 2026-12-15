@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 public enum MyCouponStatus {
     /** 안 쓰였고 사용 기한 전 */
     AVAILABLE,
-    /** 주문에 쓰임 (orders.coupon_history_id 가 가리킴). 주문 취소로 NULL 이 되면 다시 AVAILABLE */
+    /** 결제에 쓰임 (coupon_history.used_order_id). 주문 취소로 NULL 이 되면 다시 AVAILABLE */
     USED,
     /** 안 쓰였고 사용 기한(받은 시각 + 7일)이 지남 */
     EXPIRED;
