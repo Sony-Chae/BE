@@ -17,8 +17,8 @@ public class RestockService {
     @Transactional
     public RestockResponse restock(Long productId, int quantity) {
         int quantityAfter = stockService.restock(productId, quantity);
-        boolean wasSoldOut = quantityAfter == quantity;
-        int notifiedCount = wasSoldOut ? restockNotificationService.notifyRestocked(productId) : 0;
+        // 입고 전 재고는 따지지 않는다. 주문 취소로 몇 개만 돌아온 상품도 신청자는 아직 기다리고 있다
+        int notifiedCount = restockNotificationService.notifyRestocked(productId);
         return RestockResponse.of(productId, quantityAfter, notifiedCount);
     }
 }

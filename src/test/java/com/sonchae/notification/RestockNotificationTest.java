@@ -168,13 +168,17 @@ class RestockNotificationTest {
     }
 
     @Test
-    @DisplayName("재고가 남아 있던 상품에 입고하면 알리지 않는다")
-    void 품절이_아니던_상품() {
+    @DisplayName("주문 취소로 재고가 조금 돌아온 뒤 입고해도 기다리던 신청자에게 알린다")
+    void 취소로_재고가_돌아온_뒤_입고() {
         restockNotificationService.subscribe(ALICE, productId);
-        setQuantity(3); // 주문 취소로 돌아온 재고
+        setQuantity(1); // 주문 취소로 돌아온 재고
 
-        assertThat(restockService.restock(productId, 10).notifiedCount()).isZero();
-        assertThat(notifications(ALICE)).isEmpty();
+        var response = restockService.restock(productId, 50);
+
+        assertThat(response.stockQuantity()).isEqualTo(51);
+        assertThat(response.notifiedCount()).isEqualTo(1);
+        assertThat(notifications(ALICE)).hasSize(1);
+        assertThat(restockNotificationService.getSubscription(ALICE, productId).subscribed()).isFalse();
     }
 
     @Test
