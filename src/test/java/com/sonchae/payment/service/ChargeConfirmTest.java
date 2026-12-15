@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
@@ -43,6 +44,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
  * <p>테이블을 지우지 않고 증감으로 판정한다.
  */
 @SpringBootTest
+// 대사 배치가 테스트 중에 돌면 CONFIRMING 행을 만료시켜 비결정적이 된다
+@TestPropertySource(properties = "toss.reconcile.enabled=false")
 @DisplayName("충전 확정")
 class ChargeConfirmTest {
 

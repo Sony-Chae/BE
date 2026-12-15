@@ -3,6 +3,7 @@ package com.sonchae.payment.mapper;
 import com.sonchae.payment.domain.OrderPayment;
 import com.sonchae.payment.mapper.dto.OrderPaymentRow;
 import com.sonchae.payment.mapper.dto.PgPaymentRow;
+import java.util.List;
 import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -35,4 +36,21 @@ public interface OrderPaymentMapper {
      */
     Optional<PgPaymentRow> findPgPaymentByOrderId(@Param("orderId") Long orderId,
                                                   @Param("userId") Long userId);
+
+    /**
+     * <b>소유권 검사가 없다. 시스템 경로에서만 쓴다</b> (웹훅·대사).
+     * 사용자 요청 경로에서는 {@link #findPgPaymentByOrderId} 를 써야 한다.
+     */
+    Optional<PgPaymentRow> findPgPaymentByPgTransactionId(@Param("pgTransactionId") Long pgTransactionId);
+
+    /**
+     * <b>진행 중인</b> 외부 결제 전체. 승인 전 취소가 이것들을 모두 끝내야 한다.
+     *
+     * <p>한 건이 아니라 목록인 이유: 결제 시작은 주문이 PENDING 인 동안 여러 번 가능하다.
+     * 사용자가 결제 버튼을 두 번 누르면 거래가 둘 생기고 재고도 두 번 점유된다.
+     * 취소가 최근 한 건만 끝내면 나머지 점유가 남는다.
+     *
+     * <p>소유권 검사가 없다 — 호출부가 주문 소유권을 이미 확인한 뒤에 쓴다.
+     */
+    List<PgPaymentRow> findInFlightPgPaymentsByOrderId(@Param("orderId") Long orderId);
 }

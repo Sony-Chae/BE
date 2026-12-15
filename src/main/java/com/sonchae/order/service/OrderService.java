@@ -187,6 +187,16 @@ public class OrderService {
     }
 
     /**
+     * 시스템용 취소. 소유권 검사가 없다 — 대사·복구에는 사용자 컨텍스트가 없다.
+     * 외부에서 이미 취소된 사실을 우리 쪽에 맞추는 데만 쓴다.
+     */
+    public void markCanceledFromPaidBySystem(Long orderId) {
+        if (orderMapper.updateCanceledFromPaidBySystem(orderId) == 0) {
+            throw new GeneralException(PaymentErrorCode._ORDER_NOT_REFUNDABLE);
+        }
+    }
+
+    /**
      * 주문 한 건. 없거나 남의 주문이면 404 (403 이 아니다 — 존재 자체를 숨긴다).
      * 취소 조율자가 상태를 보고 분기하는 데 쓴다.
      *

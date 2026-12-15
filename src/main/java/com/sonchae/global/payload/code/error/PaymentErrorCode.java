@@ -20,9 +20,17 @@ public enum PaymentErrorCode implements BaseCode {
     _ORDER_NOT_REFUNDABLE(HttpStatus.CONFLICT, "PAYMENT409-ORDER_NOT_REFUNDABLE",
             "환불할 수 없는 주문입니다. 결제되지 않았거나 이미 환불되었습니다."),
 
-    /** 결제 수단이 WALLET 이 아니다. 토스 환불은 외부 취소 호출이 필요해 2-c 단계에서 지원한다 */
-    _UNSUPPORTED_REFUND_METHOD(HttpStatus.BAD_REQUEST, "PAYMENT400-UNSUPPORTED_REFUND_METHOD",
-            "현재는 잔액 결제만 환불할 수 있습니다."),
+    /** 다른 요청이나 대사가 이미 이 취소를 맡았다. 결과는 조회로 확인한다 */
+    _CANCEL_IN_PROGRESS(HttpStatus.CONFLICT, "PAYMENT409-CANCEL_IN_PROGRESS",
+            "취소를 처리하고 있습니다. 잠시 후 다시 확인해 주세요."),
+
+    /**
+     * 토스가 취소를 거절했다 (취소 불가 결제·환불 기간 경과 등). <b>영구 실패다</b> —
+     * 돈은 토스에 그대로 있고 주문도 PAID 로 남는다. 일시적 거절(은행 영업시간 등)도 여기로 오는데,
+     * 그 경우 사용자가 다시 시도하면 된다
+     */
+    _PG_NOT_CANCELABLE(HttpStatus.CONFLICT, "PAYMENT409-PG_NOT_CANCELABLE",
+            "결제를 취소할 수 없습니다."),
 
     /**
      * 타임아웃·DB 오류 등 예상 밖 실패. 트랜잭션이 통째로 롤백돼 <b>돈은 빠지지 않았고</b>

@@ -73,8 +73,21 @@ kakao:
   redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:5173/oauth/kakao}
 
 toss:
-  # 토스페이먼츠 개발자센터 > 내 개발정보 > API 키. 시크릿 키는 서버만 쓴다 (test_sk_ / live_sk_)
+  # 토스페이먼츠 개발자센터 > 내 개발정보 > API 키. 시크릿 키는 서버만 쓴다 (test_gsk_ / live_gsk_)
   secret-key: ${TOSS_SECRET_KEY:}
+
+  # 대사(對帳) — 우리 기록과 토스 기록을 맞춰본다. 아래 값은 전부 초기 추정치다
+  reconcile:
+    enabled: ${TOSS_RECONCILE_ENABLED:true}
+    # 배치 주기. 웹훅이 초 단위로 알려주므로 배치는 "유실됐을 때의 안전망" 이다
+    interval: 60s
+    # CONFIRMING 으로 머문 시간. confirm 응답 타임아웃이 15초라 1분이면 "응답이 없었다" 가 확실하다
+    confirming-after: 1m
+    # REQUESTED 로 머문 시간. 결제창에서 사용자가 머무는 시간보다 길어야 한다
+    # 주문서 만료가 10분이므로 그보다 넉넉히 둔다 (충전은 주문서가 없어 이 값만 쓴다)
+    requested-after: 30m
+    # 한 주기에 처리할 최대 건수. 밀려 있어도 한 번에 다 돌지 않는다
+    batch-size: 100
 
 app:
   cors:

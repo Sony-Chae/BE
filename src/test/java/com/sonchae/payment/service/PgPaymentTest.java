@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
@@ -49,6 +50,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
  * <p>그리고 바로결제는 잔액을 거치지 않으므로 <b>원장이 변하지 않아야</b> 한다.
  */
 @SpringBootTest
+// 대사 배치가 테스트 중에 돌면 CONFIRMING 행을 만료시켜 비결정적이 된다
+@TestPropertySource(properties = "toss.reconcile.enabled=false")
 @DisplayName("토스 바로결제")
 class PgPaymentTest {
 

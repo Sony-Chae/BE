@@ -118,6 +118,44 @@ public class TossClient {
         }
     }
 
+    /**
+     * 결제 취소. <b>이 호출이 돈을 돌려준다.</b> 전액 취소만 쓴다 —
+     * {@code cancelAmount} 를 보내지 않으면 전액이다 (부분 취소는 범위에서 접었다).
+     *
+     * <p>{@code Idempotency-Key} 를 쓴다. 문서가 이 엔드포인트에 "멱등키를 요청 헤더에 추가하면
+     * 중복 취소 없이 안전하게 처리됩니다" 라고 명시한다. 승인과 같은 키를 쓸 수 없어
+     * {@code {orderId}-cancel} 로 구분한다 — 같은 키면 승인 응답이 그대로 돌아온다.
+     *
+     * <p>응답은 승인과 같은 Payment 객체이고 {@code status} 가 {@code CANCELED} 다.
+     * 취소 내역은 {@code cancels} 배열에 들어오지만 전액 취소라 읽지 않는다 — 원문은 보관한다.
+     *
+     * @throws TossApiException 200 이 아닌 모든 경우. 호출부가 code 로 영구 실패와 일시 실패를 가른다
+     */
+    public TossPaymentResponse cancel(String paymentKey, String orderId, String cancelReason) {
+        String payload = """
+                {"cancelReason":"%s"}""".formatted(cancelReason);
+        try {
+            String body = restClient.post()
+                    .uri(BASE_URI + "/v1/payments/{paymentKey}/cancel", paymentKey)
+                    .header("Authorization", authorization())
+                    .header("Idempotency-Key", orderId + "-cancel")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .exchange((request, response) -> {
+                        String text = new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8);
+                        if (response.getStatusCode().isError()) {
+                            throw new TossApiException(parseError(text), response.getStatusCode().value());
+                        }
+                        return text;
+                    });
+            return parsePayment(body);
+        } catch (RestClientException e) {
+            // 연결 실패·타임아웃. 취소됐는지 알 수 없다 → httpStatus 를 null 로 둔다
+            log.error("토스 취소 통신 실패 orderId={}", orderId, e);
+            throw new TossApiException(null, null);
+        }
+    }
+
     private Optional<TossPaymentResponse> get(String path, String pathVariable) {
         try {
             String body = restClient.get()
