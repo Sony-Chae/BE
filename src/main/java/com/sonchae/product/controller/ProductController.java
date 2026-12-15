@@ -5,11 +5,13 @@ import com.sonchae.global.security.LoginUser;
 import com.sonchae.product.controller.dto.request.ProductCountRequest;
 import com.sonchae.product.controller.dto.request.ProductSearchRequest;
 import com.sonchae.product.controller.dto.request.ProductSuggestionRequest;
+import com.sonchae.product.controller.dto.response.BestSellersResponse;
 import com.sonchae.product.controller.dto.response.ProductCountResponse;
 import com.sonchae.product.controller.dto.response.ProductDetailResponse;
 import com.sonchae.product.controller.dto.response.ProductSuggestionResponse;
 import com.sonchae.product.controller.dto.response.ProductSummaryResponse;
 import com.sonchae.product.controller.specification.ProductSpecification;
+import com.sonchae.product.service.BestSellerService;
 import com.sonchae.product.service.ProductService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProductController implements ProductSpecification {
 
     private final ProductService productService;
+    private final BestSellerService bestSellerService;
 
     @GetMapping
     public ResponseEntity<CursorResponse<ProductSummaryResponse>> getProducts(
@@ -46,6 +49,11 @@ public class ProductController implements ProductSpecification {
     public ResponseEntity<List<ProductSuggestionResponse>> getSuggestions(
             @ParameterObject @Valid @ModelAttribute ProductSuggestionRequest request) {
         return ResponseEntity.ok(productService.suggest(request));
+    }
+
+    @GetMapping("/best-sellers")
+    public ResponseEntity<BestSellersResponse> getBestSellers() {
+        return ResponseEntity.ok(bestSellerService.getBestSellers());
     }
 
     @GetMapping("/{productId}")

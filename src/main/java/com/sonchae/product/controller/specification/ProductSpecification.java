@@ -5,6 +5,7 @@ import com.sonchae.global.payload.code.ReasonDTO;
 import com.sonchae.product.controller.dto.request.ProductCountRequest;
 import com.sonchae.product.controller.dto.request.ProductSearchRequest;
 import com.sonchae.product.controller.dto.request.ProductSuggestionRequest;
+import com.sonchae.product.controller.dto.response.BestSellersResponse;
 import com.sonchae.product.controller.dto.response.ProductCountResponse;
 import com.sonchae.product.controller.dto.response.ProductDetailResponse;
 import com.sonchae.product.controller.dto.response.ProductSuggestionResponse;
@@ -67,6 +68,15 @@ public interface ProductSpecification {
     @ApiResponse(responseCode = "400", description = "keyword 누락·빈 값·50자 초과",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     ResponseEntity<List<ProductSuggestionResponse>> getSuggestions(ProductSuggestionRequest request);
+
+    @Operation(summary = "최근 3일 많이 팔린 상품 순위 (홈 화면)",
+            description = "최근 3일 동안 결제 완료된 주문의 판매 수량 순으로 최대 10개를 반환합니다. 로그인 없이 조회할 수 있습니다.\n\n"
+                    + "- 취소된 주문과 품절 상품은 제외합니다\n"
+                    + "- 순위는 1분마다 다시 계산되며, 그 시각이 updatedAt 입니다. 홈에 들어올 때 한 번만 조회하면 됩니다\n"
+                    + "- 홈에는 앞에서 5개만 보여주면 됩니다\n"
+                    + "- 판매 내역이 없으면 products 가 빈 배열입니다")
+    @ApiResponse(responseCode = "200", description = "성공")
+    ResponseEntity<BestSellersResponse> getBestSellers();
 
     @Operation(summary = "상품 상세 조회",
             description = "원재료·알레르기·영양성분·제조원 등 상품 상세 정보와 소분류/대분류 카테고리를 함께 반환합니다. "
