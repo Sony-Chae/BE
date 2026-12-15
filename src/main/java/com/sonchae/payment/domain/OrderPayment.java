@@ -38,4 +38,15 @@ public class OrderPayment {
                 .amount(amount)
                 .build();
     }
+
+    /** 외부 PG 를 거치는 시도. pg_transaction 과 1:1 로 묶인다 (uk_order_payment_pg_tx). */
+    public static OrderPayment startWithPg(Long orderId, Long pgTransactionId, int amount) {
+        return OrderPayment.builder()
+                .orderId(orderId)
+                .method(PaymentMethod.TOSS)
+                .pgTransactionId(pgTransactionId)
+                .status(PaymentStatus.READY)
+                .amount(amount)
+                .build();
+    }
 }

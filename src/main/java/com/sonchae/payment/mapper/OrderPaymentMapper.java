@@ -2,6 +2,7 @@ package com.sonchae.payment.mapper;
 
 import com.sonchae.payment.domain.OrderPayment;
 import com.sonchae.payment.mapper.dto.OrderPaymentRow;
+import com.sonchae.payment.mapper.dto.PgPaymentRow;
 import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -25,4 +26,13 @@ public interface OrderPaymentMapper {
 
     /** 환불 완료. 새 행을 만들지 않고 기존 시도의 상태를 바꾼다 — 돈의 흐름은 원장이 담당한다. */
     int updateCanceled(@Param("paymentId") Long paymentId);
+
+    /**
+     * 토스 바로결제 확정 대상. <b>소유권을 쿼리 조건으로 넣는다</b> —
+     * 조회 후 자바에서 비교하면 빼먹는다. 남의 것이면 애초에 안 찾힌다 (403 이 아니라 404).
+     *
+     * <p>주문 1건에 시도가 여러 건 쌓이므로 <b>가장 최근 TOSS 시도</b>를 본다.
+     */
+    Optional<PgPaymentRow> findPgPaymentByOrderId(@Param("orderId") Long orderId,
+                                                  @Param("userId") Long userId);
 }

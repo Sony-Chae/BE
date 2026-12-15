@@ -143,6 +143,20 @@
         멱등키          두 번째 요청에 처음 결과를 그대로 돌려준다 (200)
       재시도가 "같은 요청" 인지 판단할 자연 키가 필요해지면 멱등키로 간다.
     -->
+    <!--
+      외부 결제 확정용. expires_at 조건이 없다.
+      만료는 "새 결제를 시작할 수 있는 기한" 이고, 이미 시작해 승인까지 받은 건을
+      막을 이유가 없다 — 막으면 돈을 받았는데 주문을 성립시킬 수 없는 상태가 된다.
+      시작 시점(결제 시도 생성)에 만료를 검사하므로 이 쿼리로는 새 결제가 시작될 수 없다.
+    -->
+    <update id="updatePaidFromPg">
+        UPDATE orders
+        SET status  = 'PAID',
+            paid_at = NOW(6)
+        WHERE id = #{orderId}
+          AND status = 'PENDING'
+    </update>
+
     <update id="updatePaid">
         UPDATE orders
         SET status  = 'PAID',

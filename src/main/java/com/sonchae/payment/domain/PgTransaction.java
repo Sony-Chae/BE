@@ -52,4 +52,18 @@ public class PgTransaction {
                 .status(PgStatus.REQUESTED)
                 .build();
     }
+
+    /**
+     * 주문 결제 거래 시작. 충전과 {@code purpose} 만 다르다 —
+     * 토스 입장에서 둘은 완전히 같은 결제이고, 우리가 결과를 어디에 적는지만 갈린다.
+     */
+    public static PgTransaction startOrderPayment(int amount) {
+        return PgTransaction.builder()
+                .pgProvider(PgProvider.TOSS)
+                .purpose(PgPurpose.ORDER_PAYMENT)
+                .pgOrderId(UUID.randomUUID().toString())
+                .amount(amount)
+                .status(PgStatus.REQUESTED)
+                .build();
+    }
 }

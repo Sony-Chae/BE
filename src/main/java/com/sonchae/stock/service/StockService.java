@@ -53,4 +53,42 @@ public class StockService {
 
         stockMapper.insertHistory(StockHistory.orderPaid(productId, quantity, quantityAfter, orderId));
     }
+
+    /**
+     * 외부 결제 시작으로 재고를 점유한다. <b>차감 자체는 결제와 같다</b> —
+     * 조건부 UPDATE 로 "재고가 있으면 줄인다" 를 한 문장에 넣고 적용 행 수로 판정한다.
+     *
+     * <p>다른 점은 <b>확정 전이라 되돌릴 수 있다</b>는 것뿐이고, 그 사실을
+     * {@code reason = ORDER_RESERVED} 로 기록한다.
+     */
+    @Transactional
+    public void reserveForOrder(Long productId, int quantity, Long orderId) {
+        if (stockMapper.deductQuantity(productId, quantity) == 0) {
+            throw new GeneralException(StockErrorCode._OUT_OF_STOCK);
+        }
+
+        int quantityAfter = stockMapper.findQuantity(productId)
+                .orElseThrow(() -> new GeneralException(StockErrorCode._OUT_OF_STOCK));
+
+        stockMapper.insertHistory(StockHistory.orderReserved(productId, quantity, quantityAfter, orderId));
+    }
+
+    /**
+     * 점유를 해제한다. 승인 실패·사용자 이탈·주문서 만료에서 호출된다.
+     *
+     * <p>이력을 {@code ORDER_CANCELED} 와 구분한다 — 취소는 "팔린 것을 되돌린 것" 이고
+     * 해제는 "팔리지 않은 것을 놓아준 것" 이다. 둘을 같은 사유로 적으면
+     * 환불 건수와 이탈 건수가 섞인다.
+     */
+    @Transactional
+    public void releaseForOrder(Long productId, int quantity, Long orderId) {
+        if (stockMapper.restoreQuantity(productId, quantity) == 0) {
+            throw new GeneralException(ProductErrorCode._PRODUCT_NOT_FOUND);
+        }
+
+        int quantityAfter = stockMapper.findQuantity(productId)
+                .orElseThrow(() -> new GeneralException(ProductErrorCode._PRODUCT_NOT_FOUND));
+
+        stockMapper.insertHistory(StockHistory.orderReleased(productId, quantity, quantityAfter, orderId));
+    }
 }

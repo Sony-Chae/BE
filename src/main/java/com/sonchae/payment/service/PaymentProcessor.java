@@ -6,6 +6,12 @@ import com.sonchae.order.service.OrderService;
 import com.sonchae.payment.constants.PaymentMethod;
 import com.sonchae.payment.controller.dto.response.PaymentResponse;
 import com.sonchae.payment.domain.OrderPayment;
+import com.sonchae.payment.domain.PgTransaction;
+import com.sonchae.payment.mapper.PgTransactionMapper;
+import com.sonchae.payment.mapper.dto.PgPaymentRow;
+import com.sonchae.payment.toss.TossError;
+import com.sonchae.payment.toss.TossPaymentResponse;
+import java.util.Optional;
 import com.sonchae.payment.mapper.OrderPaymentMapper;
 import com.sonchae.stock.service.StockService;
 import com.sonchae.wallet.service.WalletService;
@@ -46,6 +52,7 @@ public class PaymentProcessor {
     private static final int TX_TIMEOUT_SECONDS = 3;
 
     private final OrderPaymentMapper orderPaymentMapper;
+    private final PgTransactionMapper pgTransactionMapper;
     private final OrderService orderService;
     private final WalletService walletService;
     private final StockService stockService;
@@ -97,5 +104,86 @@ public class PaymentProcessor {
     @Transactional(timeout = TX_TIMEOUT_SECONDS)
     public int clearCart(Long userId, List<Long> cartItemIds) {
         return cartService.removeOrdered(userId, cartItemIds);
+    }
+
+    // ---------- 토스 바로결제 ----------
+
+    /**
+     * TX — 결제 시도 생성 + <b>재고 점유</b>. 결제창을 띄우기 전에 한 트랜잭션으로 끝낸다.
+     *
+     * <p>재고를 승인 전에 확보하는 이유: 외부 승인과 재고 차감을 한 트랜잭션에 넣을 수 없어
+     * 그 사이가 결제창만큼 벌어진다. 승인 후에 차감하면 품절이 드러났을 때
+     * <b>돈을 받고 취소</b>해야 하는데, PG 취소까지 실패하면 복구가 불가능하다.
+     * 묶인 재고는 시간이 지나면 풀리므로 복구 가능한 쪽으로 위험을 옮긴다.
+     *
+     * <p>재고가 부족하면 전체가 롤백된다 — 거래 기록도 점유도 남지 않고 돈도 움직이지 않았다.
+     *
+     * <p>{@code getPayableAmount} 가 소유권과 만료를 함께 검사한다.
+     * 만료는 <b>여기서만</b> 본다 — 확정 단계에서 또 보면 이미 승인받은 건을 막게 된다.
+     */
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
+    public PgTransaction startPgPayment(Long userId, Long orderId) {
+        int amount = orderService.getPayableAmount(userId, orderId);
+
+        PgTransaction transaction = PgTransaction.startOrderPayment(amount);
+        pgTransactionMapper.insert(transaction);
+
+        OrderPayment payment = OrderPayment.startWithPg(orderId, transaction.getId(), amount);
+        orderPaymentMapper.insert(payment);
+
+        // product_id 순으로 정렬돼 돌아온다 — 락 획득 순서를 고정해 데드락을 막는다
+        for (OrderItemRow item : orderService.getItems(orderId)) {
+            stockService.reserveForOrder(item.productId(), item.quantity(), orderId);
+        }
+        return transaction;
+    }
+
+    /** 소유권을 쿼리 조건으로 확인한다. 남의 것이면 안 찾힌다. */
+    @Transactional(readOnly = true)
+    public Optional<PgPaymentRow> findPgPayment(Long userId, Long orderId) {
+        return orderPaymentMapper.findPgPaymentByOrderId(orderId, userId);
+    }
+
+    /**
+     * 승인을 맡는다. {@code REQUESTED → CONFIRMING} 전이 자체가 락이다 —
+     * 상태를 안 바꾸면 동시 요청 두 건이 같은 조건을 통과해 둘 다 토스를 호출한다.
+     * 결제키를 승인 전에 저장해야 응답이 유실됐을 때 조회할 수단이 생긴다.
+     */
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
+    public boolean claimPg(Long pgTransactionId, String paymentKey) {
+        return pgTransactionMapper.claimConfirming(pgTransactionId, paymentKey) == 1;
+    }
+
+    /**
+     * TX — 승인 반영. <b>재고는 이미 점유 단계에서 차감됐다</b>.
+     * 그래서 여기서는 재고를 건드리지 않고, 점유 이력({@code ORDER_RESERVED})이 그대로 남는다.
+     *
+     * <p>잔액을 거치지 않으므로 {@code wallet_ledger} 에도 들어가지 않는다 —
+     * 바로결제 후 {@code balance == Σ ledger} 가 <b>변하지 않아야</b> 한다.
+     */
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
+    public void applyPgPayment(PgPaymentRow row, TossPaymentResponse payment) {
+        pgTransactionMapper.markApproved(row.pgTransactionId(), payment.status(), payment.method(),
+                payment.approvedAt(), payment.rawBody());
+        orderService.markPaidFromPg(row.orderId());
+        orderPaymentMapper.updatePaid(row.paymentId());
+    }
+
+    /**
+     * TX — 확정 실패. <b>점유한 재고를 해제한다</b>.
+     * 재시도 불가 응답(4xx)일 때만 호출한다 — 결과를 모르는 실패를 여기로 보내면
+     * 승인된 돈이 있는데 재고를 풀어버린다.
+     */
+    @Transactional(timeout = TX_TIMEOUT_SECONDS)
+    public void failPgPayment(PgPaymentRow row, TossError error) {
+        pgTransactionMapper.markFailed(row.pgTransactionId(),
+                error == null ? null : error.code(),
+                error == null ? null : error.message());
+        orderPaymentMapper.updateFailed(row.paymentId(),
+                error == null ? null : error.code());
+
+        for (OrderItemRow item : orderService.getItems(row.orderId())) {
+            stockService.releaseForOrder(item.productId(), item.quantity(), row.orderId());
+        }
     }
 }
