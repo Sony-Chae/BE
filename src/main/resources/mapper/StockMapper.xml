@@ -18,6 +18,10 @@
         SELECT quantity FROM stock WHERE product_id = #{productId}
     </select>
 
+    <select id="findQuantityForShare" resultType="java.lang.Integer">
+        SELECT quantity FROM stock WHERE product_id = #{productId} FOR SHARE
+    </select>
+
     <!--
       조건부 UPDATE — 잔액과 같은 메커니즘이다 (검증·차감을 한 문장으로).
       적용 행이 0 이면 재고가 부족하다는 뜻이고, 호출부가 409 로 변환한다.

@@ -41,6 +41,24 @@ public class StockService {
         stockMapper.insertHistory(StockHistory.orderCanceled(productId, quantity, quantityAfter, orderId));
     }
 
+    /**
+     * 관리자 입고로 재고를 늘리고 이력을 남긴다.
+     *
+     * @return 입고 후 재고. UPDATE 가 행을 잠근 뒤 읽으므로 다른 변경이 끼어들지 않은 값이다
+     */
+    @Transactional
+    public int restock(Long productId, int quantity) {
+        if (stockMapper.restoreQuantity(productId, quantity) == 0) {
+            throw new GeneralException(ProductErrorCode._PRODUCT_NOT_FOUND);
+        }
+
+        int quantityAfter = stockMapper.findQuantity(productId)
+                .orElseThrow(() -> new GeneralException(ProductErrorCode._PRODUCT_NOT_FOUND));
+
+        stockMapper.insertHistory(StockHistory.restocked(productId, quantity, quantityAfter));
+        return quantityAfter;
+    }
+
     /** 주문 결제로 재고를 차감하고 이력을 남긴다. */
     @Transactional
     public void deductForOrder(Long productId, int quantity, Long orderId) {

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.notification.mapper.RestockSubscriptionMapper">
+
+    <insert id="insert">
+        INSERT INTO restock_subscription (product_id, user_id)
+        VALUES (#{productId}, #{userId})
+    </insert>
+
+    <select id="exists" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM restock_subscription WHERE product_id = #{productId} AND user_id = #{userId})
+    </select>
+
+    <delete id="delete">
+        DELETE FROM restock_subscription
+        WHERE product_id = #{productId}
+          AND user_id = #{userId}
+    </delete>
+
+    <select id="findTargets" resultType="com.sonchae.notification.mapper.dto.RestockTargetRow">
+        SELECT r.user_id, p.name AS product_name
+        FROM restock_subscription r
+        JOIN product p ON p.id = r.product_id
+        LEFT JOIN notification_setting s ON s.user_id = r.user_id
+        WHERE r.product_id = #{productId}
+          AND COALESCE(s.enabled, TRUE)
+        ORDER BY r.id
+    </select>
+
+    <delete id="deleteByProductId">
+        DELETE FROM restock_subscription
+        WHERE product_id = #{productId}
+    </delete>
+</mapper>

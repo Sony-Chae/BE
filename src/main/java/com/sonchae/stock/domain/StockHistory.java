@@ -67,4 +67,14 @@ public class StockHistory {
                 .refId(orderId)
                 .build();
     }
+
+    /** 관리자 입고. delta 는 양수고 참조할 주문이 없다. */
+    public static StockHistory restocked(Long productId, int quantity, int quantityAfter) {
+        return StockHistory.builder()
+                .productId(productId)
+                .delta(quantity)
+                .quantityAfter(quantityAfter)
+                .reason(StockChangeReason.ADMIN_ADJUST)
+                .build();
+    }
 }

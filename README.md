@@ -27,6 +27,17 @@ docker compose up -d      # MySQL, Redis
 | GET | `/api/products/count` | 상품 총 개수 (목록과 같은 필터) |
 | GET | `/api/products/suggestions` | 검색어 자동완성 (`keyword`). 품절 제외, 상품명·카테고리 최대 5개 |
 | GET | `/api/products/best-sellers` | 최근 3일 많이 팔린 상품 순위 (결제 완료 수량 기준, 최대 10개, 1분마다 갱신). 취소 주문·품절 상품 제외 |
+| GET | `/api/products/{productId}/restock-subscriptions` | 재입고 알림을 신청했는지 (비로그인이면 false) |
+| POST | `/api/products/{productId}/restock-subscriptions` | 🔒 재입고 알림 신청 (품절 상품만, 1회용) |
+| DELETE | `/api/products/{productId}/restock-subscriptions` | 🔒 재입고 알림 신청 취소 |
+| POST | `/api/admin/products/{productId}/restocks` | 🔒 입고 (관리자, `quantity`). 재입고 알림 신청자가 있으면 알림 |
+| GET | `/api/users/me/notifications` | 🔒 내 알림 목록 무한스크롤 (`cursor`, `size`) |
+| GET | `/api/users/me/notifications/unread-count` | 🔒 안 읽은 알림 수 |
+| POST | `/api/users/me/notifications/{notificationId}/read` | 🔒 알림 읽음 처리 |
+| POST | `/api/users/me/notifications/read-all` | 🔒 알림 모두 읽음 처리 |
+| GET | `/api/users/me/notification-settings` | 🔒 알림 설정 조회 (바꾼 적 없으면 켜짐) |
+| PUT | `/api/users/me/notification-settings` | 🔒 알림 켜기·끄기 (`enabled`). 끄면 새 알림이 생기지 않음 |
+| GET | `/api/users/me/notifications/stream` | 🔒 실시간 알림 연결 (SSE). 새 알림이 오면 `notification` 이벤트 |
 | GET | `/api/products/{productId}` | 상품 상세 |
 | GET | `/ping` | Redis 연결 확인 (세팅 확인용) |
 | POST | `/api/auth/kakao` | 카카오 인가 코드로 로그인 (첫 로그인 시 자동 가입) |
@@ -170,6 +181,7 @@ SonChae/
     │   ├─ category/           카테고리 도메인
     │   ├─ product/            상품 도메인
     │   ├─ coupon/             쿠폰 도메인
+    │   ├─ notification/       알림 저장, 실시간 전달(SSE), 재입고 알림 신청
     │   ├─ user/               회원 도메인
     │   └─ auth/               카카오 로그인, 토큰 재발급, /dev/tokens
     └─ resources/
@@ -288,6 +300,9 @@ product 1 ──< N stock_history                 재고 변동 이력 (논리�
 coupon 1 ──< N coupon_history                 (coupon_id, user_id) 유니크
 users                                         (provider, provider_id) 유니크
 
+product 1 ──< N restock_subscription          (product_id, user_id) 유니크. 알림을 보내면 지운다 (논리적 FK)
+users 1 ──< N notification                    받은 알림 (논리적 FK)
+users 1 ── 0..1 notification_setting          알림 켜기·끄기. 행이 없으면 켜짐 (논리적 FK)
 users 1 ──< N cart_item                       (user_id, product_id) 유니크, 논리적 FK
 users 1 ──< N orders                          논리적 FK
 orders 1 ──< N order_item                     (order_id, product_id) 유니크
@@ -345,6 +360,7 @@ FK 유무가 처리량에 미치는 영향은 부하 테스트에서 측정해 �
   - 아직 merge 전이고 내 로컬에만 적용됐다면: 파일을 고친 뒤 `DELETE FROM flyway_schema_history WHERE version = '...'` 하고 해당 변경을 손으로 되돌린 다음 다시 실행합니다.
 - **파일 하나에 변경 하나.** MySQL 은 DDL 이 롤백되지 않아서, 중간에 실패하면 앞부분만 적용된 채 남습니다. 실패한 버전은 손으로 정리한 뒤 `flyway_schema_history` 의 실패 행(`success = 0`)을 지우고 다시 실행합니다.
 - `out-of-order: true` 라서 내가 더 늦은 버전을 이미 적용했어도, 다른 사람 브랜치에서 들어온 이전 시각 버전이 적용됩니다. 그러니 **서로의 변경에 의존하는 마이그레이션은 상대 PR 이 merge 된 뒤** 만드세요.
+- `./gradlew build`·`test` 는 **테스트 전용 DB `sonchae_test`** 와 Redis 1번 DB 를 씁니다. 없으면 자동으로 만들고, 개발용 데이터(`sonchae`)는 건드리지 않습니다. 테스트용 회원·상품은 `src/test/resources/db/testdata/` 에 있습니다.
 - 부하 테스트처럼 되돌릴 일시적 변경은 마이그레이션이 아니라 `docker/mysql/experiment/` 에 둡니다.
 
 Flyway 도입 전부터 쓰던 로컬 DB (한 번만)
