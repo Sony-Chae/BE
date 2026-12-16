@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.allergen.mapper.AllergenMapper">
+
+    <select id="findAllKeywords" resultType="com.sonchae.allergen.domain.AllergenKeyword">
+        SELECT allergen_id, keyword, scope
+        FROM allergen_keyword
+    </select>
+
+    <!-- product 는 읽기만 한다. 판정 결과는 product_allergen 에만 쓴다 -->
+    <select id="findProductSources" resultType="com.sonchae.allergen.mapper.dto.ProductAllergenSourceRow">
+        SELECT id, allergy, raw_materials
+        FROM product
+        WHERE id &gt; #{afterId}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <delete id="deleteAllProductAllergens">
+        DELETE FROM product_allergen
+    </delete>
+
+    <insert id="insertProductAllergens">
+        INSERT INTO product_allergen (product_id, allergen_id, source, matched_keyword) VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{r.productId}, #{r.allergenId}, #{r.source}, #{r.matchedKeyword})
+        </foreach>
+    </insert>
+</mapper>
