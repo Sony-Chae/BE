@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willAnswer;
 
 import com.sonchae.global.payload.code.BaseCode;
 import com.sonchae.global.payload.code.error.CouponErrorCode;
+import com.sonchae.global.payload.code.error.PaymentErrorCode;
 import com.sonchae.global.payload.code.error.OrderErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.order.controller.dto.request.OrderCouponApplyRequest;
@@ -19,17 +21,21 @@ import com.sonchae.order.controller.dto.response.OrderResponse;
 import com.sonchae.order.service.OrderCouponService;
 import com.sonchae.order.service.OrderService;
 import com.sonchae.payment.constants.PaymentMethod;
+import com.sonchae.payment.constants.ReconcileOutcome;
 import com.sonchae.payment.controller.dto.request.ChargeConfirmRequest;
 import com.sonchae.payment.controller.dto.request.PaymentRequest;
 import com.sonchae.payment.mapper.OrderPaymentMapper;
 import com.sonchae.payment.mapper.dto.PgPaymentRow;
+import com.sonchae.payment.toss.TossApiException;
 import com.sonchae.payment.toss.TossClient;
+import com.sonchae.payment.toss.TossError;
 import com.sonchae.payment.toss.TossPaymentResponse;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -304,7 +310,97 @@ class OrderCouponPaymentTest {
         assertThat(usedOrderId(coupon)).isNull();
     }
 
+    @Test
+    @DisplayName("취소가 503 으로 끝나도 대사가 확정하면 쿠폰이 돌아온다")
+    void 대사가_취소를_확정하면_쿠폰도_돌아온다() {
+        Long coupon = issue(userId, SNACK);
+        Long orderId = order();
+        int total = apply(orderId, coupon).totalAmount();
+        String paymentKey = approve(orderId, total);
+        assertThat(usedOrderId(coupon)).isEqualTo(orderId);
+
+        // 사용자 취소가 토스 5xx 로 끝난다 — 처리권만 잡고 CANCELING 으로 남는다
+        given(tossClient.cancel(anyString(), anyString(), anyString()))
+                .willThrow(new TossApiException(new TossError("FAILED_REFUND_PROCESS", "일시 오류"), 500));
+        assertFails(PaymentErrorCode._PG_UNAVAILABLE, () -> orderCancelService.cancel(userId, orderId));
+        assertThat(pgStatus(orderId)).isEqualTo("CANCELING");
+        assertThat(usedOrderId(coupon)).isEqualTo(orderId);   // 아직 돌아오면 안 된다
+
+        // 대사가 물어보니 토스는 취소돼 있었다 (응답만 유실됐다)
+        given(tossClient.findByPaymentKey(paymentKey))
+                .willReturn(Optional.of(toss(paymentKey, pgOrderId(orderId), "CANCELED", total)));
+
+        assertThat(paymentService.reconcilePg(forReconcile(orderId))).isEqualTo(ReconcileOutcome.APPLIED);
+        assertThat(usedOrderId(coupon)).isNull();
+        assertThat(orderStatus(orderId)).isEqualTo("CANCELED");
+    }
+
+    @Test
+    @DisplayName("토스가 아직 결제 상태면 대사가 승인으로 되돌리고 쿠폰은 쓴 채로 남는다")
+    void 취소가_반영되지_않으면_쿠폰도_그대로() {
+        Long coupon = issue(userId, SNACK);
+        Long orderId = order();
+        int total = apply(orderId, coupon).totalAmount();
+        String paymentKey = approve(orderId, total);
+
+        given(tossClient.cancel(anyString(), anyString(), anyString()))
+                .willThrow(new TossApiException(null, null));            // 타임아웃
+        assertFails(PaymentErrorCode._PG_UNAVAILABLE, () -> orderCancelService.cancel(userId, orderId));
+
+        // 토스는 취소를 받지 못했다 — 취소가 반영되지 않은 것이 확정이다
+        given(tossClient.findByPaymentKey(paymentKey))
+                .willReturn(Optional.of(toss(paymentKey, pgOrderId(orderId), "DONE", total)));
+
+        assertThat(paymentService.reconcilePg(forReconcile(orderId))).isEqualTo(ReconcileOutcome.FAILED);
+        assertThat(usedOrderId(coupon)).isEqualTo(orderId);   // 돈을 안 돌려줬으니 쿠폰도 그대로다
+        assertThat(orderStatus(orderId)).isEqualTo("PAID");
+        assertThat(pgStatus(orderId)).isEqualTo("APPROVED");
+
+        // APPROVED 로 돌아왔으므로 다시 취소할 수 있다 — 그게 원복의 목적이다
+        // 이미 예외를 던지도록 스텁돼 있어 given(mock.cancel(...)) 형태를 쓰면 스텁하는 순간 터진다
+        willAnswer(inv -> toss(paymentKey, inv.getArgument(1), "CANCELED", total))
+                .given(tossClient).cancel(anyString(), anyString(), anyString());
+        orderCancelService.cancel(userId, orderId);
+        assertThat(orderStatus(orderId)).isEqualTo("CANCELED");
+        assertThat(usedOrderId(coupon)).isNull();
+    }
+
     // ---------- 도우미 ----------
+
+    /** 토스 결제를 승인까지 끝낸다. 돌려주는 값은 그 결제의 paymentKey */
+    private String approve(Long orderId, int total) {
+        startToss(orderId);
+        String paymentKey = "test_key_" + UUID.randomUUID();
+        given(tossClient.confirm(anyString(), anyString(), anyInt())).willAnswer(inv ->
+                toss(paymentKey, inv.getArgument(1), "DONE", inv.getArgument(2)));
+        paymentService.confirmPg(userId, orderId, new ChargeConfirmRequest(paymentKey, total));
+        return paymentKey;
+    }
+
+    /** 대사가 보는 행. 승인된 뒤에는 findInFlight 로 안 잡힌다 */
+    private PgPaymentRow forReconcile(Long orderId) {
+        Long pgTransactionId = jdbc.queryForObject("""
+                SELECT t.id FROM pg_transaction t JOIN order_payment p ON p.pg_transaction_id = t.id
+                 WHERE p.order_id = ? ORDER BY p.id DESC LIMIT 1""", Long.class, orderId);
+        return paymentService.findPgPaymentForReconcile(pgTransactionId).orElseThrow();
+    }
+
+    private String pgOrderId(Long orderId) {
+        return jdbc.queryForObject("""
+                SELECT t.pg_order_id FROM pg_transaction t JOIN order_payment p ON p.pg_transaction_id = t.id
+                 WHERE p.order_id = ? ORDER BY p.id DESC LIMIT 1""", String.class, orderId);
+    }
+
+    private String pgStatus(Long orderId) {
+        return jdbc.queryForObject("""
+                SELECT t.status FROM pg_transaction t JOIN order_payment p ON p.pg_transaction_id = t.id
+                 WHERE p.order_id = ? ORDER BY p.id DESC LIMIT 1""", String.class, orderId);
+    }
+
+    private String orderStatus(Long orderId) {
+        return jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId);
+    }
+
 
     /** 실제 쿠폰과 같은 조건: 카테고리 1만원 이상 3천원, 전체 3만원 이상 5천원 */
     private Long issue(Long owner, Long categoryId) {
