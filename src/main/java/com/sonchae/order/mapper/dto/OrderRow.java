@@ -1,6 +1,7 @@
 package com.sonchae.order.mapper.dto;
 
 import com.sonchae.order.constants.OrderStatus;
+import com.sonchae.payment.constants.PaymentMethod;
 import java.time.LocalDateTime;
 
 /**
@@ -19,6 +20,7 @@ public record OrderRow(
         LocalDateTime expiresAt,
         LocalDateTime paidAt,
         LocalDateTime canceledAt,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        PaymentMethod paidMethod
 ) {
 }

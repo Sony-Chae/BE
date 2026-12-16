@@ -70,8 +70,13 @@
                o.expires_at        AS expires_at,
                o.paid_at           AS paid_at,
                o.canceled_at       AS canceled_at,
-               o.created_at        AS created_at
+               o.created_at        AS created_at,
+               pay.method          AS paid_method
         FROM orders o
+                 -- 돈이 실제로 오간 시도 하나. 실패한 시도(READY·FAILED)는 수단으로 치지 않는다.
+                 -- 결제되면 PAID, 취소되면 CANCELED 로 바뀌므로 둘 중 하나만 남는다
+                 LEFT JOIN order_payment pay
+                           ON pay.order_id = o.id AND pay.status IN ('PAID', 'CANCELED')
         WHERE o.id = #{orderId}
           AND o.user_id = #{userId}
     </select>
