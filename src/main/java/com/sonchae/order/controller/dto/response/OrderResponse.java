@@ -30,7 +30,12 @@ public record OrderResponse(
                 + "status=PENDING 인데 payable=false 면 만료된 주문서다", example = "true")
         boolean payable,
 
-        @Schema(description = "주문서 유효시각 (KST)") LocalDateTime expiresAt,
+        @Schema(description = "주문서 유효시각 (KST). 표시·기록용이다", example = "2026-12-17T19:07:55")
+        LocalDateTime expiresAt,
+
+        @Schema(description = "만료까지 남은 초. <b>카운트다운은 기기 시계 대신 이 값으로 계산한다</b> "
+                + "(기기 시계가 틀려도 맞다). 이미 만료됐거나 PENDING 이 아니면 0", example = "587")
+        long secondsUntilExpire,
 
         @Schema(description = "주문 상품 목록") List<OrderItemResponse> items,
 
@@ -53,6 +58,7 @@ public record OrderResponse(
                 order.status(),
                 order.payable(),
                 order.expiresAt(),
+                order.secondsUntilExpire(),
                 items,
                 listAmount,
                 listAmount - order.itemsAmount(),
