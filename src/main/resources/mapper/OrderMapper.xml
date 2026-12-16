@@ -50,11 +50,19 @@
     <!--
       payable 을 DB 가 판정한다 — 저장된 status 는 바꾸지 않고(만료 배치 없음)
       "지금 결제할 수 있나" 만 조회 시점에 계산한다.
+
+      seconds_until_expire 도 같은 자리에서 DB 가 센다. 애플리케이션 시계로 계산하면
+      payable 판정(DB 시계)과 어긋나 "남았다고 표시되는데 결제는 거절" 이 생긴다.
+      TIMESTAMPDIFF 는 초 미만을 버린다 — 화면이 서버보다 먼저 만료되는 쪽이라 안전하다
+      (쿠폰은 반대로 올림한다. 오픈 전을 더 오래 보여줘야 발급 거절이 안 난다).
     -->
     <select id="findByIdAndUserId" resultType="com.sonchae.order.mapper.dto.OrderRow">
         SELECT o.id                AS order_id,
                o.status            AS status,
                (o.status = 'PENDING' AND o.expires_at > NOW(6)) AS payable,
+               CASE WHEN o.status = 'PENDING'
+                    THEN GREATEST(TIMESTAMPDIFF(SECOND, NOW(6), o.expires_at), 0) ELSE 0
+                    END AS seconds_until_expire,
                o.items_amount      AS items_amount,
                o.discount_amount   AS discount_amount,
                o.shipping_amount   AS shipping_amount,

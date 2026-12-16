@@ -11,6 +11,7 @@ public record OrderRow(
         Long orderId,
         OrderStatus status,
         boolean payable,
+        long secondsUntilExpire,
         int itemsAmount,
         int discountAmount,
         int shippingAmount,
