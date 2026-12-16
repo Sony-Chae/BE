@@ -3,6 +3,7 @@ package com.sonchae.order.controller.dto.response;
 import com.sonchae.order.constants.OrderStatus;
 import com.sonchae.order.mapper.dto.OrderItemRow;
 import com.sonchae.order.mapper.dto.OrderRow;
+import com.sonchae.payment.constants.PaymentMethod;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -48,7 +49,11 @@ public record OrderResponse(
 
         @Schema(description = "결제 완료 시각") LocalDateTime paidAt,
         @Schema(description = "취소 시각") LocalDateTime canceledAt,
-        @Schema(description = "주문서 생성 시각") LocalDateTime createdAt
+        @Schema(description = "주문서 생성 시각") LocalDateTime createdAt,
+
+        @Schema(description = "돈이 오간 결제 수단. 결제 전이거나 실패만 있으면 null. "
+                + "취소된 주문도 무엇으로 결제했었는지 남는다", example = "WALLET")
+        PaymentMethod paidMethod
 ) {
     public static OrderResponse of(OrderRow order, List<OrderItemRow> itemRows) {
         List<OrderItemResponse> items = itemRows.stream().map(OrderItemResponse::from).toList();
@@ -68,6 +73,7 @@ public record OrderResponse(
                 order.totalAmount(),
                 order.paidAt(),
                 order.canceledAt(),
-                order.createdAt());
+                order.createdAt(),
+                order.paidMethod());
     }
 }
