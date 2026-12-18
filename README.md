@@ -164,6 +164,58 @@ docker compose --profile monitoring up -d   # MySQL, Redis + Prometheus(:9090), 
 - 대시보드를 고쳐서 남기려면 Grafana 에서 JSON 을 내려받아 `docker/monitoring/grafana/dashboards/sonchae.json` 에 덮어씁니다.
 - 끄기: `docker compose --profile monitoring stop prometheus grafana` (수집한 기록은 볼륨에 14일 남습니다)
 
+## 배포
+
+EC2 한 대에서 Docker Compose 로 **Spring, MySQL, Redis** 3개를 띄우고, HTTPS 는 앞단의 CloudFront 가 맡습니다. Kafka 와 모니터링은 띄우지 않습니다.
+
+```
+브라우저 ─HTTPS→ CloudFront ─HTTP→ EC2:8080 (app) → mysql, redis
+```
+
+| 파일 | 역할 |
+|---|---|
+| `docker/Dockerfile` | 소스 → `app.jar` → 실행용 이미지 |
+| `docker/docker-compose.prod.yml` | 컨테이너 3개 설정 (루트의 `docker-compose.yml` 은 로컬 개발용) |
+| `docker/deploy.sh` | `.env` 확인 → 빌드 → 실행 → 정상 응답 확인 |
+| `.env.prod.example` | 서버 `.env` 양식 |
+
+### 처음 배포
+
+서버는 메모리 2GB + swap 2GB 이상, Docker 와 Compose 플러그인이 필요합니다.
+
+```bash
+cp .env.prod.example .env   # 값 채우기
+./docker/deploy.sh
+```
+
+로컬 DB 를 그대로 옮기려면 **`deploy.sh` 를 실행하기 전에** 덤프를 넣습니다. Flyway 이력도 함께 옮겨져 이미 적용된 변경은 건너뜁니다.
+
+```bash
+# 로컬: 덤프 생성 후 서버로 복사 (회원 정보가 있으니 git 에 올리지 않는다)
+docker exec sonchae-mysql mysqldump -uroot -proot --single-transaction --no-tablespaces sonchae > sonchae.sql
+scp -i 키.pem sonchae.sql ubuntu@서버IP:~/
+
+# 서버: MySQL 만 먼저 띄우고 넣기
+docker compose --env-file .env -f docker/docker-compose.prod.yml up -d --wait mysql
+docker compose --env-file .env -f docker/docker-compose.prod.yml exec -T mysql \
+  sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < ~/sonchae.sql
+./docker/deploy.sh
+```
+
+### 다시 배포
+
+```bash
+git pull && ./docker/deploy.sh
+```
+
+데이터는 볼륨에 남습니다. `docker compose ... down -v` 는 **DB 까지 지우므로** 쓰지 않습니다.
+
+### CloudFront · 보안 그룹
+
+- 원본(Origin): EC2 퍼블릭 DNS, HTTP, 포트 8080. 서버를 껐다 켜도 주소가 안 바뀌게 탄력적 IP 를 붙입니다.
+- 동작(Behavior): `Redirect HTTP to HTTPS`, 모든 메서드 허용, 캐시 정책 `CachingDisabled`, 원본 요청 정책 `AllViewer`.
+- 보안 그룹: 8080 은 CloudFront 관리형 접두사 목록(`com.amazonaws.global.cloudfront.origin-facing`)만, 22 는 내 IP 만 허용합니다.
+
 ## 프로젝트 구조
 
 ### 디렉터리
