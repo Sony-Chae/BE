@@ -1,0 +1,86 @@
+# 배포용: Spring + MySQL + Redis. 보통 ./docker/deploy.sh 로 실행한다.
+# 직접 쓸 때는 프로젝트 루트에서: docker compose --env-file .env -f docker/docker-compose.prod.yml ps
+#
+# HTTPS 는 앞단의 CloudFront 가 맡는다. 밖으로 여는 포트는 app 하나뿐이고,
+# MySQL·Redis·지표(8081)는 컨테이너끼리만 통신한다.
+name: sonchae-prod
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?.env 에 MYSQL_ROOT_PASSWORD 가 필요합니다}
+      MYSQL_DATABASE: ${DB_NAME:-sonchae}
+      MYSQL_USER: ${DB_USERNAME:-sonchae}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?.env 에 DB_PASSWORD 가 필요합니다}
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      # 메모리 2GB 서버에서 앱과 나눠 쓰도록 줄인 값
+      - --max-connections=50
+      - --innodb-buffer-pool-size=256M
+      - --performance-schema=OFF
+      - --disable-log-bin   # 복제를 안 하므로 바이너리 로그로 디스크를 쓰지 않는다
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # localhost 로 하면 첫 초기화 중의 임시 서버에도 성공하므로 127.0.0.1(TCP)로 확인한다
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  redis:
+    image: redis:7.4
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: sonchae-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - ../.env
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-sonchae}
+      DB_USERNAME: ${DB_USERNAME:-sonchae}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      MANAGEMENT_PORT: 8081
+      COUPON_ISSUE_MODE: sync   # Kafka 없이 요청 안에서 바로 저장
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--Xmx512m}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    healthcheck:
+      # 이미지에 curl 이 있는지에 기대지 않고 bash 로 /actuator/health 를 부른다 (DB·Redis 연결까지 확인)
+      test:
+        - CMD
+        - bash
+        - -c
+        - exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health HTTP/1.0\r\nHost:localhost\r\n\r\n' >&3 && grep -q '"status":"UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+
+volumes:
+  mysql-data:
+  redis-data:
