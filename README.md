@@ -203,7 +203,20 @@ docker compose --env-file .env -f docker/docker-compose.prod.yml exec -T mysql \
 ./docker/deploy.sh
 ```
 
-### 다시 배포
+### 자동 배포
+
+`develop` 에 머지하면 GitHub Actions(`.github/workflows/deploy.yml`)가 서버에서 `git pull` 과 `deploy.sh` 를 실행합니다. 앱과 상관없는 변경(문서, k6 등)은 배포하지 않습니다. Actions 탭에서 직접 실행할 수도 있습니다.
+
+- 실패하면 서버에서 `tail -100 ~/deploy.log` 로 원인을 봅니다. 저장소가 공개라 로그는 Actions 화면에 출력하지 않습니다.
+- 접속 키는 저장소 Secret `EC2_DEPLOY_KEY` 에 있습니다. 서버의 `~/.ssh/authorized_keys` 에서 이 키로는 배포 명령만 실행되게 막아 둡니다.
+
+```
+restrict,command="cd ~/BE && git pull --ff-only > ~/deploy.log 2>&1 && ./docker/deploy.sh >> ~/deploy.log 2>&1" ssh-ed25519 AAAA... github-actions-deploy
+```
+
+### 직접 배포
+
+`.env` 만 바꿨거나 자동 배포를 쓸 수 없을 때 서버에서 실행합니다.
 
 ```bash
 git pull && ./docker/deploy.sh
@@ -216,7 +229,7 @@ git pull && ./docker/deploy.sh
 `deploy.sh` 를 실행하기 전에 해 둡니다. 도메인이 서버를 가리키지 않거나 80·443 이 막혀 있으면 인증서가 발급되지 않습니다.
 
 - DNS: A 레코드 `api` → EC2 탄력적 IP. 확인은 `nslookup api.내도메인`
-- 보안 그룹: 80, 443 은 전체 허용, 22 는 내 IP 만. 8080 은 열지 않습니다 (서버 안에서만 접속됨).
+- 보안 그룹: 80, 443 은 전체 허용. 22 도 GitHub Actions 가 접속할 수 있게 전체 허용하되, 비밀번호 접속은 막고 키로만 접속합니다. 8080 은 열지 않습니다 (서버 안에서만 접속됨).
 - `.env` 의 `API_DOMAIN` 에 `https://` 없이 도메인만 적습니다.
 - HTTPS 가 안 되면 인증서 로그를 봅니다: `docker compose --env-file .env -f docker/docker-compose.prod.yml logs caddy`
 

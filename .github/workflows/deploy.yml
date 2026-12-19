@@ -1,0 +1,51 @@
+# develop 에 머지되면 EC2 에 배포한다.
+# 실행할 명령은 여기가 아니라 서버의 ~/.ssh/authorized_keys 에 정해져 있다 (README "자동 배포").
+# 이 저장소는 공개라 서버 로그를 여기 출력하지 않는다. 실패하면 서버의 ~/deploy.log 를 본다.
+name: Deploy
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'src/**'
+      - '!src/test/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'docker/Dockerfile*'
+      - 'docker/docker-compose.prod.yml'
+      - 'docker/deploy.sh'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:   # Actions 화면에서 직접 실행
+
+permissions: {}
+
+# 배포가 겹치지 않게 한 번에 하나만. 진행 중인 배포는 끊지 않는다
+concurrency:
+  group: deploy-ec2
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HOST: api.chaesony.store
+      # 서버 신원 확인용 공개 키. 서버를 새로 만들면 바꾼다 (ssh-keyscan -t ed25519 주소)
+      HOST_KEY: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIErYKzxMgB2ar9Qso288Pa0pw5AHlyiaVEfvAZ2qrsaZ
+    steps:
+      - name: 서버에서 배포 실행
+        env:
+          SSH_KEY: ${{ secrets.EC2_DEPLOY_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy)
+          echo "$HOST $HOST_KEY" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=20 -o ServerAliveInterval=30 "ubuntu@$HOST" \
+            || { echo "::error::배포 실패. 서버의 ~/deploy.log 를 확인하세요"; exit 1; }
+
+      - name: 밖에서 API 응답 확인
+        run: curl -fsS --retry 10 --retry-delay 3 --retry-all-errors -o /dev/null "https://$HOST/api/categories"
