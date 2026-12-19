@@ -5,6 +5,7 @@ import com.sonchae.global.security.handler.JwtAuthenticationEntryPoint;
 import com.sonchae.global.security.jwt.JwtAuthenticationFilter;
 import com.sonchae.global.security.jwt.JwtProvider;
 import jakarta.servlet.DispatcherType;
+import java.time.Duration;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -83,6 +84,8 @@ public class SecurityConfig {
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
+        // 로그인한 요청은 브라우저가 확인 요청(preflight)을 먼저 보낸다. 결과를 기억하게 해 왕복을 줄인다
+        config.setMaxAge(Duration.ofHours(1));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);

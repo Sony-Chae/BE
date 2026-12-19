@@ -174,6 +174,75 @@ docker compose --profile monitoring up -d   # MySQL, Redis + Prometheus(:9090), 
 - 대시보드를 고쳐서 남기려면 Grafana 에서 JSON 을 내려받아 `docker/monitoring/grafana/dashboards/sonchae.json` 에 덮어씁니다.
 - 끄기: `docker compose --profile monitoring stop prometheus grafana` (수집한 기록은 볼륨에 14일 남습니다)
 
+## 배포
+
+EC2 한 대에서 Docker Compose 로 **Caddy, Spring, MySQL, Redis** 4개를 띄웁니다. HTTPS 는 Caddy 가 맡고 인증서도 자동으로 발급·갱신합니다. Kafka 와 모니터링은 띄우지 않습니다.
+
+```
+브라우저 ─HTTPS→ EC2 [ caddy:443 → app:8080 → mysql, redis ]
+```
+
+| 파일 | 역할 |
+|---|---|
+| `docker/Dockerfile` | 소스 → `app.jar` → 실행용 이미지 |
+| `docker/Caddyfile` | 도메인으로 온 요청을 앱으로 넘기는 설정 |
+| `docker/docker-compose.prod.yml` | 컨테이너 4개 설정 (루트의 `docker-compose.yml` 은 로컬 개발용) |
+| `docker/deploy.sh` | `.env` 확인 → 빌드 → 실행 → 정상 응답 확인 |
+| `.env.prod.example` | 서버 `.env` 양식 |
+
+### 처음 배포
+
+서버는 메모리 2GB + swap 2GB 이상, Docker 와 Compose 플러그인이 필요합니다.
+
+```bash
+cp .env.prod.example .env   # 값 채우기
+./docker/deploy.sh
+```
+
+로컬 DB 를 그대로 옮기려면 **`deploy.sh` 를 실행하기 전에** 덤프를 넣습니다. Flyway 이력도 함께 옮겨져 이미 적용된 변경은 건너뜁니다.
+
+```bash
+# 로컬: 덤프 생성 후 서버로 복사 (회원 정보가 있으니 git 에 올리지 않는다)
+docker exec sonchae-mysql mysqldump -uroot -proot --single-transaction --no-tablespaces sonchae > sonchae.sql
+scp -i 키.pem sonchae.sql ubuntu@서버IP:~/
+
+# 서버: MySQL 만 먼저 띄우고 넣기
+docker compose --env-file .env -f docker/docker-compose.prod.yml up -d --wait mysql
+docker compose --env-file .env -f docker/docker-compose.prod.yml exec -T mysql \
+  sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < ~/sonchae.sql
+./docker/deploy.sh
+```
+
+### 자동 배포
+
+`develop` 에 머지하면 GitHub Actions(`.github/workflows/deploy.yml`)가 서버에서 `git pull` 과 `deploy.sh` 를 실행합니다. 앱과 상관없는 변경(문서, k6 등)은 배포하지 않습니다. Actions 탭에서 직접 실행할 수도 있습니다.
+
+- 실패하면 서버에서 `tail -100 ~/deploy.log` 로 원인을 봅니다. 저장소가 공개라 로그는 Actions 화면에 출력하지 않습니다.
+- 접속 키는 저장소 Secret `EC2_DEPLOY_KEY` 에 있습니다. 서버의 `~/.ssh/authorized_keys` 에서 이 키로는 배포 명령만 실행되게 막아 둡니다.
+
+```
+restrict,command="cd ~/BE && git pull --ff-only > ~/deploy.log 2>&1 && ./docker/deploy.sh >> ~/deploy.log 2>&1" ssh-ed25519 AAAA... github-actions-deploy
+```
+
+### 직접 배포
+
+`.env` 만 바꿨거나 자동 배포를 쓸 수 없을 때 서버에서 실행합니다.
+
+```bash
+git pull && ./docker/deploy.sh
+```
+
+데이터는 볼륨에 남습니다. `docker compose ... down -v` 는 **DB 까지 지우므로** 쓰지 않습니다.
+
+### 도메인 · 보안 그룹
+
+`deploy.sh` 를 실행하기 전에 해 둡니다. 도메인이 서버를 가리키지 않거나 80·443 이 막혀 있으면 인증서가 발급되지 않습니다.
+
+- DNS: A 레코드 `api` → EC2 탄력적 IP. 확인은 `nslookup api.내도메인`
+- 보안 그룹: 80, 443 은 전체 허용. 22 도 GitHub Actions 가 접속할 수 있게 전체 허용하되, 비밀번호 접속은 막고 키로만 접속합니다. 8080 은 열지 않습니다 (서버 안에서만 접속됨).
+- `.env` 의 `API_DOMAIN` 에 `https://` 없이 도메인만 적습니다.
+- HTTPS 가 안 되면 인증서 로그를 봅니다: `docker compose --env-file .env -f docker/docker-compose.prod.yml logs caddy`
+
 ## 프로젝트 구조
 
 ### 디렉터리
