@@ -4,6 +4,7 @@ import com.anthropic.errors.AnthropicException;
 import com.anthropic.models.messages.OutputConfig;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.ThinkingConfigBetweenTools;
+import com.anthropic.models.messages.ThinkingConfigDisabled;
 import com.anthropic.models.messages.ThinkingConfigParam;
 import com.sonchae.global.payload.code.error.AiCartErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
@@ -28,7 +29,7 @@ import org.springframework.stereotype.Component;
  *   <li>effort low + 생각 끔(between_tools): 분류·추출이라 깊은 추론이 필요 없다. 같은 품질에서 비용·시간이 줄었다</li>
  *   <li>재시도: Anthropic SDK 기본 (429·5xx·연결 오류를 지수 백오프로 2번). 그래도 실패하면 {@code _LLM_UNAVAILABLE}</li>
  * </ul>
- * between_tools 는 Sonnet 5.5 전용이다. 모델을 바꾸면 이 값도 바꿔야 한다 (다른 모델은 400).
+ * 생각 끔 값은 모델마다 다르다: between_tools 는 Sonnet 5.5 전용이고 (다른 모델은 400), Haiku 5.5 는 disabled 를 받는다.
  *
  * <p>ChatClient 대신 ChatModel 을 직접 부른다. ChatClient 는 system·user 글을 템플릿으로 렌더링해서
  * 프롬프트 안의 JSON 중괄호를 변수로 읽는다.
@@ -37,8 +38,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class AiCartLlmClient {
 
-    private static final ThinkingConfigParam THINKING_OFF =
+    private static final String SONNET_5_5 = "claude-sonnet-5-5";
+    private static final ThinkingConfigParam THINKING_BETWEEN_TOOLS =
             ThinkingConfigParam.ofBetweenTools(ThinkingConfigBetweenTools.builder().build());
+    private static final ThinkingConfigParam THINKING_DISABLED =
+            ThinkingConfigParam.ofDisabled(ThinkingConfigDisabled.builder().build());
 
     private final AnthropicChatModel chatModel;
     private final boolean configured;
@@ -57,14 +61,24 @@ public class AiCartLlmClient {
      * @throws GeneralException 키가 없거나, 재시도 뒤에도 호출이 실패했거나, 답이 끝까지 오지 않았을 때
      */
     public LlmReply complete(String purpose, String system, String user, int maxTokens) {
+        return complete(purpose, system, user, maxTokens, model());
+    }
+
+    /**
+     * 기본 모델 대신 {@code model} 로 부른다 (주소·키는 같다).
+     *
+     * @throws GeneralException 키가 없거나, 재시도 뒤에도 호출이 실패했거나, 답이 끝까지 오지 않았을 때
+     */
+    public LlmReply complete(String purpose, String system, String user, int maxTokens, String model) {
         if (!configured) {
             throw new GeneralException(AiCartErrorCode._LLM_NOT_CONFIGURED);
         }
         // 호출 옵션은 기본 옵션과 합쳐지지 않고 통째로 대신 쓰인다. 기본(모델·주소)에서 복사해 바꾼다
         AnthropicChatOptions options = chatModel.getOptions().mutate()
+                .model(model)
                 .maxTokens(maxTokens)
                 .effort(OutputConfig.Effort.LOW)
-                .thinking(THINKING_OFF)
+                .thinking(thinkingOff(model))
                 .build();
         Prompt prompt = new Prompt(List.of(new SystemMessage(system), new UserMessage(user)), options);
 
@@ -88,5 +102,10 @@ public class AiCartLlmClient {
             throw new GeneralException(AiCartErrorCode._LLM_UNAVAILABLE);
         }
         return new LlmReply(result.getOutput().getText(), inputTokens, outputTokens);
+    }
+
+    /** 생각 끔: Sonnet 5.5 는 between_tools 만 받고 disabled 는 400, 그 밖(Haiku 5.5)은 disabled */
+    static ThinkingConfigParam thinkingOff(String model) {
+        return model.startsWith(SONNET_5_5) ? THINKING_BETWEEN_TOOLS : THINKING_DISABLED;
     }
 }
