@@ -1,7 +1,7 @@
-# 배포용: Spring + MySQL + Redis. 보통 ./docker/deploy.sh 로 실행한다.
+# 배포용: Caddy + Spring + MySQL + Redis. 보통 ./docker/deploy.sh 로 실행한다.
 # 직접 쓸 때는 프로젝트 루트에서: docker compose --env-file .env -f docker/docker-compose.prod.yml ps
 #
-# HTTPS 는 앞단의 CloudFront 가 맡는다. 밖으로 여는 포트는 app 하나뿐이고,
+# 밖으로 여는 포트는 Caddy 의 80, 443 뿐이다. 앱(8080)은 서버 안에서만 접속되고,
 # MySQL·Redis·지표(8081)는 컨테이너끼리만 통신한다.
 name: sonchae-prod
 
@@ -65,10 +65,12 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       MANAGEMENT_PORT: 8081
+      # Caddy 가 알려주는 원래 주소(https)를 쓴다. 없으면 Swagger 가 http 로 요청해 브라우저가 막는다
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
       COUPON_ISSUE_MODE: sync   # Kafka 없이 요청 안에서 바로 저장
       JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--Xmx512m}
     ports:
-      - "${APP_PORT:-8080}:8080"
+      - "127.0.0.1:8080:8080"   # 서버 안에서 curl 로 확인하는 용도
     healthcheck:
       # 이미지에 curl 이 있는지에 기대지 않고 bash 로 /actuator/health 를 부른다 (DB·Redis 연결까지 확인)
       test:
@@ -81,6 +83,24 @@ services:
       retries: 6
       start_period: 120s
 
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?.env 에 API_DOMAIN 이 필요합니다}
+    ports:
+      - "80:80"     # 인증서 발급 확인, https 로 넘기기
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data   # 인증서. 지우면 다시 발급받는데 발급 횟수 제한이 있다
+      - caddy-config:/config
+
 volumes:
   mysql-data:
   redis-data:
+  caddy-data:
+  caddy-config:

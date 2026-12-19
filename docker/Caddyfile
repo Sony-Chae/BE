@@ -1,0 +1,4 @@
+# HTTPS 로 받아 Spring 앱으로 넘긴다. 인증서는 Caddy 가 자동으로 발급·갱신한다
+{$API_DOMAIN} {
+	reverse_proxy app:8080
+}
