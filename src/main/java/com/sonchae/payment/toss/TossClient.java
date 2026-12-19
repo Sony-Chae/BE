@@ -27,9 +27,10 @@ import tools.jackson.databind.ObjectMapper;
  * 충전인지 주문 결제인지도 모른다 — 두 용도가 같은 API 를 쓰므로 이 클래스를 공유한다.
  *
  * <p><b>조회는 paymentKey 로만 한다.</b> orderId 조회
- * ({@code GET /v1/payments/orders/{orderId}}) 는 우리 키로 호출할 수 없다 —
- * 문서에 "주문서형·결제창형 연동 시크릿 키(gsk)로는 호출할 수 없습니다" 가 명시돼 있고,
- * 실제로 호출하면 {@code 404 NOT_FOUND_MERCHANT}(존재하지 않는 상점 정보)가 온다.
+ * ({@code GET /v1/payments/orders/{orderId}}) 도 개별 연동 키로는 호출되지만 쓰지 않는다 —
+ * 승인 흐름이 paymentKey 를 먼저 저장하므로 복구에 필요한 열쇠가 이미 있다.
+ * 주문서형 키({@code gsk})를 쓰던 때는 이 엔드포인트가 {@code 404 NOT_FOUND_MERCHANT} 로 막혀 있었고,
+ * 그 차이는 {@code TossClientConnectionTest} 가 지킨다.
  */
 @Slf4j
 @Component

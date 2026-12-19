@@ -147,7 +147,7 @@ class TossClientTest {
         @Test
         @DisplayName("NOT_FOUND_MERCHANT 는 설정 오류다 — 같은 404 라도 '없음' 으로 넘기지 않는다")
         void 상점_거부() {
-            // gsk 키로 orderId 조회를 부르면 실제로 이 응답이 온다.
+            // 상점이 거부하면 실제로 이 응답이 온다 (키와 엔드포인트가 안 맞는 경우).
             // 이전 구현은 404 를 전부 null 로 바꿔서 이걸 '주문 없음' 으로 읽었다
             String body = """
                     {"code":"NOT_FOUND_MERCHANT","message":"존재하지 않는 상점 정보 입니다."}""";
