@@ -14,6 +14,8 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
       - --max-connections=500
+    volumes:
+      - mysql-data:/var/lib/mysql   # 이름이 없으면 docker compose down 뒤 다시 띄울 때 빈 DB 가 연결된다
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
       interval: 5s
@@ -24,6 +26,8 @@ services:
     container_name: sonchae-redis
     ports:
       - "6379:6379"
+    volumes:
+      - redis-data:/data
 
   # ===== Kafka (쿠폰 비동기 발급 실험용) =====
   # 평소 docker compose up -d 로는 뜨지 않는다. docker compose --profile kafka up -d 일 때만.
@@ -93,6 +97,8 @@ services:
       - prometheus
 
 volumes:
+  mysql-data:
+  redis-data:
   prometheus-data:
   grafana-data:
   kafka-data:
