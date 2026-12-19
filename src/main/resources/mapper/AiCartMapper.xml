@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.aicart.mapper.AiCartMapper">
+
+    <!-- 재고를 보지 않는다: 재고로 예시가 바뀌면 같은 메뉴에도 프롬프트가 달라진다 -->
+    <select id="findCategoryExamples" resultType="com.sonchae.aicart.mapper.dto.CategoryExampleRow">
+        SELECT c.id, c.name, GROUP_CONCAT(x.name ORDER BY x.rn SEPARATOR ', ') AS examples
+        FROM category c
+        LEFT JOIN (SELECT n.category_id, n.name,
+                          ROW_NUMBER() OVER (PARTITION BY n.category_id ORDER BY CHAR_LENGTH(n.name), n.first_id) AS rn
+                   FROM (SELECT category_id, name, MIN(id) AS first_id FROM product GROUP BY category_id, name) n) x
+               ON x.category_id = c.id AND x.rn &lt;= #{limit}
+        WHERE c.depth = 2
+        GROUP BY c.id, c.name
+        ORDER BY c.id
+    </select>
+
+    <sql id="menuIngredientColumns">
+        id, menu_key, menu_name, ingredient, seq, category_ids, name_keywords, features, excludes, criteria,
+        optional, basic, prompt_version, model
+    </sql>
+
+    <select id="findMenuIngredients" resultType="com.sonchae.aicart.mapper.dto.MenuIngredientRow">
+        SELECT <include refid="menuIngredientColumns"/>
+        FROM ai_menu_ingredient
+        WHERE menu_key = #{menuKey}
+        ORDER BY seq, id
+    </select>
+
+    <select id="findMenuIngredientById" resultType="com.sonchae.aicart.mapper.dto.MenuIngredientRow">
+        SELECT <include refid="menuIngredientColumns"/>
+        FROM ai_menu_ingredient
+        WHERE id = #{id}
+    </select>
+
+    <delete id="deleteMenuIngredientsOfOtherVersion">
+        DELETE FROM ai_menu_ingredient
+        WHERE menu_key = #{menuKey} AND prompt_version &lt;&gt; #{promptVersion}
+    </delete>
+
+    <insert id="insertMenuIngredientsIgnoringDuplicates">
+        INSERT IGNORE INTO ai_menu_ingredient
+            (menu_key, menu_name, ingredient, seq, category_ids, name_keywords, features, excludes, criteria,
+             optional, basic, prompt_version, model)
+        VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{r.menuKey}, #{r.menuName}, #{r.ingredient}, #{r.seq}, #{r.categoryIds}, #{r.nameKeywords},
+             #{r.features}, #{r.excludes}, #{r.criteria}, #{r.optional}, #{r.basic}, #{r.promptVersion}, #{r.model})
+        </foreach>
+    </insert>
+
+    <select id="findMenu" resultType="com.sonchae.aicart.mapper.dto.MenuRow">
+        SELECT menu_key, name_keywords, prompt_version, model FROM ai_menu WHERE menu_key = #{menuKey}
+    </select>
+
+    <delete id="deleteMenuOfOtherVersion">
+        DELETE FROM ai_menu WHERE menu_key = #{menuKey} AND prompt_version &lt;&gt; #{promptVersion}
+    </delete>
+
+    <insert id="insertMenuIgnoringDuplicate">
+        INSERT IGNORE INTO ai_menu (menu_key, name_keywords, prompt_version, model)
+        VALUES (#{row.menuKey}, #{row.nameKeywords}, #{row.promptVersion}, #{row.model})
+    </insert>
+
+    <select id="findFitJudgements" resultType="com.sonchae.aicart.mapper.dto.FitJudgementRow">
+        SELECT menu_ingredient_id, product_id, grade, prompt_version, model
+        FROM ai_fit_judgement
+        WHERE menu_ingredient_id = #{menuIngredientId} AND prompt_version = #{promptVersion}
+    </select>
+
+    <delete id="deleteFitJudgementsOfOtherVersion">
+        DELETE FROM ai_fit_judgement
+        WHERE menu_ingredient_id = #{menuIngredientId} AND prompt_version &lt;&gt; #{promptVersion}
+    </delete>
+
+    <insert id="insertFitJudgementsIgnoringDuplicates">
+        INSERT IGNORE INTO ai_fit_judgement (menu_ingredient_id, product_id, grade, prompt_version, model)
+        VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{r.menuIngredientId}, #{r.productId}, #{r.grade}, #{r.promptVersion}, #{r.model})
+        </foreach>
+    </insert>
+
+    <select id="findProductsNamedWith" resultType="com.sonchae.aicart.mapper.dto.SubstituteProductRow">
+        SELECT id, name, raw_materials
+        FROM product
+        WHERE <foreach collection="words" item="word" open="(" separator=" OR " close=")">
+                REPLACE(name, ' ', '') LIKE CONCAT('%', #{word}, '%')
+              </foreach>
+          AND category_id IN
+          <foreach collection="categoryIds" item="categoryId" open="(" separator="," close=")">#{categoryId}</foreach>
+        ORDER BY CHAR_LENGTH(name), id
+        LIMIT #{limit}
+    </select>
+
+    <select id="findMenuFits" resultType="com.sonchae.aicart.mapper.dto.MenuFitRow">
+        SELECT menu_key, product_id, fit, original_dish, prompt_version, model
+        FROM ai_menu_fit
+        WHERE menu_key = #{menuKey} AND prompt_version = #{promptVersion}
+    </select>
+
+    <delete id="deleteMenuFitsOfOtherVersion">
+        DELETE FROM ai_menu_fit
+        WHERE menu_key = #{menuKey} AND prompt_version &lt;&gt; #{promptVersion}
+    </delete>
+
+    <insert id="insertMenuFitsIgnoringDuplicates">
+        INSERT IGNORE INTO ai_menu_fit (menu_key, product_id, fit, original_dish, prompt_version, model)
+        VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{r.menuKey}, #{r.productId}, #{r.fit}, #{r.originalDish}, #{r.promptVersion}, #{r.model})
+        </foreach>
+    </insert>
+
+    <select id="findSubstitutes" resultType="com.sonchae.aicart.mapper.dto.SubstituteRow">
+        SELECT menu_key, product_id, kind, covers, contained_covers, prompt_version, model
+        FROM ai_substitute
+        WHERE menu_key = #{menuKey} AND prompt_version = #{promptVersion}
+    </select>
+
+    <delete id="deleteSubstitutesOfOtherVersion">
+        DELETE FROM ai_substitute
+        WHERE menu_key = #{menuKey} AND prompt_version &lt;&gt; #{promptVersion}
+    </delete>
+
+    <delete id="deleteSubstitutes">
+        DELETE FROM ai_substitute WHERE menu_key = #{menuKey}
+    </delete>
+
+    <insert id="insertSubstitutesIgnoringDuplicates">
+        INSERT IGNORE INTO ai_substitute (menu_key, product_id, kind, covers, contained_covers, prompt_version, model)
+        VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{r.menuKey}, #{r.productId}, #{r.kind}, #{r.covers}, #{r.containedCovers}, #{r.promptVersion}, #{r.model})
+        </foreach>
+    </insert>
+</mapper>

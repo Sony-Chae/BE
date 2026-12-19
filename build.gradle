@@ -54,6 +54,10 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 
+	// AI 장바구니 LLM 호출 (Claude, SSAFY GMS 프록시 경유). Spring AI 2.0.x = Spring Boot 4.1 기반 (2.1.x 는 Boot 4.2)
+	implementation platform('org.springframework.ai:spring-ai-bom:2.0.3')
+	implementation 'org.springframework.ai:spring-ai-starter-model-anthropic'
+
 	// Lombok
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'

@@ -37,6 +37,18 @@ public class Notification {
                 .build();
     }
 
+    /** @param ready true 면 준비 끝, false 면 실패 */
+    public static Notification aiCartDraft(Long userId, Long draftId, String menus, boolean ready, LocalDateTime now) {
+        return Notification.builder()
+                .userId(userId)
+                .type(ready ? NotificationType.AI_CART_DRAFT_READY : NotificationType.AI_CART_DRAFT_FAILED)
+                .title(ready ? "장바구니 준비 완료" : "장바구니 준비 실패")
+                .message(ready ? menus + " 장바구니가 준비됐어요." : menus + " 장바구니를 준비하지 못했어요. 다시 요청해 주세요.")
+                .targetId(draftId)
+                .createdAt(now)
+                .build();
+    }
+
     public boolean isRead() {
         return readAt != null;
     }

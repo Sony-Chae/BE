@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.aicart.mapper.AiCartDraftMapper">
+
+    <insert id="insertDraft" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ai_cart_draft (user_id, status, version)
+        VALUES (#{userId}, #{status}, #{version})
+    </insert>
+
+    <insert id="insertMenu" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ai_cart_draft_menu (draft_id, menu_key, menu_name, ready_meal_allowed)
+        VALUES (#{draftId}, #{menuKey}, #{menuName}, #{readyMealAllowed})
+    </insert>
+
+    <insert id="insertSlot" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ai_cart_draft_slot (draft_menu_id, menu_ingredient_id, ingredient, seq, optional, basic, state)
+        VALUES (#{draftMenuId}, #{menuIngredientId}, #{ingredient}, #{seq}, #{optional}, #{basic}, #{state})
+    </insert>
+
+    <insert id="insertAllergens">
+        INSERT INTO ai_cart_draft_allergen (draft_id, allergen_id) VALUES
+        <foreach collection="allergenIds" item="allergenId" separator=",">(#{draftId}, #{allergenId})</foreach>
+    </insert>
+
+    <select id="findOpen" resultType="com.sonchae.aicart.mapper.dto.DraftRow">
+        SELECT id, user_id, status, version
+        FROM ai_cart_draft
+        WHERE id = #{draftId} AND user_id = #{userId} AND status IN ('PREPARING', 'DRAFTING', 'FAILED')
+    </select>
+
+    <select id="findById" resultType="com.sonchae.aicart.mapper.dto.DraftRow">
+        SELECT id, user_id, status, version FROM ai_cart_draft WHERE id = #{draftId}
+    </select>
+
+    <!-- 기준 시각도 DB 시계로: updated_at 이 DB 시계(CURRENT_TIMESTAMP)로 찍히니 서버와 DB 시간대가 달라도 맞는다 -->
+    <select id="findStalePreparing" resultType="long">
+        SELECT id FROM ai_cart_draft
+        WHERE status = 'PREPARING' AND updated_at &lt; NOW(6) - INTERVAL #{staleSeconds} SECOND
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <update id="updateStatus">
+        UPDATE ai_cart_draft SET status = #{to} WHERE id = #{draftId} AND status = #{from}
+    </update>
+
+    <select id="findAllergenIds" resultType="long">
+        SELECT allergen_id FROM ai_cart_draft_allergen WHERE draft_id = #{draftId} ORDER BY allergen_id
+    </select>
+
+    <select id="findMenus" resultType="com.sonchae.aicart.mapper.dto.DraftMenuRow">
+        SELECT id, draft_id, menu_key, menu_name, ready_meal_allowed
+        FROM ai_cart_draft_menu
+        WHERE draft_id = #{draftId}
+        ORDER BY id
+    </select>
+
+    <select id="findSlots" resultType="com.sonchae.aicart.mapper.dto.DraftSlotRow">
+        SELECT s.id, s.draft_menu_id, s.menu_ingredient_id, s.ingredient, s.seq, s.optional, s.basic, s.state
+        FROM ai_cart_draft_slot s
+        JOIN ai_cart_draft_menu m ON m.id = s.draft_menu_id
+        WHERE m.draft_id = #{draftId}
+        ORDER BY s.draft_menu_id, s.seq, s.id
+    </select>
+
+    <select id="findItems" resultType="com.sonchae.aicart.mapper.dto.DraftItemRow">
+        SELECT i.id, i.draft_menu_id, i.product_id, i.quantity, i.kind, i.pinned
+        FROM ai_cart_draft_item i
+        JOIN ai_cart_draft_menu m ON m.id = i.draft_menu_id
+        WHERE m.draft_id = #{draftId}
+        ORDER BY i.draft_menu_id, i.id
+    </select>
+
+    <select id="findItemSlots" resultType="com.sonchae.aicart.mapper.dto.DraftItemSlotRow">
+        SELECT x.draft_item_id, x.draft_slot_id
+        FROM ai_cart_draft_item_slot x
+        JOIN ai_cart_draft_item i ON i.id = x.draft_item_id
+        JOIN ai_cart_draft_menu m ON m.id = i.draft_menu_id
+        WHERE m.draft_id = #{draftId}
+        ORDER BY x.draft_item_id, x.draft_slot_id
+    </select>
+
+    <!-- 장바구니로 넘기기: 작성 중이고 본 버전 그대로일 때만. 바뀐 행이 0 이면 그 사이 바뀌었거나 이미 넘겼다 -->
+    <update id="markCommitted">
+        UPDATE ai_cart_draft
+        SET status = 'COMMITTED', version = version + 1
+        WHERE id = #{draftId} AND version = #{version} AND status = 'DRAFTING'
+    </update>
+
+    <update id="increaseVersion">
+        UPDATE ai_cart_draft
+        SET version = version + 1
+        WHERE id = #{draftId} AND version = #{version} AND status IN ('PREPARING', 'DRAFTING')
+    </update>
+
+    <delete id="deleteAllergens">
+        DELETE FROM ai_cart_draft_allergen WHERE draft_id = #{draftId}
+    </delete>
+
+    <update id="updateReadyMealAllowed">
+        UPDATE ai_cart_draft_menu SET ready_meal_allowed = #{allowed} WHERE id = #{draftMenuId}
+    </update>
+
+    <update id="updateSlotState">
+        UPDATE ai_cart_draft_slot SET state = #{state} WHERE id = #{slotId}
+    </update>
+
+    <delete id="deleteItems">
+        DELETE i FROM ai_cart_draft_item i
+        JOIN ai_cart_draft_menu m ON m.id = i.draft_menu_id
+        WHERE m.draft_id = #{draftId}
+    </delete>
+
+    <insert id="insertItem" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ai_cart_draft_item (draft_menu_id, product_id, quantity, kind, pinned)
+        VALUES (#{draftMenuId}, #{productId}, #{quantity}, #{kind}, #{pinned})
+    </insert>
+
+    <insert id="insertItemSlots">
+        INSERT INTO ai_cart_draft_item_slot (draft_item_id, draft_slot_id) VALUES
+        <foreach collection="rows" item="r" separator=",">(#{r.draftItemId}, #{r.draftSlotId})</foreach>
+    </insert>
+
+    <select id="findProductNames" resultType="com.sonchae.aicart.mapper.dto.ProductNameRow">
+        SELECT id, name FROM product WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+</mapper>

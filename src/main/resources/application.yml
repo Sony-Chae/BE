@@ -22,6 +22,16 @@ spring:
     # baseline-on-migrate 는 끈다 (기본값 false). 이력 테이블 없는 기존 DB 를 V12 로 덮어쓰지 않고 기동을 멈추게 해서
     # 빠진 스키마를 놓치지 않는다. 기존 DB 전환 절차는 README "Flyway 도입 전부터 쓰던 로컬 DB" 참고
 
+  # AI 장바구니 LLM (Spring AI Anthropic). 키가 비어 있어도 서버는 뜨고, LLM 을 부르는 기능만 503
+  ai:
+    anthropic:
+      base-url: https://gms.ssafy.io/gmsapi/api.anthropic.com  # SSAFY GMS 프록시
+      api-key: ${GMS_KEY:}
+      custom-headers:
+        x-api-key: ${GMS_KEY:}           # GMS 는 이 헤더로만 키를 찾는다 (기본 인증만으로는 401)
+      chat:
+        model: ${AI_CART_MODEL:claude-sonnet-5-5}
+
   data:
     redis:
       host: ${REDIS_HOST:localhost}

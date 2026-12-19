@@ -120,6 +120,50 @@
         LIMIT #{limit}
     </select>
 
+    <!--
+        AI 장바구니 재료 후보. 소분류 중 하나 AND 상품명(공백 제거)에 검색어 중 하나 (검색어가 없으면 소분류 전체).
+        재고 0 도 함께 읽는다 — 후보가 없을 때 "재고 없음" 과 "데이터에 없음" 을 구분하려고.
+        알레르기·정렬·페이지는 서비스가 한다 (함량 순 정렬은 원재료 글을 읽어야 해서 SQL 로 못 한다).
+        keywords 는 공백을 지우고 LikeEscaper 로 이스케이프한 값
+    -->
+    <select id="findIngredientCandidates" resultType="com.sonchae.product.mapper.dto.IngredientCandidateRow">
+        SELECT p.id, p.name, p.price, d.discount_rate, d.discounted_price,
+               COALESCE(st.quantity, 0) AS stock_quantity, p.image_url, p.capacity,
+               p.allergy, p.raw_materials
+        <include refid="searchFrom"/>
+        WHERE p.category_id IN
+            <foreach collection="categoryIds" item="categoryId" open="(" separator="," close=")">#{categoryId}</foreach>
+        <if test="keywords != null and !keywords.isEmpty()">
+          AND
+            <foreach collection="keywords" item="keyword" open="(" separator=" OR " close=")">
+                REPLACE(p.name, ' ', '') LIKE CONCAT('%', #{keyword}, '%')
+            </foreach>
+        </if>
+    </select>
+
+    <select id="findIngredientCandidatesOutside" resultType="com.sonchae.product.mapper.dto.IngredientCandidateRow">
+        SELECT p.id, p.name, p.price, d.discount_rate, d.discounted_price,
+               COALESCE(st.quantity, 0) AS stock_quantity, p.image_url, p.capacity,
+               p.allergy, p.raw_materials
+        <include refid="searchFrom"/>
+        WHERE p.category_id NOT IN
+            <foreach collection="excludedCategoryIds" item="categoryId" open="(" separator="," close=")">#{categoryId}</foreach>
+          AND
+            <foreach collection="keywords" item="keyword" open="(" separator=" OR " close=")">
+                REPLACE(p.name, ' ', '') LIKE CONCAT('%', #{keyword}, '%')
+            </foreach>
+    </select>
+
+    <!-- 정해진 상품들을 후보 모양으로 (AI 장바구니 대신할 상품). 순서는 부르는 쪽이 정한다 -->
+    <select id="findCandidatesByIds" resultType="com.sonchae.product.mapper.dto.IngredientCandidateRow">
+        SELECT p.id, p.name, p.price, d.discount_rate, d.discounted_price,
+               COALESCE(st.quantity, 0) AS stock_quantity, p.image_url, p.capacity,
+               p.allergy, p.raw_materials
+        <include refid="searchFrom"/>
+        WHERE p.id IN
+            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
     <select id="findDetailById" resultType="com.sonchae.product.mapper.dto.ProductDetailRow">
         SELECT p.id, p.report_no, p.name, p.price, COALESCE(st.quantity, 0) AS stock_quantity, p.product_gb,
                p.category_id, s.name AS category_name,
