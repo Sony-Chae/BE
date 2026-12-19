@@ -44,6 +44,9 @@ docker compose up -d      # MySQL, Redis
 | POST | `/api/auth/reissue` | `refreshToken` 쿠키로 액세스 토큰 재발급 (쿠키도 교체) |
 | POST | `/api/auth/logout` | 리프레시 토큰 폐기 + 쿠키 삭제 |
 | GET | `/api/users/me` | 🔒 내 정보 |
+| GET | `/api/allergens` | 알레르기 선택 화면 목록 (23종 + 묶음: 갑각류 → 게·새우). `labelRequired=false` 는 원재료로만 거름 |
+| GET | `/api/users/me/allergens` | 🔒 내 알레르기 (저장한 적 없으면 빈 목록) |
+| PUT | `/api/users/me/allergens` | 🔒 내 알레르기 바꾸기 (`allergenIds`). 보낸 목록으로 통째로 교체, 빈 배열이면 모두 해제 |
 | GET | `/api/users/me/recent-searches` | 🔒 최근 검색어 (최신순 최대 6개). 로그인 상태로 상품을 `keyword` 검색하면 자동 저장 (결과 0건 제외) |
 | DELETE | `/api/users/me/recent-searches?keyword=` | 🔒 최근 검색어 1개 삭제 |
 | DELETE | `/api/users/me/recent-searches` | 🔒 최근 검색어 전체 삭제 |
@@ -68,6 +71,13 @@ docker compose up -d      # MySQL, Redis
 | POST | `/api/admin/coupons` | 🔒 쿠폰 생성 (관리자) |
 | POST | `/api/users/me/coupons` | 🔒 선착순 쿠폰 받기 (`couponId`). 1인 1매 |
 | GET | `/api/users/me/coupons` | 🔒 내 쿠폰 목록 무한스크롤 (`status`=AVAILABLE·USED·EXPIRED, 비우면 전체). 받은 순서 최신순 |
+| GET | `/api/ai-cart/menu-ingredients` | 🔒 메뉴의 재료 목록 (`menu`). 처음이면 LLM 이 만들어 저장 |
+| GET | `/api/ai-cart/menu-ingredients/{menuIngredientId}/candidates` | 🔒 메뉴 재료 하나의 후보 상품 (`allergies`, `excludeProductIds`, `cursor`, `size`). 대신할 상품은 빠짐 |
+| GET | `/api/ai-cart/substitutes` | 🔒 메뉴의 재료를 대신할 상품 (`menu`, `allergies`). 완제품(`readyMeals`)·일부(`partials`, 대신하는 재료 포함). 재고 0·알레르기 포함·표시 없음(확인 필요)은 뺌 |
+| POST | `/api/ai-cart/drafts` | 🔒 요청 문장으로 장바구니 초안 만들기 (`message`). 처음 보는 메뉴면 `PREPARING` 으로 돌려주고 끝나면 알림 |
+| GET | `/api/ai-cart/drafts/{draftId}` | 🔒 초안 조회: 메뉴별 필요한 재료(구분·기준), 담긴 상품(판정·대신하는 재료·들어 있는 재료), 안내 문구 |
+| PATCH | `/api/ai-cart/drafts/{draftId}` | 🔒 초안 바꾸기 (`version`, `changes`: 칸 상태·직접 요리·고정·알레르기) 후 다시 계산 |
+| POST | `/api/ai-cart/drafts/{draftId}/commit` | 🔒 초안 담기: 초안 상품을 장바구니에 한 번에 담고 초안을 끝냄 (`version`, `onExisting`). 이미 있는 상품은 409 + `details` 로 묻고 `ADD`(더하기)·`REPLACE`(바꾸기) 로 다시 보냄 |
 | POST | `/dev/tokens?count=N` | 부하 테스트용 더미 회원 + 액세스 토큰 일괄 발급 (**loadtest 프로필 전용**) |
 
 🔒 는 `Authorization: Bearer {accessToken}` 이 필요합니다. 자세한 파라미터와 응답은 Swagger 를 봅니다.

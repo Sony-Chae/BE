@@ -1,0 +1,15 @@
+package com.sonchae.aicart.constants;
+
+/** 초안 변경 요청 종류 ({@link com.sonchae.aicart.domain.DraftChange} 와 하나씩 맞는다) */
+public enum DraftChangeType {
+    /** 칸 상태: slotId + state (AUTO / DIY / HOME / OFF) */
+    SET_SLOT_STATE,
+    /** 완제품 쓰기: draftMenuId + allowed ("직접 요리로" 면 false) */
+    SET_READY_MEAL_ALLOWED,
+    /** 상품 고정: slotId + productId */
+    PIN,
+    /** 고정 풀기: slotId */
+    UNPIN,
+    /** 이 대화의 알레르기 통째로 바꾸기: allergenIds */
+    SET_ALLERGIES
+}
