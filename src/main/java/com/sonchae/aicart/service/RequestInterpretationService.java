@@ -35,7 +35,7 @@ public class RequestInterpretationService {
         List<AllergenKeyword> keywords = allergenMapper.findAllKeywords();
         LlmReply reply = llmClient.complete("request-interpretation",
                 RequestInterpretationPrompt.system(template, allergens, keywords), message.strip(),
-                RequestInterpretationPrompt.MAX_TOKENS);
+                RequestInterpretationPrompt.MAX_TOKENS, RequestInterpretationPrompt.MODEL);
         RequestInterpretationDraft draft = RequestInterpretationPrompt.parse(reply.text());
         return RequestInterpretation.of(draft.menus(), AllergenDictionary.of(allergens, keywords).resolve(draft.allergyWords()));
     }

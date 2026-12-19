@@ -22,6 +22,8 @@ public final class RequestInterpretationPrompt {
     public static final String VERSION = "interpret-v1";
     public static final String TEMPLATE = "prompts/ai-cart/request-interpretation-v1.txt";
     public static final int MAX_TOKENS = 300;
+    /** 요청마다 부르는 호출이라 싼 모델. 시험 문장 40개에서 알레르기 놓침 0, 정확 일치 35/36 (측정 6-2-43) */
+    public static final String MODEL = "claude-haiku-5-5";
 
     private static final int MAX_MENUS = 5;
     private static final int MAX_MENU_LENGTH = 50;
