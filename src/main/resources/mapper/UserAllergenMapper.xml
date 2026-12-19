@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.allergen.mapper.UserAllergenMapper">
+
+    <select id="findAllergensByUserId" resultType="com.sonchae.allergen.domain.Allergen">
+        SELECT a.id, a.name, a.label_required
+        FROM user_allergen ua
+        JOIN allergen a ON a.id = ua.allergen_id
+        WHERE ua.user_id = #{userId}
+        ORDER BY a.id
+    </select>
+
+    <delete id="deleteByUserId">
+        DELETE FROM user_allergen WHERE user_id = #{userId}
+    </delete>
+
+    <insert id="insertAll">
+        INSERT INTO user_allergen (user_id, allergen_id) VALUES
+        <foreach collection="allergenIds" item="allergenId" separator=",">
+            (#{userId}, #{allergenId})
+        </foreach>
+    </insert>
+</mapper>

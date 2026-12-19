@@ -42,7 +42,7 @@ public class SecurityConfig {
     };
 
     private static final String[] PUBLIC_GET_PATHS = {
-            "/api/products/**", "/api/categories/**", "/api/popular-searches", "/api/coupons/**"
+            "/api/products/**", "/api/categories/**", "/api/popular-searches", "/api/coupons/**", "/api/allergens"
     };
 
     private final JwtProvider jwtProvider;

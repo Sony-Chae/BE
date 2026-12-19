@@ -44,6 +44,9 @@ docker compose up -d      # MySQL, Redis
 | POST | `/api/auth/reissue` | `refreshToken` 쿠키로 액세스 토큰 재발급 (쿠키도 교체) |
 | POST | `/api/auth/logout` | 리프레시 토큰 폐기 + 쿠키 삭제 |
 | GET | `/api/users/me` | 🔒 내 정보 |
+| GET | `/api/allergens` | 알레르기 선택 화면 목록 (23종 + 묶음: 갑각류 → 게·새우). `labelRequired=false` 는 원재료로만 거름 |
+| GET | `/api/users/me/allergens` | 🔒 내 알레르기 (저장한 적 없으면 빈 목록) |
+| PUT | `/api/users/me/allergens` | 🔒 내 알레르기 바꾸기 (`allergenIds`). 보낸 목록으로 통째로 교체, 빈 배열이면 모두 해제 |
 | GET | `/api/users/me/recent-searches` | 🔒 최근 검색어 (최신순 최대 6개). 로그인 상태로 상품을 `keyword` 검색하면 자동 저장 (결과 0건 제외) |
 | DELETE | `/api/users/me/recent-searches?keyword=` | 🔒 최근 검색어 1개 삭제 |
 | DELETE | `/api/users/me/recent-searches` | 🔒 최근 검색어 전체 삭제 |

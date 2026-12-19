@@ -3,6 +3,11 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sonchae.allergen.mapper.AllergenMapper">
 
+    <select id="findAllAllergens" resultType="com.sonchae.allergen.domain.Allergen">
+        SELECT id, name, label_required
+        FROM allergen
+    </select>
+
     <select id="findAllKeywords" resultType="com.sonchae.allergen.domain.AllergenKeyword">
         SELECT allergen_id, keyword, scope
         FROM allergen_keyword

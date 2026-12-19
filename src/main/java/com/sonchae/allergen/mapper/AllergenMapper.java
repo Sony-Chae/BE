@@ -1,5 +1,6 @@
 package com.sonchae.allergen.mapper;
 
+import com.sonchae.allergen.domain.Allergen;
 import com.sonchae.allergen.domain.AllergenKeyword;
 import com.sonchae.allergen.domain.ProductAllergen;
 import com.sonchae.allergen.mapper.dto.ProductAllergenSourceRow;
@@ -9,6 +10,8 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface AllergenMapper {
+
+    List<Allergen> findAllAllergens();
 
     List<AllergenKeyword> findAllKeywords();
 
