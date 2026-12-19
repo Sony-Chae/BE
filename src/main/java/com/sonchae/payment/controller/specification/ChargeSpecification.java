@@ -24,7 +24,7 @@ public interface ChargeSpecification {
             - 금액도 서버가 저장한 값이 진실이다. 승인 요청에는 이 값을 쓴다.
             - 결제창을 띄우지 않고 버려진 시도는 대사 배치가 만료 처리한다.
             - V2 SDK 는 금액을 객체로 받는다: { value: amount, currency: "KRW" }
-            - 프론트 클라이언트 키는 서버 시크릿 키와 짝이어야 한다 (test_gck_ ↔ test_gsk_).
+            - 프론트 클라이언트 키는 서버 시크릿 키와 짝이어야 한다 (test_ck_ ↔ test_sk_).
             """)
     @ApiResponse(responseCode = "201", description = "거래 기록 완료. 결제창을 띄울 수 있다")
     @ApiResponse(responseCode = "400", description = "충전 금액이 1,000원 미만 (COMMON400-BAD_REQUEST)",
