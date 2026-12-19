@@ -83,7 +83,7 @@ kakao:
   redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:5173/oauth/kakao}
 
 toss:
-  # 토스페이먼츠 개발자센터 > 내 개발정보 > API 키. 시크릿 키는 서버만 쓴다 (test_gsk_ / live_gsk_)
+  # 토스페이먼츠 개발자센터 > API 키 > API 개별 연동 키. 시크릿 키는 서버만 쓴다 (test_sk_ / live_sk_)
   secret-key: ${TOSS_SECRET_KEY:}
 
   # 대사(對帳) — 우리 기록과 토스 기록을 맞춰본다. 아래 값은 전부 초기 추정치다

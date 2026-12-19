@@ -47,13 +47,15 @@ class TossClientConnectionTest {
     }
 
     /**
-     * 외부 제약을 기록으로 고정한다. 우리는 이 엔드포인트를 쓰지 않지만,
-     * 나중에 누가 orderId 조회를 다시 넣으려 할 때 왜 안 되는지가 여기 남는다.
-     * 토스가 제약을 풀면 이 테스트가 깨져서 알려준다.
+     * 키 패밀리가 바뀌면 호출할 수 있는 엔드포인트도 바뀐다.
+     * 주문서형 키({@code gsk})로는 이 엔드포인트가 {@code NOT_FOUND_MERCHANT} 로 막혀 있었고,
+     * 개별 연동 키({@code sk})로 바꾸면서 열렸다. 다시 {@code gsk} 로 돌아가면 이 테스트가 깨져서 알려준다.
+     *
+     * <p>우리는 아직 이 경로를 쓰지 않는다 — 쓸 수 있다는 사실만 고정해 둔다.
      */
     @Test
-    @DisplayName("orderId 조회는 gsk 로 호출할 수 없다 — NOT_FOUND_MERCHANT")
-    void orderId_조회는_막혀_있다() {
+    @DisplayName("orderId 조회는 sk 로 호출된다 — 없는 주문번호면 NOT_FOUND_PAYMENT")
+    void orderId_조회_권한() {
         assumeTrue(StringUtils.hasText(secretKey), "TOSS_SECRET_KEY 가 없어 건너뛴다");
 
         String body = RestClient.create().get()
@@ -62,7 +64,7 @@ class TossClientConnectionTest {
                         .encodeToString((secretKey + ":").getBytes(StandardCharsets.UTF_8)))
                 .exchange((req, res) -> new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8));
 
-        // "거래 없음"(NOT_FOUND_PAYMENT*)이 아니라 "상점 없음"이 온다
-        assertThat(body).contains("NOT_FOUND_MERCHANT");
+        // "상점 없음"이 아니라 "거래 없음"이 온다 — 호출 자체는 받아들여졌다는 뜻이다
+        assertThat(body).contains("NOT_FOUND_PAYMENT");
     }
 }
