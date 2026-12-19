@@ -166,16 +166,17 @@ docker compose --profile monitoring up -d   # MySQL, Redis + Prometheus(:9090), 
 
 ## 배포
 
-EC2 한 대에서 Docker Compose 로 **Spring, MySQL, Redis** 3개를 띄우고, HTTPS 는 앞단의 CloudFront 가 맡습니다. Kafka 와 모니터링은 띄우지 않습니다.
+EC2 한 대에서 Docker Compose 로 **Caddy, Spring, MySQL, Redis** 4개를 띄웁니다. HTTPS 는 Caddy 가 맡고 인증서도 자동으로 발급·갱신합니다. Kafka 와 모니터링은 띄우지 않습니다.
 
 ```
-브라우저 ─HTTPS→ CloudFront ─HTTP→ EC2:8080 (app) → mysql, redis
+브라우저 ─HTTPS→ EC2 [ caddy:443 → app:8080 → mysql, redis ]
 ```
 
 | 파일 | 역할 |
 |---|---|
 | `docker/Dockerfile` | 소스 → `app.jar` → 실행용 이미지 |
-| `docker/docker-compose.prod.yml` | 컨테이너 3개 설정 (루트의 `docker-compose.yml` 은 로컬 개발용) |
+| `docker/Caddyfile` | 도메인으로 온 요청을 앱으로 넘기는 설정 |
+| `docker/docker-compose.prod.yml` | 컨테이너 4개 설정 (루트의 `docker-compose.yml` 은 로컬 개발용) |
 | `docker/deploy.sh` | `.env` 확인 → 빌드 → 실행 → 정상 응답 확인 |
 | `.env.prod.example` | 서버 `.env` 양식 |
 
@@ -210,11 +211,14 @@ git pull && ./docker/deploy.sh
 
 데이터는 볼륨에 남습니다. `docker compose ... down -v` 는 **DB 까지 지우므로** 쓰지 않습니다.
 
-### CloudFront · 보안 그룹
+### 도메인 · 보안 그룹
 
-- 원본(Origin): EC2 퍼블릭 DNS, HTTP, 포트 8080. 서버를 껐다 켜도 주소가 안 바뀌게 탄력적 IP 를 붙입니다.
-- 동작(Behavior): `Redirect HTTP to HTTPS`, 모든 메서드 허용, 캐시 정책 `CachingDisabled`, 원본 요청 정책 `AllViewer`.
-- 보안 그룹: 8080 은 CloudFront 관리형 접두사 목록(`com.amazonaws.global.cloudfront.origin-facing`)만, 22 는 내 IP 만 허용합니다.
+`deploy.sh` 를 실행하기 전에 해 둡니다. 도메인이 서버를 가리키지 않거나 80·443 이 막혀 있으면 인증서가 발급되지 않습니다.
+
+- DNS: A 레코드 `api` → EC2 탄력적 IP. 확인은 `nslookup api.내도메인`
+- 보안 그룹: 80, 443 은 전체 허용, 22 는 내 IP 만. 8080 은 열지 않습니다 (서버 안에서만 접속됨).
+- `.env` 의 `API_DOMAIN` 에 `https://` 없이 도메인만 적습니다.
+- HTTPS 가 안 되면 인증서 로그를 봅니다: `docker compose --env-file .env -f docker/docker-compose.prod.yml logs caddy`
 
 ## 프로젝트 구조
 

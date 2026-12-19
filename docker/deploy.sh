@@ -21,12 +21,16 @@ compose() {
 
 echo "==> [1/4] .env 확인"
 missing=()
-for name in MYSQL_ROOT_PASSWORD DB_PASSWORD JWT_SECRET KAKAO_CLIENT_ID KAKAO_REDIRECT_URI \
+for name in API_DOMAIN MYSQL_ROOT_PASSWORD DB_PASSWORD JWT_SECRET KAKAO_CLIENT_ID KAKAO_REDIRECT_URI \
             CORS_ALLOWED_ORIGINS TOSS_SECRET_KEY; do
   [[ -n "$(env_value "$name")" ]] || missing+=("$name")
 done
 if (( ${#missing[@]} > 0 )); then
   echo "오류: .env 에 값이 없습니다: ${missing[*]}" >&2
+  exit 1
+fi
+if [[ "$(env_value API_DOMAIN)" == */* ]]; then
+  echo "오류: API_DOMAIN 에는 https:// 나 / 없이 도메인만 적습니다. 예: api.example.com" >&2
   exit 1
 fi
 for name in KAKAO_REDIRECT_URI CORS_ALLOWED_ORIGINS; do
