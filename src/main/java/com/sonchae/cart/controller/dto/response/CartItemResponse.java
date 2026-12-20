@@ -3,6 +3,7 @@ package com.sonchae.cart.controller.dto.response;
 import com.sonchae.cart.constants.CartItemStockStatus;
 import com.sonchae.cart.mapper.dto.CartItemRow;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.List;
 
 @Schema(description = "장바구니 상품")
 public record CartItemResponse(
@@ -49,9 +50,13 @@ public record CartItemResponse(
                 + "- SUFFICIENT: 재고 넉넉함\n\n"
                 + "표시용 값이다. 조회 직후 재고가 줄면 틀릴 수 있고 최종 판정은 결제 시점에 한다.",
                 example = "SUFFICIENT")
-        CartItemStockStatus stockStatus
+        CartItemStockStatus stockStatus,
+
+        @Schema(description = "담아 준 AI 장보기 요리 (먼저 담은 요리부터). 직접 담았으면 빈 목록. 둘 이상이면 여러 요리가 같이 쓰는 상품이라 "
+                + "장바구니 화면이 \"공통\" 묶음으로 보여 준다. AI 가 담을 때 이미 있던 상품도 그 요리가 더해진다")
+        List<CartItemAiMenuResponse> aiCartMenus
 ) {
-    public static CartItemResponse from(CartItemRow row) {
+    public static CartItemResponse of(CartItemRow row, List<CartItemAiMenuResponse> aiCartMenus) {
         return new CartItemResponse(
                 row.cartItemId(),
                 row.productId(),
@@ -65,6 +70,7 @@ public record CartItemResponse(
                 row.unitPrice() * row.quantity(),
                 row.price() * row.quantity(),
                 row.stockQuantity(),
-                CartItemStockStatus.of(row.stockQuantity(), row.quantity()));
+                CartItemStockStatus.of(row.stockQuantity(), row.quantity()),
+                List.copyOf(aiCartMenus));
     }
 }

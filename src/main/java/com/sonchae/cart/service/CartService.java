@@ -43,12 +43,12 @@ public class CartService {
 
         cartItemMapper.upsert(CartItem.create(userId, request.productId(), request.quantity()));
 
-        return CartResponse.from(cartItemMapper.findAllByUserId(userId));
+        return cart(userId);
     }
 
     @Transactional(readOnly = true)
     public CartResponse getCart(Long userId) {
-        return CartResponse.from(cartItemMapper.findAllByUserId(userId));
+        return cart(userId);
     }
 
     /** 수량 변경 — 증감이 아니라 최종값을 받는다. 담기와 같은 모양으로 장바구니 전체를 돌려준다. */
@@ -63,7 +63,7 @@ public class CartService {
 
         cartItemMapper.updateQuantity(cartItemId, userId, request.quantity());
 
-        return CartResponse.from(cartItemMapper.findAllByUserId(userId));
+        return cart(userId);
     }
 
     /**
@@ -88,5 +88,10 @@ public class CartService {
         if (cartItemMapper.deleteByIdAndUserId(cartItemId, userId) == 0) {
             throw new GeneralException(CartErrorCode._CART_ITEM_NOT_FOUND);
         }
+    }
+
+    /** 장바구니 전체 (상품마다 담아 준 AI 장보기 요리 포함). AI 장보기 담기도 이걸로 돌려준다 */
+    CartResponse cart(Long userId) {
+        return CartResponse.of(cartItemMapper.findAllByUserId(userId), cartItemMapper.findAiCartMenusByUserId(userId));
     }
 }

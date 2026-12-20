@@ -58,9 +58,9 @@ public class OrderService {
 
     /**
      * 배송비. 조건이 없어 상수로 둔다 — 무료배송 임계값 같은 조건이 생기면 그때 정책 클래스로 뽑는다
-     * (호출부가 한 곳이라 뽑는 비용이 거의 없다).
+     * (호출부가 주문 생성과 AI 장보기 결제 안내 두 곳이라 뽑는 비용이 거의 없다).
      */
-    private static final int SHIPPING_FEE = 3_000;
+    public static final int SHIPPING_FEE = 3_000;
 
     private final OrderMapper orderMapper;
 
