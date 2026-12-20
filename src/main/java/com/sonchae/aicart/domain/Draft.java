@@ -24,19 +24,28 @@ public final class Draft {
     private final DraftStatus status;
     private final long version;
     private Set<Long> allergenIds;
+    /** 알레르기 표시가 없지만 사용자가 직접 확인하고 고른 상품 (이 대화의 알레르기를 바꾸면 비운다) */
+    private Set<Long> confirmedProductIds;
     private final List<Menu> menus;
 
-    private Draft(Long id, Long userId, DraftStatus status, long version, Set<Long> allergenIds, List<Menu> menus) {
+    private Draft(Long id, Long userId, DraftStatus status, long version, Set<Long> allergenIds, Set<Long> confirmedProductIds,
+                  List<Menu> menus) {
         this.id = id;
         this.userId = userId;
         this.status = status;
         this.version = version;
         this.allergenIds = Set.copyOf(allergenIds);
+        this.confirmedProductIds = Set.copyOf(confirmedProductIds);
         this.menus = List.copyOf(menus);
     }
 
     public static Draft of(Long id, Long userId, DraftStatus status, long version, Set<Long> allergenIds, List<Menu> menus) {
-        return new Draft(id, userId, status, version, allergenIds, menus);
+        return of(id, userId, status, version, allergenIds, Set.of(), menus);
+    }
+
+    public static Draft of(Long id, Long userId, DraftStatus status, long version, Set<Long> allergenIds, Set<Long> confirmedProductIds,
+                           List<Menu> menus) {
+        return new Draft(id, userId, status, version, allergenIds, confirmedProductIds, menus);
     }
 
     public DraftStatus status() {
@@ -64,12 +73,32 @@ public final class Draft {
         return menus;
     }
 
+    /** 알레르기가 바뀌면 직접 확인한 상품도 비운다 (그때의 알레르기 기준으로 확인한 것이라) */
     public void setAllergenIds(Set<Long> allergenIds) {
+        if (!this.allergenIds.equals(Set.copyOf(allergenIds))) {
+            this.confirmedProductIds = Set.of();
+        }
         this.allergenIds = Set.copyOf(allergenIds);
+    }
+
+    public Set<Long> confirmedProductIds() {
+        return confirmedProductIds;
+    }
+
+    /** 알레르기 표시가 없는 상품을 사용자가 직접 확인했다 */
+    public void confirmProduct(Long productId) {
+        Set<Long> next = new java.util.HashSet<>(confirmedProductIds);
+        next.add(productId);
+        this.confirmedProductIds = Set.copyOf(next);
     }
 
     public Menu menu(Long draftMenuId) {
         return menus.stream().filter(m -> m.id.equals(draftMenuId)).findFirst()
+                .orElseThrow(() -> new GeneralException(AiCartErrorCode._INVALID_DRAFT_CHANGE));
+    }
+
+    public Menu menuOfItem(Long productId) {
+        return menus.stream().filter(m -> m.items.stream().anyMatch(i -> i.productId().equals(productId))).findFirst()
                 .orElseThrow(() -> new GeneralException(AiCartErrorCode._INVALID_DRAFT_CHANGE));
     }
 
@@ -190,6 +219,55 @@ public final class Draft {
                     slot.state = SlotState.AUTO;
                 }
             });
+        }
+
+        /**
+         * 이 칸을 덮는 계산된 상품 (고정 안 한 것) 을 뺀다. 그 칸의 상품을 다른 상품으로 바꿀 때 (고정 전에) 부른다.
+         * 바꾼 상품이 덮지 않는 칸은 비게 되어 다음 칸 채우기가 채운다.
+         */
+        public void dropComputedCovering(Long slotId) {
+            slot(slotId);
+            items.removeIf(i -> !i.pinned() && i.slotIds().contains(slotId));
+        }
+
+        /** 담긴 상품을 뺀다. 남은 상품 중 아무것도 덮지 않게 된 칸은 안 담음, 고정이던 칸이 다른 상품으로 덮여 있으면 자동 */
+        public void removeItem(Long productId) {
+            DraftItem item = items.stream().filter(i -> i.productId().equals(productId)).findFirst()
+                    .orElseThrow(() -> new GeneralException(AiCartErrorCode._INVALID_DRAFT_CHANGE));
+            items.remove(item);
+            for (Long slotId : item.slotIds()) {
+                Slot slot = slot(slotId);
+                boolean stillCovered = items.stream().anyMatch(i -> i.slotIds().contains(slotId));
+                if (!stillCovered) {
+                    slot.state = SlotState.OFF;
+                } else if (slot.state == SlotState.PINNED && items.stream().noneMatch(i -> i.pinned() && i.slotIds().contains(slotId))) {
+                    slot.state = SlotState.AUTO;
+                }
+            }
+        }
+
+        /** 이 칸들 중 어떤 상품도 덮지 않는 자동·직접 칸을 안 담음으로 (바꾸기로 빠진 재료. 다음 칸 채우기가 채우지 않게) */
+        public void offIfUncovered(Collection<Long> slotIds) {
+            for (Long slotId : slotIds) {
+                Slot slot = slot(slotId);
+                boolean covered = items.stream().anyMatch(i -> i.slotIds().contains(slotId));
+                if (!covered && slot.state.toCover()) {
+                    slot.state = SlotState.OFF;
+                }
+            }
+        }
+
+        /** 처음 추천 상태로: 담긴 상품을 모두 빼고 (고정 포함), 칸 상태는 처음 값 (취향·기본 조미료는 안 담음, 나머지는 자동), 완제품 켜기 */
+        public void reset() {
+            items.clear();
+            slots.forEach(s -> s.state = s.optional || s.basic ? SlotState.OFF : SlotState.AUTO);
+            readyMealAllowed = true;
+        }
+
+        /** 완제품으로 바꾸기 전: 담긴 상품을 모두 빼고 (고정 포함) 고정 칸은 자동으로. 안 담음·집에 있음·직접 칸은 그대로 */
+        public void clearForReadyMeal() {
+            items.clear();
+            slots.stream().filter(s -> s.state == SlotState.PINNED).forEach(s -> s.state = SlotState.AUTO);
         }
 
         /** 칸 채우기 결과로 바꾼다. 고정 상품은 그대로 둔다 */

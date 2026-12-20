@@ -10,10 +10,11 @@ import java.util.List;
  * @param menus       만들 요리 (없으면 빈 목록)
  * @param allergens   거를 알레르기 (23종)
  * @param unsupported 23종에 없어 걸러낼 수 없는 이름. 사용자에게 그대로 알린다
+ * @param conditions  요리 재료 조건 문장 ("채소는 안 먹고 김치는 집에 있어"). 없으면 빈 문자열
  */
-public record RequestInterpretation(List<String> menus, List<Allergen> allergens, List<String> unsupported) {
+public record RequestInterpretation(List<String> menus, List<Allergen> allergens, List<String> unsupported, String conditions) {
 
-    public static RequestInterpretation of(List<String> menus, Resolution allergies) {
-        return new RequestInterpretation(List.copyOf(menus), allergies.allergens(), allergies.unsupported());
+    public static RequestInterpretation of(List<String> menus, Resolution allergies, String conditions) {
+        return new RequestInterpretation(List.copyOf(menus), allergies.allergens(), allergies.unsupported(), conditions);
     }
 }

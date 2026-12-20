@@ -37,6 +37,6 @@ public class RequestInterpretationService {
                 RequestInterpretationPrompt.system(template, allergens, keywords), message.strip(),
                 RequestInterpretationPrompt.MAX_TOKENS, RequestInterpretationPrompt.MODEL);
         RequestInterpretationDraft draft = RequestInterpretationPrompt.parse(reply.text());
-        return RequestInterpretation.of(draft.menus(), AllergenDictionary.of(allergens, keywords).resolve(draft.allergyWords()));
+        return RequestInterpretation.of(draft.menus(), AllergenDictionary.of(allergens, keywords).resolve(draft.allergyWords()), draft.conditions());
     }
 }

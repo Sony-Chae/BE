@@ -32,6 +32,18 @@ class SlotCoverTest {
     }
 
     @Test
+    void 상품_수가_같으면_이미_덮인_칸과_덜_겹치는_쪽을_고른다() {
+        // 고정한 양념이 1·2·3 을 덮고 4 (고추장) 만 비었다. 4 를 덮는 1개짜리가 둘: 1~4 소스 (먼저 들어옴), 고추장 단일
+        Option pinnedSauce = Option.of(20L, Set.of(1L, 2L, 3L), 0);
+        Option bigSauce = Option.of(10L, Set.of(1L, 2L, 3L, 4L), 0);
+        Option gochujang = Option.of(104L, Set.of(4L), 0);
+
+        Result result = SlotCover.solve(List.of(1L, 2L, 3L, 4L), List.of(pinnedSauce), List.of(bigSauce, gochujang));
+
+        assertThat(productIds(result)).containsExactly(20L, 104L);
+    }
+
+    @Test
     void 완제품이_있으면_그것_하나로_덮는다() {
         Option readyMeal = Option.of(1L, Set.copyOf(DOENJANG_SLOTS), 0);
 

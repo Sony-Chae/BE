@@ -19,7 +19,8 @@ import java.util.stream.Collectors;
  * 넘겨받는 상품은 이미 걸러진 것이다 (재고·알레르기: 대신할 상품은 {@code SubstituteService}, 단일 재료의 추천 상품은
  * {@code IngredientCandidateService} 가 거른다). 여기서는 칸 조건만 적용한다.
  * <ul>
- *   <li>덮을 칸: AUTO·DIY. HOME·OFF 는 빼고, PINNED 는 고정한 상품이 덮는다</li>
+ *   <li>덮을 칸: AUTO·DIY. HOME·OFF 는 빼고, PINNED 는 고정한 상품이 덮는다. PINNED 칸도 칸 목록에는 넣는다 — 이미 덮인 칸이라
+ *       다시 덮지 않지만, 후보가 고정 칸과 겹치는지 세려면 그 칸이 보여야 한다 ({@link SlotCover} 의 겹친 칸 수)</li>
  *   <li>완제품: "직접 할거야"(readyMealAllowed = false) 면 뺀다</li>
  *   <li>완제품·일부: DIY 칸을 하나라도 품으면 뺀다 (그 칸은 단일 재료로만)</li>
  *   <li>단일: 덮을 칸마다 추천 상품 하나. 같은 상품이 여러 칸의 기본이면 한 후보로 합친다. 없으면 그 칸은 "없음"</li>
@@ -57,7 +58,7 @@ public final class CoverCandidates {
             if (slot.menuIngredientId() != null) {
                 slotOfIngredient.put(slot.menuIngredientId(), slot.id());
             }
-            if (slot.state().toCover()) {
+            if (slot.state().toCover() || slot.state() == SlotState.PINNED) {
                 toCover.add(slot.id());
             }
             if (slot.state() == SlotState.DIY) {

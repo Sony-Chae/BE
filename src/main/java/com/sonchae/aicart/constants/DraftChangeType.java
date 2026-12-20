@@ -10,6 +10,10 @@ public enum DraftChangeType {
     PIN,
     /** 고정 풀기: slotId */
     UNPIN,
+    /** 상품 빼기: productId. 그 상품만 덮던 칸은 안 담음 */
+    REMOVE_ITEM,
+    /** 처음 추천으로 되돌리기: draftMenuId */
+    RESET_MENU,
     /** 이 대화의 알레르기 통째로 바꾸기: allergenIds */
     SET_ALLERGIES
 }

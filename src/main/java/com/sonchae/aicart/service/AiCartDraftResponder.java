@@ -1,5 +1,13 @@
 package com.sonchae.aicart.service;
 
+import com.sonchae.global.payload.exception.GeneralException;
+import com.sonchae.aicart.domain.IngredientCandidates;
+import com.sonchae.aicart.controller.dto.response.DraftMissingSlotResponse;
+import com.sonchae.aicart.constants.CandidateStatus;
+import com.sonchae.aicart.domain.ReadyMealAbsence;
+import com.sonchae.aicart.domain.AllergyFilter;
+import com.sonchae.aicart.constants.SubstituteKind;
+import com.sonchae.aicart.constants.AllergyVerdict;
 import com.sonchae.aicart.constants.DraftItemGrade;
 import com.sonchae.aicart.constants.DraftItemKind;
 import com.sonchae.aicart.constants.FitGrade;
@@ -7,8 +15,10 @@ import com.sonchae.aicart.controller.dto.response.DraftIngredientResponse;
 import com.sonchae.aicart.controller.dto.response.DraftItemResponse;
 import com.sonchae.aicart.controller.dto.response.DraftMenuResponse;
 import com.sonchae.aicart.controller.dto.response.DraftNoticeResponse;
+import com.sonchae.aicart.controller.dto.response.DraftRemovedItemResponse;
 import com.sonchae.aicart.controller.dto.response.DraftResponse;
 import com.sonchae.aicart.domain.DraftNotices;
+import com.sonchae.aicart.domain.DraftRemoval;
 import com.sonchae.aicart.domain.DraftNotices.ItemBasis;
 import com.sonchae.aicart.domain.DraftView;
 import com.sonchae.aicart.domain.MenuFitJudgement;
@@ -42,15 +52,26 @@ public class AiCartDraftResponder {
     private final AiCartResultStore resultStore;
     private final FitJudgementService fitJudgementService;
     private final ProductMapper productMapper;
+    private final AiCartAllergyService allergyService;
+    private final IngredientCandidateService candidateService;
 
     public DraftResponse respond(DraftView view, List<Long> removedPinnedProductIds) {
+        return respond(view, removedPinnedProductIds, List.of(), List.of());
+    }
+
+    /** 변경 응답: 빠진 상품과 이유, 새로 담긴 상품을 함께 */
+    public DraftResponse respond(DraftView view, List<Long> removedPinnedProductIds, List<DraftRemoval> removals,
+                                 List<Long> addedProductIds) {
         Set<Long> productIds = new LinkedHashSet<>(removedPinnedProductIds);
+        removals.forEach(r -> productIds.add(r.productId()));
         view.menus().forEach(m -> m.items().forEach(i -> productIds.add(i.productId())));
         Map<Long, IngredientCandidateRow> products = productIds.isEmpty() ? Map.of()
                 : productMapper.findCandidatesByIds(List.copyOf(productIds)).stream()
                         .collect(Collectors.toMap(IngredientCandidateRow::getId, Function.identity(), (a, b) -> a));
 
         Map<Long, Map<Long, ItemBasis>> basis = new HashMap<>();
+        Map<Long, CandidateStatus> missingStatus = new HashMap<>();
+        AllergyFilter filter = allergyService.filterOf(view.allergenIds());
         List<DraftMenuResponse> menus = new ArrayList<>();
         for (DraftView.MenuView menu : view.menus()) {
             String menuKey = MenuIngredientService.menuKey(menu.menuName());
@@ -64,15 +85,89 @@ public class AiCartDraftResponder {
                             .toList(),
                     menu.items().stream().map(i -> DraftItemResponse.of(i, products.get(i.productId()), menuBasis.get(i.productId())))
                             .toList(),
-                    menu.uncoveredSlotIds()));
+                    menu.uncoveredSlotIds(), missingSlots(menu, filter, missingStatus)));
         }
         List<String> removedNames = removedPinnedProductIds.stream()
                 .map(id -> products.containsKey(id) ? products.get(id).getName() : "고정한 상품")
                 .toList();
-        List<DraftNoticeResponse> notices = DraftNotices.build(view, basis, removedNames).stream()
+        List<DraftNoticeResponse> notices = DraftNotices.build(view, basis, removedNames, readyMealAbsences(view), missingStatus).stream()
                 .map(DraftNoticeResponse::from).toList();
+        List<DraftRemovedItemResponse> removedItems = removals.stream()
+                .map(r -> DraftRemovedItemResponse.of(r.draftMenuId(), r.productId(),
+                        products.containsKey(r.productId()) ? products.get(r.productId()).getName() : null, r.reason()))
+                .toList();
         return DraftResponse.of(view.draftId(), view.status(), view.version(), view.allergenIds(), menus, notices,
-                removedPinnedProductIds);
+                removedPinnedProductIds, removedItems, addedProductIds);
+    }
+
+    /**
+     * 담지 못한 칸마다 이유 (저장된 판정만, LLM 없음). 재료 목록 버전이 바뀌어 칸의 재료를 모르면 이유를 모르는 것으로 (AVAILABLE).
+     * 계산한 상태는 안내 문구에도 쓰도록 missingStatus 에 모은다
+     */
+    private List<DraftMissingSlotResponse> missingSlots(DraftView.MenuView menu, AllergyFilter filter, Map<Long, CandidateStatus> missingStatus) {
+        Map<Long, Long> ingredientOfSlot = new HashMap<>();
+        menu.slots().forEach(s -> {
+            if (s.menuIngredientId() != null) {
+                ingredientOfSlot.put(s.slotId(), s.menuIngredientId());
+            }
+        });
+        List<DraftMissingSlotResponse> result = new ArrayList<>();
+        for (Long slotId : menu.uncoveredSlotIds()) {
+            IngredientCandidates status = null;
+            Long menuIngredientId = ingredientOfSlot.get(slotId);
+            if (menuIngredientId != null) {
+                try {
+                    status = candidateService.coverStatus(menuIngredientId, filter);
+                } catch (GeneralException e) { // 재료 목록 버전이 바뀌어 그 재료가 없다
+                    status = null;
+                }
+            }
+            CandidateStatus candidateStatus = status == null ? CandidateStatus.AVAILABLE : status.status();
+            missingStatus.put(slotId, candidateStatus);
+            result.add(DraftMissingSlotResponse.of(slotId, candidateStatus, status == null ? 0 : status.unconfirmedCount()));
+        }
+        return result;
+    }
+
+    /**
+     * 완제품이 안 담긴 메뉴마다 그 이유: 직접 요리로 바꿨거나, 저장된 완제품 판정은 있는데 지금 알레르기·재고로 쓸 수 있는 게
+     * 하나도 없을 때 (칸 채우기와 같은 거르기). 쓸 수 있는 완제품이 있는데 안 담긴 경우 (고른 상품이 있어서 등) 는 말하지 않는다
+     */
+    private Map<Long, ReadyMealAbsence> readyMealAbsences(DraftView view) {
+        Map<Long, ReadyMealAbsence> out = new HashMap<>();
+        AllergyFilter filter = null;
+        for (DraftView.MenuView menu : view.menus()) {
+            if (menu.slots().isEmpty() || menu.items().stream().anyMatch(i -> i.kind() == DraftItemKind.READY_MEAL)) {
+                continue;
+            }
+            if (!menu.readyMealAllowed()) {
+                out.put(menu.draftMenuId(), ReadyMealAbsence.cookMyselfChosen());
+                continue;
+            }
+            List<Long> readyMeals = resultStore.findSubstitutes(MenuIngredientService.menuKey(menu.menuName()), SubstitutePrompt.VERSION)
+                    .entrySet().stream().filter(e -> e.getValue().kind() == SubstituteKind.READY_MEAL).map(Map.Entry::getKey).toList();
+            if (readyMeals.isEmpty()) {
+                continue;
+            }
+            if (filter == null) {
+                filter = allergyService.filterOf(view.allergenIds());
+            }
+            boolean allergy = false;
+            boolean unconfirmed = false;
+            boolean outOfStock = false;
+            boolean usable = false;
+            for (IngredientCandidateRow p : productMapper.findCandidatesByIds(readyMeals)) {
+                AllergyVerdict verdict = filter.judge(p.getId(), p.getAllergy(), p.getRawMaterials());
+                allergy |= verdict == AllergyVerdict.PRESENT;
+                unconfirmed |= verdict == AllergyVerdict.UNCONFIRMED;
+                outOfStock |= verdict == AllergyVerdict.ABSENT && !p.isInStock();
+                usable |= verdict == AllergyVerdict.ABSENT && p.isInStock();
+            }
+            if (!usable && (allergy || unconfirmed || outOfStock)) {
+                out.put(menu.draftMenuId(), ReadyMealAbsence.unavailable(allergy, unconfirmed, outOfStock));
+            }
+        }
+        return out;
     }
 
     /** 재료 하나짜리 상품은 그 칸의 재료 적합도, 대신할 상품은 메뉴 적합 확인 + 대체 판정에서 */

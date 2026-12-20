@@ -2,6 +2,9 @@ package com.sonchae.aicart.mapper;
 
 import com.sonchae.aicart.constants.DraftStatus;
 import com.sonchae.aicart.constants.SlotState;
+import com.sonchae.aicart.mapper.dto.DraftHistoryAmountRow;
+import com.sonchae.aicart.mapper.dto.DraftHistoryMenuRow;
+import com.sonchae.aicart.mapper.dto.DraftHistoryRow;
 import com.sonchae.aicart.mapper.dto.DraftItemRow;
 import com.sonchae.aicart.mapper.dto.DraftItemSlotRow;
 import com.sonchae.aicart.mapper.dto.DraftMenuRow;
@@ -19,6 +22,16 @@ import org.apache.ibatis.annotations.Param;
 public interface AiCartDraftMapper {
 
     int insertDraft(DraftRow row);
+
+    /** 초안을 만든 요청 문장 (내역 화면 제목) */
+    int updateRequestMessage(@Param("draftId") Long draftId, @Param("requestMessage") String requestMessage);
+
+    /** 내역: 내 초안 최신순 (준비 중·작성 중·담음). cursorId 보다 작은 id 만 */
+    List<DraftHistoryRow> findHistory(@Param("userId") Long userId, @Param("cursorId") Long cursorId, @Param("limit") int limit);
+
+    List<DraftHistoryMenuRow> findHistoryMenus(@Param("draftIds") Collection<Long> draftIds);
+
+    List<DraftHistoryAmountRow> findHistoryAmounts(@Param("draftIds") Collection<Long> draftIds);
 
     int insertMenu(DraftMenuRow row);
 
@@ -54,6 +67,13 @@ public interface AiCartDraftMapper {
     int increaseVersion(@Param("draftId") Long draftId, @Param("version") long version);
 
     int deleteAllergens(@Param("draftId") Long draftId);
+
+    /** 알레르기 표시가 없지만 사용자가 직접 확인한 상품 */
+    List<Long> findConfirmedProductIds(@Param("draftId") Long draftId);
+
+    int deleteConfirmedProducts(@Param("draftId") Long draftId);
+
+    int insertConfirmedProducts(@Param("draftId") Long draftId, @Param("productIds") Collection<Long> productIds);
 
     int updateReadyMealAllowed(@Param("draftMenuId") Long draftMenuId, @Param("allowed") boolean allowed);
 

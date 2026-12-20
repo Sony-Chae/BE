@@ -2,6 +2,7 @@ package com.sonchae.aicart.service;
 
 import com.sonchae.aicart.constants.AllergySource;
 import com.sonchae.aicart.domain.AllergyFilter;
+import com.sonchae.aicart.domain.Draft;
 import com.sonchae.aicart.domain.AppliedAllergies;
 import com.sonchae.allergen.domain.AllergenDictionary;
 import com.sonchae.allergen.domain.AllergenDictionary.Resolution;
@@ -37,5 +38,10 @@ public class AiCartAllergyService {
     /** 초안이 들고 있는 "이 대화의 알레르기" (알레르기 id) 로 거르기 */
     public AllergyFilter filterOf(Set<Long> allergenIds) {
         return AllergyFilter.of(allergenIds, AllergenMatcher.from(allergenMapper.findAllKeywords()));
+    }
+
+    /** 초안용: 이 대화의 알레르기 + 사용자가 표시 없음을 직접 확인한 상품 */
+    public AllergyFilter filterOf(Draft draft) {
+        return filterOf(draft.allergenIds()).withConfirmed(draft.confirmedProductIds());
     }
 }

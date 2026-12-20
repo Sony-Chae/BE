@@ -4,6 +4,7 @@ import com.sonchae.aicart.constants.AllergyVerdict;
 import com.sonchae.allergen.domain.AllergenDictionary.Resolution;
 import com.sonchae.allergen.domain.AllergenMatcher;
 import com.sonchae.allergen.domain.ProductAllergen;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -25,10 +26,22 @@ public final class AllergyFilter {
 
     private final Set<Long> allergenIds;
     private final AllergenMatcher matcher;
+    /** 표시가 없지만 사용자가 직접 확인한 상품 (초안의 [재료 직접 고르기]). UNCONFIRMED 대신 ABSENT */
+    private final Set<Long> confirmedProductIds;
 
     private AllergyFilter(Set<Long> allergenIds, AllergenMatcher matcher) {
+        this(allergenIds, matcher, Set.of());
+    }
+
+    private AllergyFilter(Set<Long> allergenIds, AllergenMatcher matcher, Set<Long> confirmedProductIds) {
         this.allergenIds = allergenIds;
         this.matcher = matcher;
+        this.confirmedProductIds = confirmedProductIds;
+    }
+
+    /** 사용자가 직접 확인한 상품을 더한 거르기 (초안용) */
+    public AllergyFilter withConfirmed(Set<Long> productIds) {
+        return productIds.isEmpty() ? this : new AllergyFilter(allergenIds, matcher, Set.copyOf(productIds));
     }
 
     public static AllergyFilter of(Resolution resolution, AllergenMatcher matcher) {
@@ -48,16 +61,23 @@ public final class AllergyFilter {
         if (!isActive()) {
             return AllergyVerdict.ABSENT;
         }
-        boolean present = matcher.match(productId, allergyLabel, rawMaterials).stream()
-                .map(ProductAllergen::getAllergenId)
-                .anyMatch(allergenIds::contains);
-        if (present) {
+        if (!matches(productId, allergyLabel, rawMaterials).isEmpty()) {
             return AllergyVerdict.PRESENT;
         }
-        if (hasLabel(allergyLabel)) {
+        if (hasLabel(allergyLabel) || confirmedProductIds.contains(productId)) {
             return AllergyVerdict.ABSENT;
         }
         return AllergyVerdict.UNCONFIRMED;
+    }
+
+    /** 걸린 사용자 알레르기와 근거 (표시·원재료 낱말). 거를 알레르기가 없으면 빈 목록 */
+    public List<ProductAllergen> matches(Long productId, String allergyLabel, String rawMaterials) {
+        if (!isActive()) {
+            return List.of();
+        }
+        return matcher.match(productId, allergyLabel, rawMaterials).stream()
+                .filter(m -> allergenIds.contains(m.getAllergenId()))
+                .toList();
     }
 
     /** "알 수 없음" 은 표시가 없는 것과 같다. "해당없음" 은 제조사가 없다고 적은 것이라 표시로 본다 */

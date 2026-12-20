@@ -15,12 +15,17 @@ public record DraftResponse(
         @Schema(description = "메뉴마다 재료와 담긴 상품") List<DraftMenuResponse> menus,
         @Schema(description = "안내 문구") List<DraftNoticeResponse> notices,
         @Schema(description = "이번 변경에서 알레르기·품절로 뺀 고정 상품 (변경 응답에서만, 아니면 빈 목록)", example = "[]")
-        List<Long> removedPinnedProductIds
+        List<Long> removedPinnedProductIds,
+        @Schema(description = "이번 변경에서 빠진 상품과 이유 (변경 응답에서만, 아니면 빈 목록)")
+        List<DraftRemovedItemResponse> removedItems,
+        @Schema(description = "이번 변경에서 새로 담긴 상품 id (변경 응답에서만, 아니면 빈 목록)", example = "[5120]")
+        List<Long> addedProductIds
 ) {
     public static DraftResponse of(Long draftId, DraftStatus status, long version, Set<Long> allergenIds,
                                    List<DraftMenuResponse> menus, List<DraftNoticeResponse> notices,
-                                   List<Long> removedPinnedProductIds) {
+                                   List<Long> removedPinnedProductIds, List<DraftRemovedItemResponse> removedItems,
+                                   List<Long> addedProductIds) {
         return new DraftResponse(draftId, status, version, Set.copyOf(allergenIds), List.copyOf(menus), List.copyOf(notices),
-                List.copyOf(removedPinnedProductIds));
+                List.copyOf(removedPinnedProductIds), List.copyOf(removedItems), List.copyOf(addedProductIds));
     }
 }

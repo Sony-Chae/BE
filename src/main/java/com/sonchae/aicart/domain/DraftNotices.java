@@ -1,5 +1,7 @@
 package com.sonchae.aicart.domain;
 
+import java.util.LinkedHashMap;
+import com.sonchae.aicart.constants.CandidateStatus;
 import com.sonchae.aicart.constants.DraftItemGrade;
 import com.sonchae.aicart.constants.DraftItemKind;
 import com.sonchae.aicart.constants.DraftNoticeType;
@@ -41,6 +43,18 @@ public final class DraftNotices {
      * @param removedNames 이번 변경에서 알레르기·품절로 뺀 고정 상품 이름
      */
     public static List<DraftNotice> build(DraftView view, Map<Long, Map<Long, ItemBasis>> basis, List<String> removedNames) {
+        return build(view, basis, removedNames, Map.of());
+    }
+
+    /** @param readyMealAbsences 메뉴 id → 완제품이 없는 이유 (완제품이 담긴 메뉴·완제품 후보가 없는 메뉴는 없음) */
+    public static List<DraftNotice> build(DraftView view, Map<Long, Map<Long, ItemBasis>> basis, List<String> removedNames,
+                                          Map<Long, ReadyMealAbsence> readyMealAbsences) {
+        return build(view, basis, removedNames, readyMealAbsences, Map.of());
+    }
+
+    /** @param missingStatus 담지 못한 칸 id → 이유. 없는 칸은 "맞는 상품을 찾지 못했어요" */
+    public static List<DraftNotice> build(DraftView view, Map<Long, Map<Long, ItemBasis>> basis, List<String> removedNames,
+                                          Map<Long, ReadyMealAbsence> readyMealAbsences, Map<Long, CandidateStatus> missingStatus) {
         List<DraftNotice> notices = new ArrayList<>();
         removedNames.forEach(name -> notices.add(DraftNotice.of(DraftNoticeType.REMOVED_PINNED, null, List.of(), null,
                 Josa.eunNeun(name) + " 알레르기나 품절로 장바구니에서 뺐어요.")));
@@ -48,20 +62,31 @@ public final class DraftNotices {
             return notices;
         }
         for (DraftView.MenuView menu : view.menus()) {
-            notices.addAll(ofMenu(menu, basis.getOrDefault(menu.draftMenuId(), Map.of())));
+            notices.addAll(ofMenu(menu, basis.getOrDefault(menu.draftMenuId(), Map.of()), readyMealAbsences.get(menu.draftMenuId()),
+                    missingStatus));
         }
         return notices;
     }
 
-    private static List<DraftNotice> ofMenu(DraftView.MenuView menu, Map<Long, ItemBasis> basis) {
+    /** 담지 못한 칸의 이유 → 안내 끝말 (같은 이유끼리 한 문장) */
+    private static final Map<CandidateStatus, String> MISSING_TEXT = Map.of(
+            CandidateStatus.ALL_EXCLUDED_BY_ALLERGY, " 알레르기 성분이 든 상품뿐이라 담지 않았어요.",
+            CandidateStatus.NEEDS_CONFIRMATION, " 알레르기 표시가 없는 상품뿐이라 담지 않았어요.",
+            CandidateStatus.OUT_OF_STOCK, " 모두 품절이라 담지 않았어요.");
+
+    private static List<DraftNotice> ofMenu(DraftView.MenuView menu, Map<Long, ItemBasis> basis, ReadyMealAbsence readyMealAbsence,
+                                            Map<Long, CandidateStatus> missingStatus) {
         List<DraftNotice> notices = new ArrayList<>();
         Map<Long, DraftView.SlotView> slots = menu.slots().stream()
                 .collect(Collectors.toMap(DraftView.SlotView::slotId, s -> s));
 
-        if (!menu.uncoveredSlotIds().isEmpty()) {
-            notices.add(DraftNotice.of(DraftNoticeType.MISSING_INGREDIENT, menu.draftMenuId(), menu.uncoveredSlotIds(), null,
-                    Josa.eunNeun(names(menu.uncoveredSlotIds(), slots)) + " 맞는 상품을 찾지 못했어요."));
+        Map<String, List<Long>> byText = new LinkedHashMap<>();
+        for (Long slotId : menu.uncoveredSlotIds()) {
+            String text = MISSING_TEXT.getOrDefault(missingStatus.get(slotId), " 맞는 상품을 찾지 못했어요.");
+            byText.computeIfAbsent(text, k -> new ArrayList<>()).add(slotId);
         }
+        byText.forEach((text, slotIds) -> notices.add(DraftNotice.of(DraftNoticeType.MISSING_INGREDIENT, menu.draftMenuId(), slotIds, null,
+                Josa.eunNeun(names(slotIds, slots)) + text)));
         for (DraftView.ItemView item : menu.items()) {
             ItemBasis b = basis.get(item.productId());
             if (item.pinned() || item.kind() == DraftItemKind.SINGLE || b == null || b.grade() != DraftItemGrade.AMBIGUOUS) {
@@ -73,10 +98,17 @@ public final class DraftNotices {
         }
         for (DraftView.ItemView item : menu.items()) {
             if (!item.pinned() && item.kind() == DraftItemKind.READY_MEAL) {
-                notices.add(DraftNotice.of(DraftNoticeType.READY_MEAL, menu.draftMenuId(), item.slotIds(), item.productId(),
-                        Josa.eunNeun(menu.menuName()) + " 완제품 " + item.name()
-                                + " 하나로 담았어요. 직접 만들고 싶으면 직접 요리로 바꿀 수 있어요."));
+                // 완제품만 담겼을 때만 "하나로" (다른 상품과 같이 담기면 대신한 재료를 말한다)
+                boolean alone = menu.items().size() == 1;
+                String text = alone
+                        ? Josa.eunNeun(menu.menuName()) + " 완제품 " + item.name() + " 하나로 담았어요. 직접 만들고 싶으면 말씀해 주세요."
+                        : Josa.eunNeun(names(item.slotIds(), slots)) + " 완제품 " + Josa.euroRo(item.name()) + " 대신했어요.";
+                notices.add(DraftNotice.of(DraftNoticeType.READY_MEAL, menu.draftMenuId(), item.slotIds(), item.productId(), text));
             }
+        }
+        if (readyMealAbsence != null) {
+            notices.add(DraftNotice.of(DraftNoticeType.READY_MEAL_ABSENT, menu.draftMenuId(), List.of(), null,
+                    readyMealAbsenceText(menu.menuName(), readyMealAbsence)));
         }
         for (DraftView.ItemView item : menu.items()) {
             if (!item.pinned() && item.kind() == DraftItemKind.PARTIAL) {
@@ -106,6 +138,19 @@ public final class DraftNotices {
             notices.add(DraftNotice.of(DraftNoticeType.PREFERENCE_OFF, menu.draftMenuId(), preferenceOff, null,
                     Josa.eunNeun(names(preferenceOff, slots)) + " 취향 재료라 담지 않았어요. 넣고 싶은 걸 골라 주세요."));
         }
+        List<Long> atHome = menu.slots().stream().filter(s -> s.state() == SlotState.HOME).map(DraftView.SlotView::slotId).toList();
+        if (!atHome.isEmpty()) {
+            notices.add(DraftNotice.of(DraftNoticeType.AT_HOME, menu.draftMenuId(), atHome, null,
+                    Josa.eunNeun(names(atHome, slots)) + " 집에 있다고 하셔서 담지 않았어요."));
+        }
+        List<Long> excluded = menu.slots().stream()
+                .filter(s -> !s.optional() && !s.basic() && s.state() == SlotState.OFF && !containedInItems.contains(s.slotId()))
+                .map(DraftView.SlotView::slotId)
+                .toList();
+        if (!excluded.isEmpty()) {
+            notices.add(DraftNotice.of(DraftNoticeType.EXCLUDED, menu.draftMenuId(), excluded, null,
+                    Josa.eunNeun(names(excluded, slots)) + " 빼기로 해서 담지 않았어요."));
+        }
         List<Long> basicOff = menu.slots().stream()
                 .filter(s -> s.basic() && s.state() == SlotState.OFF)
                 .map(DraftView.SlotView::slotId)
@@ -115,6 +160,28 @@ public final class DraftNotices {
                     Josa.eunNeun(names(basicOff, slots)) + " 담지 않았어요. 집에 없으면 추가해 주세요."));
         }
         return notices;
+    }
+
+    /** "부대찌개 완제품은 알레르기 성분이 들어 있거나 알레르기 표시가 없어 담지 못했어요. 그래서 재료로 담았어요." */
+    static String readyMealAbsenceText(String menuName, ReadyMealAbsence absence) {
+        if (absence.cookMyself()) {
+            return "직접 요리하신다고 해서 완제품 없이 재료로 담았어요. 완제품을 원하면 말씀해 주세요.";
+        }
+        List<String[]> reasons = new ArrayList<>();   // {이어 쓰는 말, 끝맺는 말}
+        if (absence.allergy()) {
+            reasons.add(new String[]{"알레르기 성분이 들어 있거나", "알레르기 성분이 들어 있어"});
+        }
+        if (absence.unconfirmed()) {
+            reasons.add(new String[]{"알레르기 표시가 없거나", "알레르기 표시가 없어"});
+        }
+        if (absence.outOfStock()) {
+            reasons.add(new String[]{"품절이거나", "품절이라"});
+        }
+        StringBuilder why = new StringBuilder();
+        for (int i = 0; i < reasons.size(); i++) {
+            why.append(i == reasons.size() - 1 ? reasons.get(i)[1] : reasons.get(i)[0] + " ");
+        }
+        return menuName + " 완제품은 " + why + " 담지 못했어요. 그래서 재료로 담았어요.";
     }
 
     /** 다른 상품이 덮는 칸 */

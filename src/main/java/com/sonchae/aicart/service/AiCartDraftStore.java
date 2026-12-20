@@ -58,6 +58,12 @@ public class AiCartDraftStore {
         return draft.getId();
     }
 
+    /** 초안을 만든 요청 문장 (내역 화면 제목. 요청이 300자까지라 칸에 다 들어간다) */
+    @Transactional
+    public void saveRequestMessage(Long draftId, String message) {
+        mapper.updateRequestMessage(draftId, message.strip());
+    }
+
     /** 메뉴마다 재료 칸을 복사해 넣는다 (① 결과). 취향 재료·기본 조미료는 안 담음(OFF), 나머지는 AUTO */
     @Transactional
     public void insertSlots(Map<Long, List<MenuIngredient>> ingredientsOfMenu) {
@@ -102,7 +108,7 @@ public class AiCartDraftStore {
                         slotsOfMenu.getOrDefault(m.getId(), List.of()), itemsOfMenu.getOrDefault(m.getId(), List.of())))
                 .toList();
         return Draft.of(draft.getId(), draft.getUserId(), draft.getStatus(), draft.getVersion(),
-                new HashSet<>(mapper.findAllergenIds(draftId)), menus);
+                new HashSet<>(mapper.findAllergenIds(draftId)), new HashSet<>(mapper.findConfirmedProductIds(draftId)), menus);
     }
 
     /** 조건과 담긴 상품을 통째로 쓴다. 읽은 뒤 다른 요청이 먼저 저장했으면 409 이고 아무것도 쓰지 않는다 */
@@ -114,6 +120,10 @@ public class AiCartDraftStore {
         mapper.deleteAllergens(draft.id());
         if (!draft.allergenIds().isEmpty()) {
             mapper.insertAllergens(draft.id(), draft.allergenIds());
+        }
+        mapper.deleteConfirmedProducts(draft.id());
+        if (!draft.confirmedProductIds().isEmpty()) {
+            mapper.insertConfirmedProducts(draft.id(), draft.confirmedProductIds());
         }
         mapper.deleteItems(draft.id());
         List<DraftItemSlotRow> itemSlots = new ArrayList<>();

@@ -24,12 +24,18 @@ public record MenuIngredientCandidateRequest(
         @Schema(description = "한 번에 가져올 후보 수 (1~50)", example = "5", defaultValue = "5")
         @Min(value = 1, message = "size 는 1 이상이어야 합니다.")
         @Max(value = 50, message = "size 는 50 이하여야 합니다.")
-        Integer size
+        Integer size,
+
+        @Schema(description = "true 면 알레르기 표시가 없어 '확인 필요' 로 뺀 상품만 돌려준다 (장바구니의 [재료 직접 고르기]). "
+                + "화면은 경고와 함께 보여 주고, 고르면 PIN 에 confirmUnlabeled=true 를 보낸다. LLM 판정은 새로 하지 않는다",
+                example = "false", defaultValue = "false")
+        Boolean unlabeledOnly
 ) {
     public MenuIngredientCandidateRequest {
         if (excludeProductIds == null) excludeProductIds = List.of();
         if (cursor != null && cursor.isBlank()) cursor = null;
         if (size == null) size = 5;
+        if (unlabeledOnly == null) unlabeledOnly = false;
     }
 
     /** allergies 를 보내지 않았으면 회원이 저장한 알레르기를 쓴다 */

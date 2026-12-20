@@ -16,12 +16,23 @@ public sealed interface DraftChange {
     record SetReadyMealAllowed(Long draftMenuId, boolean allowed) implements DraftChange {
     }
 
-    /** 이 칸을 이 상품으로 고정. 일부 상품이면 그 상품이 덮는 칸이 모두 고정된다 */
-    record Pin(Long slotId, Long productId) implements DraftChange {
+    /**
+     * 이 칸을 이 상품으로 고정. 일부 상품이면 그 상품이 덮는 칸이 모두 고정된다.
+     * confirmUnlabeled: 알레르기 표시가 없는 상품을 사용자가 직접 확인하고 고름 ([재료 직접 고르기])
+     */
+    record Pin(Long slotId, Long productId, boolean confirmUnlabeled) implements DraftChange {
     }
 
     /** 이 칸을 덮는 고정 상품을 풀고 그 칸들을 AUTO 로 */
     record Unpin(Long slotId) implements DraftChange {
+    }
+
+    /** 담긴 상품을 뺀다. 그 상품만 덮던 칸은 안 담음이 된다 (다른 상품으로 다시 채우지 않는다) */
+    record RemoveItem(Long productId) implements DraftChange {
+    }
+
+    /** 이 메뉴를 처음 추천으로 되돌린다: 고정을 모두 풀고, 칸 상태를 처음 값으로, 완제품 켜기. 알레르기는 그대로 */
+    record ResetMenu(Long draftMenuId) implements DraftChange {
     }
 
     /** 이 대화의 알레르기를 통째로 바꾼다 */
@@ -37,11 +48,23 @@ public sealed interface DraftChange {
     }
 
     static DraftChange pin(Long slotId, Long productId) {
-        return new Pin(slotId, productId);
+        return new Pin(slotId, productId, false);
+    }
+
+    static DraftChange pinConfirmed(Long slotId, Long productId) {
+        return new Pin(slotId, productId, true);
     }
 
     static DraftChange unpin(Long slotId) {
         return new Unpin(slotId);
+    }
+
+    static DraftChange removeItem(Long productId) {
+        return new RemoveItem(productId);
+    }
+
+    static DraftChange resetMenu(Long draftMenuId) {
+        return new ResetMenu(draftMenuId);
     }
 
     static DraftChange setAllergies(Set<Long> allergenIds) {

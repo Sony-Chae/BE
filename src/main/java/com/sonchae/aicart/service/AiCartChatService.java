@@ -1,0 +1,61 @@
+package com.sonchae.aicart.service;
+
+import com.sonchae.aicart.constants.DraftStatus;
+import com.sonchae.aicart.controller.dto.request.ChatMessageRequest;
+import com.sonchae.aicart.controller.dto.request.DraftChangeRequest;
+import com.sonchae.aicart.constants.ChatActionType;
+import com.sonchae.aicart.controller.dto.response.ChatActionResultResponse;
+import com.sonchae.aicart.controller.dto.response.ChatPaymentResponse;
+import com.sonchae.aicart.controller.dto.response.ChatReplyResponse;
+import com.sonchae.aicart.controller.dto.response.DraftResponse;
+import com.sonchae.aicart.domain.ChatAction;
+import com.sonchae.aicart.domain.ChatPlan;
+import com.sonchae.aicart.domain.DraftView;
+import com.sonchae.global.payload.code.error.AiCartErrorCode;
+import com.sonchae.global.payload.exception.GeneralException;
+import com.sonchae.order.service.OrderService;
+import com.sonchae.wallet.mapper.WalletMapper;
+import com.sonchae.wallet.mapper.dto.WalletRow;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+/**
+ * 대화 한 마디: LLM 이 서버가 할 수 있는 동작을 고르고 (1번), {@link ChatPlan} 이 지금 장바구니와 맞춰 변경으로 바꾼다.
+ * 바로 적용하면 화면 버튼과 같은 입구 ({@link AiCartDraftService#updateDraft}) 로 바꾸고, 물어봐야 하면 바꾸지 않고
+ * 확인 후 적용할 변경을 돌려준다 (확인하면 화면이 PATCH). 대화 내용은 저장하지 않는다.
+ */
+@Service
+@RequiredArgsConstructor
+public class AiCartChatService {
+
+    private final ChatActionService actionService;
+    private final AiCartDraftService draftService;
+    private final WalletMapper walletMapper;
+
+    /** LLM 호출이 있어 트랜잭션을 걸지 않는다 (바꾸기는 updateDraft 의 트랜잭션) */
+    public ChatReplyResponse reply(Long userId, Long draftId, ChatMessageRequest request) {
+        DraftView view = draftService.get(userId, draftId);
+        if (view.status() != DraftStatus.DRAFTING) {
+            throw new GeneralException(AiCartErrorCode._DRAFT_NOT_READY);
+        }
+        List<ChatAction> actions = actionService.choose(view, request.message());
+        ChatPlan plan = ChatPlan.of(view, actions, request.message(), actionService.resolveAllergies(actions));
+        List<ChatActionResultResponse> results = plan.results().stream().map(ChatActionResultResponse::from).toList();
+        boolean pay = results.stream().anyMatch(r -> r.type() == ChatActionType.PAY);
+        if (plan.confirm()) {
+            return ChatReplyResponse.of(results, null, plan.changes().stream().map(DraftChangeRequest::from).toList(), plan.pinnedCount(),
+                    pay ? payment(userId, draftService.getDraft(userId, draftId)) : null);
+        }
+        DraftResponse draft = plan.changed() ? draftService.updateDraft(userId, draftId, request.version(), plan.changes()) : null;
+        return ChatReplyResponse.of(results, draft, List.of(), 0,
+                pay ? payment(userId, draft != null ? draft : draftService.getDraft(userId, draftId)) : null);
+    }
+
+    /** 결제 안내: 지갑 잔액과 이 초안을 담아 결제할 때 필요한 금액 (쿠폰 전. 실제 금액은 주문서) */
+    private ChatPaymentResponse payment(Long userId, DraftResponse draft) {
+        int balance = walletMapper.findByUserId(userId).map(WalletRow::balance).orElse(0);
+        int itemsAmount = draft.menus().stream().flatMap(m -> m.items().stream()).mapToInt(i -> i.salePrice() * i.quantity()).sum();
+        return ChatPaymentResponse.of(balance, itemsAmount, OrderService.SHIPPING_FEE);
+    }
+}

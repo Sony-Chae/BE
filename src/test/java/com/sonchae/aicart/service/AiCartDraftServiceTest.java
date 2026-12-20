@@ -1,6 +1,15 @@
 package com.sonchae.aicart.service;
 
+import com.sonchae.global.common.CursorResponse;
+import com.sonchae.allergen.constants.AllergenSource;
+import com.sonchae.aicart.constants.AllergyVerdict;
+import com.sonchae.aicart.controller.dto.request.DraftHistoryRequest;
+import com.sonchae.aicart.controller.dto.response.DraftHistoryResponse;
+import com.sonchae.aicart.controller.dto.response.CartAllergyMatchResponse;
+import com.sonchae.aicart.controller.dto.response.CartAllergyItemResponse;
+import com.sonchae.aicart.controller.dto.response.CartAllergyCheckResponse;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
@@ -13,6 +22,7 @@ import static org.mockito.Mockito.when;
 import com.sonchae.aicart.constants.DraftChangeType;
 import com.sonchae.aicart.constants.DraftItemGrade;
 import com.sonchae.aicart.constants.DraftItemKind;
+import com.sonchae.aicart.constants.DraftRemovalReason;
 import com.sonchae.aicart.constants.DraftNoticeType;
 import com.sonchae.aicart.constants.DraftStatus;
 import com.sonchae.aicart.constants.IngredientType;
@@ -29,6 +39,7 @@ import com.sonchae.aicart.constants.SlotState;
 import com.sonchae.aicart.constants.SubstituteKind;
 import com.sonchae.aicart.domain.MenuFitJudgement;
 import com.sonchae.aicart.domain.DraftChange;
+import com.sonchae.aicart.domain.DraftRemoval;
 import com.sonchae.aicart.domain.DraftResult;
 import com.sonchae.aicart.domain.DraftView;
 import com.sonchae.aicart.domain.DraftView.ItemView;
@@ -36,6 +47,15 @@ import com.sonchae.aicart.domain.DraftView.MenuView;
 import com.sonchae.aicart.domain.DraftView.SlotView;
 import com.sonchae.aicart.domain.MenuIngredient;
 import com.sonchae.aicart.domain.Substitute;
+import com.sonchae.aicart.constants.ChatActionStatus;
+import com.sonchae.aicart.constants.ChatActionType;
+import com.sonchae.aicart.controller.dto.request.ChatMessageRequest;
+import com.sonchae.aicart.controller.dto.response.ChatPaymentResponse;
+import com.sonchae.aicart.controller.dto.response.ChatReplyResponse;
+import com.sonchae.aicart.controller.dto.request.DraftCreateRequest;
+import com.sonchae.aicart.controller.dto.response.ChatActionResultResponse;
+import com.sonchae.aicart.llm.LlmReply;
+import static org.mockito.ArgumentMatchers.eq;
 import com.sonchae.aicart.llm.AiCartLlmClient;
 import com.sonchae.aicart.llm.FitJudgementPrompt;
 import com.sonchae.aicart.llm.MenuFitPrompt;
@@ -43,10 +63,8 @@ import com.sonchae.aicart.llm.MenuIngredientDraft;
 import com.sonchae.aicart.llm.MenuIngredientPrompt;
 import com.sonchae.aicart.llm.SubstitutePrompt;
 import com.sonchae.global.payload.exception.GeneralException;
-import com.sonchae.aicart.constants.CartMergePolicy;
 import com.sonchae.aicart.controller.dto.request.DraftCommitRequest;
-import com.sonchae.aicart.controller.dto.response.CartConflictItem;
-import com.sonchae.aicart.exception.DraftCartConflictException;
+import com.sonchae.cart.controller.dto.response.CartItemAiMenuResponse;
 import com.sonchae.cart.controller.dto.response.CartItemResponse;
 import com.sonchae.cart.controller.dto.response.CartResponse;
 import com.sonchae.order.constants.OrderStatus;
@@ -97,6 +115,10 @@ class AiCartDraftServiceTest {
     @Autowired PaymentService paymentService;
     @MockitoBean AiCartLlmClient llmClient;
     @MockitoBean FitJudgementService fitJudgementService;
+    @Autowired AiCartChatService chatService;
+    @Autowired CartAllergyCheckService cartAllergyCheckService;
+    @Autowired AiCartDraftHistoryService historyService;
+    @Autowired AiCartDraftStore draftStore;
 
     private Long userId;
     private Long otherUserId;
@@ -262,6 +284,263 @@ class AiCartDraftServiceTest {
     }
 
     @Test
+    @DisplayName("바꾸기: 지목한 상품만 빠지고 손대지 않은 상품은 그대로. 원래 상품이 덮던 칸 중 새 상품이 안 덮는 칸은 채우지 않고 빠진 재료(안 담음)")
+    void 바꾸기로_빈_칸은_빠진_재료() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        MenuView before = draftService.get(userId, draftId).menus().getFirst();
+        draftService.apply(userId, draftId, 1L, List.of(DraftChange.setReadyMealAllowed(before.draftMenuId(), false)));
+
+        // 모듬햄(햄·소시지) 을 소시지B 로 바꾸면 모듬햄이 빠지고 햄 칸은 비운 채 안 담음
+        DraftResult swapped = draftService.apply(userId, draftId, 2L,
+                List.of(DraftChange.pin(slot(before, "테스트소시지").slotId(), productIds.get("테스트소시지B"))));
+
+        MenuView menu = swapped.view().menus().getFirst();
+        assertThat(itemNames(menu)).containsExactlyInAnyOrder("테스트전골양념", "테스트소시지B");
+        assertThat(slot(menu, "테스트햄").state()).isEqualTo(SlotState.OFF);
+        assertThat(swapped.removals()).extracting(DraftRemoval::productId, DraftRemoval::reason)
+                .containsExactly(tuple(productIds.get("테스트전골모듬햄"), DraftRemovalReason.SWAPPED));
+        assertThat(swapped.addedProductIds()).containsExactly(productIds.get("테스트소시지B"));
+        assertEverySlotCoveredOrUncovered(menu);
+    }
+
+    @Test
+    @DisplayName("빠진 재료를 다시 담으면 다른 상품은 그대로이고, 고정 상품과 덜 겹치는 단일 재료로 채운다")
+    void 다시_담아도_다른_상품은_그대로() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        MenuView before = draftService.get(userId, draftId).menus().getFirst();
+        draftService.apply(userId, draftId, 1L, List.of(DraftChange.setReadyMealAllowed(before.draftMenuId(), false)));
+        draftService.apply(userId, draftId, 2L,
+                List.of(DraftChange.pin(slot(before, "테스트소시지").slotId(), productIds.get("테스트소시지B"))));
+
+        DraftResult back = draftService.apply(userId, draftId, 3L,
+                List.of(DraftChange.setSlotState(slot(before, "테스트햄").slotId(), SlotState.AUTO)));
+
+        MenuView menu = back.view().menus().getFirst();
+        assertThat(itemNames(menu)).containsExactlyInAnyOrder("테스트전골양념", "테스트소시지B", "테스트햄A");
+        assertThat(back.removals()).isEmpty();
+        assertEverySlotCoveredOrUncovered(menu);
+    }
+
+    @Test
+    @DisplayName("상품 빼기: 그 상품만 덮던 칸은 안 담음이 되고 다시 채우지 않는다. 빠진 이유는 REQUESTED")
+    void 상품_빼기와_빠진_이유() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        MenuView before = draftService.get(userId, draftId).menus().getFirst();
+        draftService.apply(userId, draftId, 1L, List.of(DraftChange.setReadyMealAllowed(before.draftMenuId(), false)));
+
+        DraftResult removed = draftService.apply(userId, draftId, 2L, List.of(DraftChange.removeItem(productIds.get("테스트전골모듬햄"))));
+
+        MenuView menu = removed.view().menus().getFirst();
+        assertThat(itemNames(menu)).containsExactly("테스트전골양념");
+        assertThat(slot(menu, "테스트햄").state()).isEqualTo(SlotState.OFF);
+        assertThat(slot(menu, "테스트소시지").state()).isEqualTo(SlotState.OFF);
+        assertThat(removed.removals()).extracting(DraftRemoval::productId, DraftRemoval::reason)
+                .containsExactly(tuple(productIds.get("테스트전골모듬햄"), DraftRemovalReason.REQUESTED));
+        assertThat(removed.addedProductIds()).isEmpty();
+    }
+
+    /** 대화 한 마디: LLM 답 (동작 JSON) 만 정해 두고 나머지 (파싱·검증·적용) 는 실제로 */
+    private ChatReplyResponse chat(Long draftId, long version, String message, String actionsJson) {
+        given(llmClient.complete(eq("chat-action"), anyString(), anyString(), anyInt(), anyString()))
+                .willReturn(new LlmReply("{\"actions\": " + actionsJson + "}", 0, 0));
+        return chatService.reply(userId, draftId, new ChatMessageRequest(version, message));
+    }
+
+    private static List<ChatActionStatus> statuses(ChatReplyResponse reply) {
+        return reply.actions().stream().map(ChatActionResultResponse::status).toList();
+    }
+
+    @Test
+    @DisplayName("대화: 직접 요리로는 완제품을 빼고 재료로, 완제품이 없으면 바꾸지 않는다")
+    void 대화_직접_요리로() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        ChatReplyResponse reply = chat(draftId, 1L, "직접 끓일래", "[{\"type\": \"COOK_MYSELF\"}]");
+        assertThat(reply.draft()).isNotNull();
+        assertThat(reply.draft().menus().getFirst().items()).extracting(DraftItemResponse::kind).doesNotContain(DraftItemKind.READY_MEAL);
+        assertThat(statuses(reply)).containsExactly(ChatActionStatus.APPLIED);
+
+        ChatReplyResponse again = chat(draftId, reply.draft().version(), "직접 끓일래", "[{\"type\": \"COOK_MYSELF\"}]");
+        assertThat(again.draft()).isNull();
+        assertThat(statuses(again)).containsExactly(ChatActionStatus.UNCHANGED);
+    }
+
+    @Test
+    @DisplayName("대화: 이미 완제품이 담겨 있으면 완제품으로는 바꾸지 않는다 (같은 완제품을 다시 담지 않게)")
+    void 대화_이미_완제품이면_그대로() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        ChatReplyResponse reply = chat(draftId, 1L, "완제품으로 해줘", "[{\"type\": \"READY_MEAL\"}]");
+        assertThat(reply.draft()).isNull();
+        assertThat(reply.pendingChanges()).isEmpty();
+        assertThat(statuses(reply)).containsExactly(ChatActionStatus.UNCHANGED);
+        assertThat(draftService.get(userId, draftId).version()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("대화: 완제품으로는 직접 고른 상품이 있으면 바꾸지 않고 확인을 요청한다")
+    void 대화_완제품으로_확인() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        MenuView before = draftService.get(userId, draftId).menus().getFirst();
+        draftService.apply(userId, draftId, 1L, List.of(DraftChange.setReadyMealAllowed(before.draftMenuId(), false)));
+        draftService.apply(userId, draftId, 2L,
+                List.of(DraftChange.pin(slot(before, "테스트소시지").slotId(), productIds.get("테스트소시지B"))));
+
+        ChatReplyResponse reply = chat(draftId, 3L, "완제품으로 해줘", "[{\"type\": \"READY_MEAL\"}]");
+        assertThat(statuses(reply)).containsExactly(ChatActionStatus.PROPOSED);
+        assertThat(reply.pendingChanges()).extracting(DraftChangeRequest::type).containsExactly(DraftChangeType.SET_READY_MEAL_ALLOWED);
+        assertThat(reply.pinnedCount()).isEqualTo(1);
+        assertThat(reply.draft()).isNull();
+        assertThat(draftService.get(userId, draftId).version()).isEqualTo(3L);
+    }
+
+    @Test
+    @DisplayName("대화 결제: 바꾸지 않고 지갑 잔액·필요한 금액(상품 + 배송비)을 돌려준다")
+    void 대화_결제_안내() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        jdbc.update("INSERT INTO wallet (user_id, balance) VALUES (?, 1000)", userId);
+        int itemsAmount = draftService.getDraft(userId, draftId).menus().stream().flatMap(m -> m.items().stream())
+                .mapToInt(i -> i.salePrice() * i.quantity()).sum();
+
+        ChatReplyResponse reply = chat(draftId, 1L, "결제해줘", "[{\"type\": \"PAY\"}]");
+
+        assertThat(reply.draft()).isNull();
+        assertThat(reply.payment()).isEqualTo(ChatPaymentResponse.of(1000, itemsAmount, 3000));
+        assertThat(reply.payment().shortfall()).isEqualTo(itemsAmount + 3000 - 1000);
+    }
+
+    @Test
+    @DisplayName("대화: 처음 추천으로는 되돌리고, 다른 요리·해당 없는 말은 장바구니를 바꾸지 않는다")
+    void 대화_되돌리기와_바꾸지_않는_말() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        MenuView before = draftService.get(userId, draftId).menus().getFirst();
+        draftService.apply(userId, draftId, 1L, List.of(DraftChange.setReadyMealAllowed(before.draftMenuId(), false)));
+
+        ChatReplyResponse newMenu = chat(draftId, 2L, "김치찌개도 할래", "[{\"type\": \"NEW_MENU\", \"targets\": [\"김치찌개\"]}]");
+        assertThat(newMenu.actions()).extracting(ChatActionResultResponse::type, ChatActionResultResponse::status, ChatActionResultResponse::targets)
+                .containsExactly(tuple(ChatActionType.NEW_MENU, ChatActionStatus.INFO, List.of("김치찌개")));
+        assertThat(newMenu.draft()).isNull();
+        ChatReplyResponse other = chat(draftId, 2L, "안녕", "[]");
+        assertThat(other.draft()).isNull();
+        assertThat(other.actions()).isEmpty();
+
+        ChatReplyResponse reset = chat(draftId, 2L, "처음으로 돌려줘", "[{\"type\": \"RESET\"}]");
+        assertThat(reset.draft().menus().getFirst().items()).extracting(DraftItemResponse::name).containsExactly("테스트전골");
+    }
+
+    @Test
+    @DisplayName("대화: 재료 이름을 직접 말하면 바로 빼고·집에 있음으로 하고·다시 넣는다")
+    void 대화_재료를_직접_말하면_바로_적용() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        MenuView before = draftService.get(userId, draftId).menus().getFirst();
+        draftService.apply(userId, draftId, 1L, List.of(DraftChange.setReadyMealAllowed(before.draftMenuId(), false)));
+
+        ChatReplyResponse reply = chat(draftId, 2L, "테스트햄 빼고 테스트고추장은 집에 있어, 테스트라면사리도 넣어줘",
+                "[{\"type\": \"EXCLUDE\", \"targets\": [\"테스트햄\"]}, {\"type\": \"HAVE\", \"targets\": [\"테스트고추장\"]}, "
+                        + "{\"type\": \"INCLUDE\", \"targets\": [\"테스트라면사리\"]}]");
+
+        assertThat(statuses(reply)).containsExactly(ChatActionStatus.APPLIED, ChatActionStatus.APPLIED, ChatActionStatus.APPLIED);
+        assertThat(reply.pendingChanges()).isEmpty();
+        MenuView menu = draftService.get(userId, draftId).menus().getFirst();
+        assertThat(slot(menu, "테스트햄").state()).isEqualTo(SlotState.OFF);
+        assertThat(slot(menu, "테스트고추장").state()).isEqualTo(SlotState.HOME);
+        assertThat(slot(menu, "테스트라면사리").state()).isEqualTo(SlotState.AUTO);
+        assertThat(reply.draft().notices()).extracting(DraftNoticeResponse::type).contains(DraftNoticeType.AT_HOME);
+
+        ChatReplyResponse again = chat(draftId, reply.draft().version(), "테스트햄 빼줘", "[{\"type\": \"EXCLUDE\", \"targets\": [\"테스트햄\"]}]");
+        assertThat(statuses(again)).containsExactly(ChatActionStatus.UNCHANGED);
+        assertThat(again.draft()).isNull();
+    }
+
+    @Test
+    @DisplayName("대화: 넓은 말을 LLM 이 재료로 풀었으면 바꾸지 않고 묻는다 (확인 후 적용할 변경을 돌려준다)")
+    void 대화_넓은_말은_묻는다() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        ChatReplyResponse reply = chat(draftId, 1L, "매운 건 못 먹어",
+                "[{\"type\": \"EXCLUDE\", \"targets\": [\"테스트고추장\", \"테스트고춧가루\"]}]");
+
+        assertThat(reply.draft()).isNull();
+        assertThat(statuses(reply)).containsExactly(ChatActionStatus.PROPOSED);
+        assertThat(reply.pendingChanges()).extracting(DraftChangeRequest::type, DraftChangeRequest::state)
+                .containsExactly(tuple(DraftChangeType.SET_SLOT_STATE, SlotState.OFF), tuple(DraftChangeType.SET_SLOT_STATE, SlotState.OFF));
+        assertThat(draftService.get(userId, draftId).version()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("대화: 장바구니에 없는 재료는 못 찾았다고 하고, 알레르기는 23종으로 바꿔 바로 거른다 (없는 이름은 알린다)")
+    void 대화_없는_재료와_알레르기() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        ChatReplyResponse reply = chat(draftId, 1L, "양파 빼줘, 그리고 나 우유랑 키위 알레르기 있어",
+                "[{\"type\": \"EXCLUDE\", \"targets\": [\"양파\"]}, {\"type\": \"ALLERGY\", \"targets\": [\"우유\", \"키위\"]}]");
+
+        assertThat(reply.actions()).extracting(ChatActionResultResponse::type, ChatActionResultResponse::status, ChatActionResultResponse::missing)
+                .containsExactly(tuple(ChatActionType.EXCLUDE, ChatActionStatus.NOT_FOUND, List.of("양파")),
+                        tuple(ChatActionType.ALLERGY, ChatActionStatus.APPLIED, List.of("키위")));
+        assertThat(reply.draft().allergenIds()).containsExactly(MILK);
+        assertThat(reply.draft().menus().getFirst().items()).extracting(DraftItemResponse::name).doesNotContain("테스트전골", "테스트소시지");
+    }
+
+    @Test
+    @DisplayName("첫 요청의 조건: 요리와 함께 말한 조건을 재료 목록이 나온 뒤 칸에 적용하고 안내한다")
+    void 첫_요청_조건() {
+        given(llmClient.complete(eq("request-interpretation"), anyString(), anyString(), anyInt(), anyString()))
+                .willReturn(new LlmReply("{\"menus\": [\"테스트전골\"], \"allergies\": [], \"conditions\": \"테스트햄은 집에 있고 직접 끓일래\"}", 0, 0));
+        given(llmClient.complete(eq("chat-action"), anyString(), anyString(), anyInt(), anyString()))
+                .willReturn(new LlmReply("{\"actions\": [{\"type\": \"HAVE\", \"targets\": [\"테스트햄\"]}, {\"type\": \"COOK_MYSELF\"}, "
+                        + "{\"type\": \"ALLERGY\", \"targets\": [\"우유\"]}]}", 0, 0));
+
+        DraftResponse created = draftService.createDraft(userId, new DraftCreateRequest("테스트전골 할 건데 테스트햄은 집에 있고 직접 끓일래")).draft();
+
+        MenuView menu = draftService.get(userId, created.draftId()).menus().getFirst();
+        assertThat(slot(menu, "테스트햄").state()).isEqualTo(SlotState.HOME);
+        assertThat(menu.readyMealAllowed()).isFalse();
+        assertThat(itemNames(menu)).doesNotContain("테스트전골");
+        assertThat(created.allergenIds()).isEmpty(); // 조건의 알레르기는 쓰지 않는다 (알레르기는 해석이 따로 뽑는다)
+        assertThat(created.notices()).extracting(DraftNoticeResponse::type, DraftNoticeResponse::text)
+                .contains(tuple(DraftNoticeType.AT_HOME, "테스트햄은 집에 있다고 하셔서 담지 않았어요."));
+    }
+
+    @Test
+    @DisplayName("완제품으로: 장바구니 전체를 완제품으로 바꾼다. 고른 상품도 빠지고 고정 칸은 자동으로")
+    void 완제품으로는_고른_상품도_뺀다() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        MenuView before = draftService.get(userId, draftId).menus().getFirst();
+        draftService.apply(userId, draftId, 1L, List.of(DraftChange.setReadyMealAllowed(before.draftMenuId(), false)));
+        draftService.apply(userId, draftId, 2L,
+                List.of(DraftChange.pin(slot(before, "테스트소시지").slotId(), productIds.get("테스트소시지B"))));
+
+        DraftResult result = draftService.apply(userId, draftId, 3L,
+                List.of(DraftChange.setReadyMealAllowed(before.draftMenuId(), true)));
+        MenuView menu = result.view().menus().getFirst();
+        assertThat(itemNames(menu)).containsExactly("테스트전골");
+        assertThat(slot(menu, "테스트소시지").state()).isEqualTo(SlotState.AUTO);
+        assertThat(result.removals()).extracting(DraftRemoval::reason).containsOnly(DraftRemovalReason.REBUILT);
+    }
+
+    @Test
+    @DisplayName("빈 칸 채우기에는 완제품을 쓰지 않는다: 직접 고른 상품 옆에 완제품이 섞이지 않게. 처음 추천으로 되돌리면 고정이 풀리고 완제품 하나로")
+    void 빈_칸_채우기는_완제품_없이_되돌리기는_처음처럼() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        MenuView before = draftService.get(userId, draftId).menus().getFirst();
+        // 완제품을 소시지B 로 바꾸면 완제품이 빠지고 햄·고추장·고춧가루는 빠진 재료
+        draftService.apply(userId, draftId, 1L,
+                List.of(DraftChange.pin(slot(before, "테스트소시지").slotId(), productIds.get("테스트소시지B"))));
+
+        // 셋을 다시 담으면: 완제품 1개(소시지와 겹침) 가 상품 수는 가장 적지만 쓰지 않고 양념 + 햄A
+        DraftResult back = draftService.apply(userId, draftId, 2L, List.of(
+                DraftChange.setSlotState(slot(before, "테스트햄").slotId(), SlotState.AUTO),
+                DraftChange.setSlotState(slot(before, "테스트고추장").slotId(), SlotState.AUTO),
+                DraftChange.setSlotState(slot(before, "테스트고춧가루").slotId(), SlotState.AUTO)));
+        assertThat(itemNames(back.view().menus().getFirst())).containsExactlyInAnyOrder("테스트소시지B", "테스트전골양념", "테스트햄A");
+
+        DraftResult reset = draftService.apply(userId, draftId, 3L, List.of(DraftChange.resetMenu(before.draftMenuId())));
+        MenuView menu = reset.view().menus().getFirst();
+        assertThat(itemNames(menu)).containsExactly("테스트전골");
+        assertThat(menu.items().getFirst().pinned()).isFalse();
+        assertThat(slot(menu, "테스트소시지").state()).isEqualTo(SlotState.AUTO);
+        assertThat(slot(menu, "테스트라면사리").state()).isEqualTo(SlotState.OFF);
+        assertThat(reset.removals()).extracting(DraftRemoval::reason).containsOnly(DraftRemovalReason.REBUILT);
+    }
+
+    @Test
     @DisplayName("알레르기가 바뀌면 고정한 상품도 거르고, 뺀 상품을 알려준다")
     void 알레르기가_바뀌면_고정한_상품도_거른다() {
         Long draftId = draftService.create(userId, List.of(MENU));
@@ -273,10 +552,67 @@ class AiCartDraftServiceTest {
 
         MenuView menu = result.view().menus().getFirst();
         assertThat(result.removedPinnedProductIds()).containsExactly(productIds.get("테스트소시지"));
+        assertThat(result.removals()).extracting(DraftRemoval::productId, DraftRemoval::reason)
+                .contains(tuple(productIds.get("테스트소시지"), DraftRemovalReason.ALLERGY));
         assertThat(slot(menu, "테스트소시지").state()).isEqualTo(SlotState.AUTO);
         assertThat(itemNames(menu)).doesNotContain("테스트소시지", "테스트전골");
         assertThat(result.view().allergenIds()).containsExactly(MILK);
         assertEverySlotCoveredOrUncovered(menu);
+    }
+
+    @Test
+    @DisplayName("알레르기 표시가 없는 상품은 '알레르기 들어 있음' 이 아니라 '확인 필요' (UNCONFIRMED) 로 뺀다")
+    void 표시_없는_상품은_확인_필요로_뺀다() {
+        jdbc.update("UPDATE product SET allergy = NULL WHERE id = ?", productIds.get("테스트소시지B"));
+        Long draftId = draftService.create(userId, List.of(MENU));
+        Long sausageSlot = slot(draftService.get(userId, draftId).menus().getFirst(), "테스트소시지").slotId();
+        draftService.apply(userId, draftId, 1L, List.of(DraftChange.pin(sausageSlot, productIds.get("테스트소시지B"))));
+
+        DraftResult result = draftService.apply(userId, draftId, 2L, List.of(DraftChange.setAllergies(Set.of(MILK))));
+
+        assertThat(result.removals()).extracting(DraftRemoval::productId, DraftRemoval::reason)
+                .contains(tuple(productIds.get("테스트소시지B"), DraftRemovalReason.UNCONFIRMED));
+        assertThat(result.removedPinnedProductIds()).contains(productIds.get("테스트소시지B"));
+    }
+
+    @Test
+    @DisplayName("표시 없는 상품을 직접 확인하고 고르면 담기고, 알레르기를 바꾸면 다시 확인 필요로 빠진다")
+    void 표시_없는_상품을_직접_확인하고_고른다() {
+        Long unlabeled = productIds.get("테스트소시지B");
+        jdbc.update("UPDATE product SET allergy = NULL WHERE id = ?", unlabeled);
+        Long draftId = draftService.create(userId, List.of(MENU));
+        Long sausageSlot = slot(draftService.get(userId, draftId).menus().getFirst(), "테스트소시지").slotId();
+        draftService.apply(userId, draftId, 1L, List.of(DraftChange.setAllergies(Set.of(MILK))));
+
+        assertThatThrownBy(() -> draftService.apply(userId, draftId, 2L, List.of(DraftChange.pin(sausageSlot, unlabeled))))
+                .isInstanceOf(GeneralException.class);
+        draftService.apply(userId, draftId, 2L, List.of(DraftChange.pinConfirmed(sausageSlot, unlabeled)));
+        assertThat(draftService.getDraft(userId, draftId).menus().getFirst().items())
+                .extracting(DraftItemResponse::productId).contains(unlabeled);
+
+        DraftResult changed = draftService.apply(userId, draftId, 3L, List.of(DraftChange.setAllergies(Set.of(MILK, 3L))));
+        assertThat(changed.removals()).extracting(DraftRemoval::productId, DraftRemoval::reason)
+                .contains(tuple(unlabeled, DraftRemovalReason.UNCONFIRMED));
+    }
+
+    @Test
+    @DisplayName("왜 이렇게 담았나요: 완제품이 알레르기로 빠지면 이유를 말하고, 직접 요리로 바꾸면 그렇게 말한다")
+    void 완제품이_없는_이유() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        Long menuId = draftService.get(userId, draftId).menus().getFirst().draftMenuId();
+
+        DraftResponse allergy = draftService.updateDraft(userId, draftId, 1L, List.of(DraftChange.setAllergies(Set.of(MILK))));
+        assertThat(allergy.notices()).filteredOn(n -> n.type() == DraftNoticeType.READY_MEAL_ABSENT)
+                .extracting(DraftNoticeResponse::text)
+                .containsExactly("테스트전골 완제품은 알레르기 성분이 들어 있어 담지 못했어요. 그래서 재료로 담았어요.");
+
+        DraftResponse noAllergy = draftService.updateDraft(userId, draftId, 2L, List.of(DraftChange.setAllergies(Set.of())));
+        assertThat(noAllergy.notices()).extracting(DraftNoticeResponse::type).doesNotContain(DraftNoticeType.READY_MEAL_ABSENT);
+
+        DraftResponse cook = draftService.updateDraft(userId, draftId, 3L, List.of(DraftChange.setReadyMealAllowed(menuId, false)));
+        assertThat(cook.notices()).filteredOn(n -> n.type() == DraftNoticeType.READY_MEAL_ABSENT)
+                .extracting(DraftNoticeResponse::text)
+                .containsExactly("직접 요리하신다고 해서 완제품 없이 재료로 담았어요. 완제품을 원하면 말씀해 주세요.");
     }
 
     @Test
@@ -337,7 +673,7 @@ class AiCartDraftServiceTest {
         assertThat(item.grade()).isEqualTo(DraftItemGrade.MATCH);
         assertThat(response.notices()).extracting(DraftNoticeResponse::type, DraftNoticeResponse::text)
                 .containsExactly(tuple(DraftNoticeType.READY_MEAL,
-                        "테스트전골은 완제품 테스트전골 하나로 담았어요. 직접 만들고 싶으면 직접 요리로 바꿀 수 있어요."),
+                        "테스트전골은 완제품 테스트전골 하나로 담았어요. 직접 만들고 싶으면 말씀해 주세요."),
                         tuple(DraftNoticeType.PREFERENCE_OFF, "테스트라면사리는 취향 재료라 담지 않았어요. 넣고 싶은 걸 골라 주세요."));
     }
 
@@ -368,13 +704,14 @@ class AiCartDraftServiceTest {
         Long menuId = draftService.get(userId, draftId).menus().getFirst().draftMenuId();
 
         DraftResponse response = draftService.updateDraft(userId, draftId, new DraftUpdateRequest(1L, List.of(
-                new DraftChangeRequest(DraftChangeType.SET_READY_MEAL_ALLOWED, null, menuId, null, false, null, null))));
+                new DraftChangeRequest(DraftChangeType.SET_READY_MEAL_ALLOWED, null, menuId, null, false, null, null, null))));
 
         assertThat(response.version()).isEqualTo(2L);
         DraftItemResponse ham = response.menus().getFirst().items().stream().filter(i -> i.name().equals("테스트전골모듬햄")).findFirst()
                 .orElseThrow();
         assertThat(ham.containedSlotIds()).hasSize(1);
         assertThat(response.notices()).extracting(DraftNoticeResponse::type, DraftNoticeResponse::text).containsExactly(
+                tuple(DraftNoticeType.READY_MEAL_ABSENT, "직접 요리하신다고 해서 완제품 없이 재료로 담았어요. 완제품을 원하면 말씀해 주세요."),
                 tuple(DraftNoticeType.PARTIAL, "테스트고추장·테스트고춧가루는 테스트전골양념 하나로 담았어요."),
                 tuple(DraftNoticeType.PARTIAL, "테스트햄·테스트소시지는 테스트전골모듬햄 하나로 담았어요."),
                 tuple(DraftNoticeType.CONTAINED, "테스트고추장은 테스트전골모듬햄에 들어 있어서 빼도 돼요."),
@@ -390,7 +727,7 @@ class AiCartDraftServiceTest {
         product("테스트라면사리A", 402L, "밀");
 
         DraftResponse response = draftService.updateDraft(userId, draftId, new DraftUpdateRequest(1L, List.of(
-                new DraftChangeRequest(DraftChangeType.SET_SLOT_STATE, ramen, null, SlotState.AUTO, null, null, null))));
+                new DraftChangeRequest(DraftChangeType.SET_SLOT_STATE, ramen, null, SlotState.AUTO, null, null, null, null))));
 
         assertThat(response.notices()).extracting(DraftNoticeResponse::type).doesNotContain(DraftNoticeType.PREFERENCE_OFF);
 
@@ -400,7 +737,7 @@ class AiCartDraftServiceTest {
                 Substitute.of(SubstituteKind.READY_MEAL, ids("테스트햄", "테스트소시지", "테스트고추장", "테스트고춧가루"), ids("테스트라면사리"))),
                 SubstitutePrompt.VERSION, "test-model");
         DraftResponse off = draftService.updateDraft(userId, draftId, new DraftUpdateRequest(2L, List.of(
-                new DraftChangeRequest(DraftChangeType.SET_SLOT_STATE, ramen, null, SlotState.OFF, null, null, null))));
+                new DraftChangeRequest(DraftChangeType.SET_SLOT_STATE, ramen, null, SlotState.OFF, null, null, null, null))));
 
         assertThat(off.notices()).extracting(DraftNoticeResponse::type).doesNotContain(DraftNoticeType.PREFERENCE_OFF);
     }
@@ -411,61 +748,72 @@ class AiCartDraftServiceTest {
         Long draftId = draftService.create(userId, List.of(MENU));
 
         assertThatThrownBy(() -> draftService.updateDraft(userId, draftId, new DraftUpdateRequest(1L, List.of(
-                new DraftChangeRequest(DraftChangeType.PIN, 1L, null, null, null, null, null)))))
+                new DraftChangeRequest(DraftChangeType.PIN, 1L, null, null, null, null, null, null)))))
                 .extracting(e -> ((GeneralException) e).getCode()).isEqualTo(AiCartErrorCode._INVALID_DRAFT_CHANGE);
     }
 
     @Test
-    @DisplayName("초안 담기: 상품이 장바구니에 담기고 초안은 끝난다. 두 번 담으면 404 (이미 담은 초안)")
+    @DisplayName("초안 담기: 상품이 장바구니에 담기고 (그 요리 묶음으로) 초안은 끝난다. 두 번 담으면 404 (이미 담은 초안)")
     void 초안_담기() {
         Long draftId = draftService.create(userId, List.of(MENU));
 
-        CartResponse cart = commitService.commit(userId, draftId, new DraftCommitRequest(1L, null));
+        CartResponse cart = commitService.commit(userId, draftId, new DraftCommitRequest(1L));
 
-        assertThat(cart.items()).extracting(CartItemResponse::productName, CartItemResponse::quantity)
-                .containsExactly(tuple("테스트전골", 1));
+        Long draftMenuId = jdbc.queryForObject("SELECT id FROM ai_cart_draft_menu WHERE draft_id = ?", Long.class, draftId);
+        assertThat(cart.items()).extracting(CartItemResponse::productName, CartItemResponse::quantity, CartItemResponse::aiCartMenus)
+                .containsExactly(tuple("테스트전골", 1, List.of(new CartItemAiMenuResponse(draftMenuId, MENU))));
         assertThat(jdbc.queryForObject("SELECT status FROM ai_cart_draft WHERE id = ?", String.class, draftId)).isEqualTo("COMMITTED");
-        assertThatThrownBy(() -> commitService.commit(userId, draftId, new DraftCommitRequest(2L, null)))
+        assertThatThrownBy(() -> commitService.commit(userId, draftId, new DraftCommitRequest(2L)))
                 .extracting(e -> ((GeneralException) e).getCode()).isEqualTo(AiCartErrorCode._DRAFT_NOT_FOUND);
         assertThatThrownBy(() -> draftService.get(userId, draftId))
                 .extracting(e -> ((GeneralException) e).getCode()).isEqualTo(AiCartErrorCode._DRAFT_NOT_FOUND);
     }
 
     @Test
-    @DisplayName("초안 담기: 장바구니에 이미 있으면 아무것도 바꾸지 않고 409 + 겹친 상품. 더하기를 고르면 수량이 더해진다")
-    void 장바구니에_이미_있으면_묻는다() {
+    @DisplayName("초안 담기: 장바구니에 이미 있으면 묻지 않고 그 상품까지 요리 묶음으로 옮긴다. 수량은 더하지 않고 모자랄 때만 채운다")
+    void 장바구니에_이미_있으면_포함한다() {
         jdbc.update("INSERT INTO cart_item (user_id, product_id, quantity) VALUES (?, ?, 2)", userId, productIds.get("테스트전골"));
         Long draftId = draftService.create(userId, List.of(MENU));
 
-        assertThatThrownBy(() -> commitService.commit(userId, draftId, new DraftCommitRequest(1L, null)))
-                .isInstanceOfSatisfying(DraftCartConflictException.class, e -> assertThat(e.getErrorReasonHttpStatus().details())
-                        .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
-                        .containsExactly(CartConflictItem.of(productIds.get("테스트전골"), "테스트전골", 2, 1)));
-        assertThat(draftService.get(userId, draftId).status()).isEqualTo(DraftStatus.DRAFTING);
+        CartResponse cart = commitService.commit(userId, draftId, new DraftCommitRequest(1L));
 
-        CartResponse cart = commitService.commit(userId, draftId, new DraftCommitRequest(1L, CartMergePolicy.ADD));
-
-        assertThat(cart.items()).extracting(CartItemResponse::quantity).containsExactly(3);
+        assertThat(cart.items()).extracting(CartItemResponse::quantity).containsExactly(2);
+        assertThat(cart.items().getFirst().aiCartMenus()).extracting(CartItemAiMenuResponse::menuName).containsExactly(MENU);
     }
 
     @Test
-    @DisplayName("초안 담기: 바꾸기를 고르면 장바구니 수량이 초안 수량이 된다. 본 버전이 아니면 409")
-    void 바꾸기와_버전() {
-        jdbc.update("INSERT INTO cart_item (user_id, product_id, quantity) VALUES (?, ?, 2)", userId, productIds.get("테스트전골"));
-        Long draftId = draftService.create(userId, List.of(MENU));
+    @DisplayName("초안 담기: 다른 요리가 담은 상품을 또 담으면 수량은 그대로, 요리만 더해진다 (장바구니의 공통 묶음)")
+    void 두_요리가_같이_쓰는_상품() {
+        Long first = draftService.create(userId, List.of(MENU));
+        commitService.commit(userId, first, new DraftCommitRequest(1L));
+        Long second = draftService.create(userId, List.of(MENU));
 
-        assertThatThrownBy(() -> commitService.commit(userId, draftId, new DraftCommitRequest(0L, CartMergePolicy.REPLACE)))
-                .extracting(e -> ((GeneralException) e).getCode()).isEqualTo(AiCartErrorCode._DRAFT_VERSION_CONFLICT);
-        CartResponse cart = commitService.commit(userId, draftId, new DraftCommitRequest(1L, CartMergePolicy.REPLACE));
+        CartResponse cart = commitService.commit(userId, second, new DraftCommitRequest(1L));
 
         assertThat(cart.items()).extracting(CartItemResponse::quantity).containsExactly(1);
+        assertThat(cart.items().getFirst().aiCartMenus()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("초안 담기: 장바구니 수량이 초안보다 적으면 초안 수량으로 올린다. 본 버전이 아니면 409")
+    void 모자라면_채우고_버전() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        MenuView menu = draftService.get(userId, draftId).menus().getFirst();
+        jdbc.update("UPDATE ai_cart_draft_item SET quantity = 3 WHERE draft_menu_id = ?", menu.draftMenuId());
+        jdbc.update("INSERT INTO cart_item (user_id, product_id, quantity) VALUES (?, ?, 1)", userId, productIds.get("테스트전골"));
+
+        assertThatThrownBy(() -> commitService.commit(userId, draftId, new DraftCommitRequest(0L)))
+                .extracting(e -> ((GeneralException) e).getCode()).isEqualTo(AiCartErrorCode._DRAFT_VERSION_CONFLICT);
+        CartResponse cart = commitService.commit(userId, draftId, new DraftCommitRequest(1L));
+
+        assertThat(cart.items()).extracting(CartItemResponse::quantity).containsExactly(3);
     }
 
     @Test
     @DisplayName("결제까지: 초안 → 담기 → 주문서 → 잔액 결제. 주문은 결제됨, 재고는 줄고, 장바구니는 비고, 잔액은 결제액만큼 준다")
     void 결제까지() {
         Long draftId = draftService.create(userId, List.of(MENU));
-        CartResponse cart = commitService.commit(userId, draftId, new DraftCommitRequest(1L, null));
+        CartResponse cart = commitService.commit(userId, draftId, new DraftCommitRequest(1L));
         jdbc.update("INSERT INTO wallet (user_id, balance) VALUES (?, 100000)", userId);
         jdbc.update("INSERT INTO wallet_ledger (user_id, type, amount, balance_after, ref_type, ref_id) "
                 + "VALUES (?, 'CHARGE', 100000, 100000, 'WALLET_CHARGE', ?)", userId, userId);
@@ -509,6 +857,58 @@ class AiCartDraftServiceTest {
 
     private List<Long> ids(String... names) {
         return java.util.Arrays.stream(names).map(ingredientIds::get).toList();
+    }
+
+    @Test
+    @DisplayName("장바구니 검사: 내 알레르기가 표시에 있으면 PRESENT (근거 포함), 표시가 있고 안 걸리면 ABSENT, 표시가 없으면 UNCONFIRMED")
+    void 장바구니_알레르기_검사() {
+        jdbc.update("INSERT INTO user_allergen (user_id, allergen_id) VALUES (?, ?)", userId, MILK);
+        jdbc.update("UPDATE product SET allergy = NULL WHERE id = ?", productIds.get("테스트고춧가루A"));
+        for (String name : List.of("테스트전골", "테스트햄A", "테스트고춧가루A")) {
+            jdbc.update("INSERT INTO cart_item (user_id, product_id, quantity) VALUES (?, ?, 1)", userId, productIds.get(name));
+        }
+
+        CartAllergyCheckResponse result = cartAllergyCheckService.check(userId);
+
+        assertThat(result.allergens()).containsExactly("우유");
+        assertThat(result.items()).extracting(CartAllergyItemResponse::productName, CartAllergyItemResponse::verdict).containsExactly(
+                tuple("테스트고춧가루A", AllergyVerdict.UNCONFIRMED), tuple("테스트햄A", AllergyVerdict.ABSENT),
+                tuple("테스트전골", AllergyVerdict.PRESENT));
+        assertThat(result.items().getLast().matches()).extracting(CartAllergyMatchResponse::allergen, CartAllergyMatchResponse::source)
+                .containsExactly(tuple("우유", AllergenSource.LABEL));
+    }
+
+    @Test
+    @DisplayName("장바구니 검사: 저장한 알레르기가 없으면 기준이 비고 모두 ABSENT")
+    void 알레르기_없이_검사() {
+        jdbc.update("INSERT INTO cart_item (user_id, product_id, quantity) VALUES (?, ?, 1)", userId, productIds.get("테스트전골"));
+
+        CartAllergyCheckResponse result = cartAllergyCheckService.check(userId);
+
+        assertThat(result.allergens()).isEmpty();
+        assertThat(result.items()).extracting(CartAllergyItemResponse::verdict).containsExactly(AllergyVerdict.ABSENT);
+    }
+
+    @Test
+    @DisplayName("내역: 최신순, 요청 문장·메뉴·상품 수·금액, 커서로 다음 페이지. 남의 초안은 없다")
+    void 장보기_내역() {
+        Long first = draftService.create(userId, List.of(MENU));
+        draftStore.saveRequestMessage(first, " 테스트전골 해줘 ");
+        Long second = draftService.create(userId, List.of(MENU));
+        draftService.create(otherUserId, List.of(MENU));
+
+        CursorResponse<DraftHistoryResponse> page1 = historyService.getHistory(userId, new DraftHistoryRequest(null, 1));
+        CursorResponse<DraftHistoryResponse> page2 = historyService.getHistory(userId, new DraftHistoryRequest(page1.nextCursor(), 1));
+
+        assertThat(page1.content()).extracting(DraftHistoryResponse::draftId).containsExactly(second);
+        assertThat(page1.hasNext()).isTrue();
+        DraftHistoryResponse older = page2.content().getFirst();
+        assertThat(older.draftId()).isEqualTo(first);
+        assertThat(older.message()).isEqualTo("테스트전골 해줘");
+        assertThat(older.menuNames()).containsExactly(MENU);
+        assertThat(older.itemCount()).isPositive();
+        assertThat(older.amount()).isEqualTo(3000L * older.itemCount());
+        assertThat(page2.hasNext()).isFalse();
     }
 
     private Long user(String providerId) {

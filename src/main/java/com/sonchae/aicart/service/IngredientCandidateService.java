@@ -114,7 +114,9 @@ public class IngredientCandidateService {
         CandidateKey after = request.cursor() == null ? null : CandidateCursor.decode(request.cursor());
         MenuIngredient ingredient = menuIngredientService.get(menuIngredientId);
         AppliedAllergies allergies = aiCartAllergyService.resolve(userId, request.allergies());
-        IngredientCandidates candidates = select(ingredient, allergies.filter(), request.excludeProductIds());
+        IngredientCandidates candidates = request.unlabeledOnly()
+                ? selectUnlabeled(ingredient, allergies.filter(), request.excludeProductIds())
+                : select(ingredient, allergies.filter(), request.excludeProductIds());
         IngredientCandidates.Page page = candidates.page(after, request.size());
 
         List<IngredientCandidateResponse> content = page.content().stream().map(IngredientCandidateResponse::from).toList();
@@ -130,6 +132,35 @@ public class IngredientCandidateService {
     public Optional<Long> findRecommendedProductId(Long menuIngredientId, AllergyFilter allergyFilter) {
         IngredientCandidates candidates = select(menuIngredientService.get(menuIngredientId), allergyFilter, List.of());
         return candidates.ranked().stream().findFirst().map(c -> c.product().getId());
+    }
+
+    /**
+     * 장바구니에서 이 칸을 못 채운 이유 (상품 없음·맞는 상품 없음·품절·알레르기·표시 없음). 저장된 판정만 보고 LLM 은 부르지 않는다.
+     * 칸 채우기가 이미 판정을 끝낸 뒤 비어 있는 칸에만 쓴다
+     */
+    public IngredientCandidates coverStatus(Long menuIngredientId, AllergyFilter allergyFilter) {
+        MenuIngredient ingredient = menuIngredientService.get(menuIngredientId);
+        Set<Long> substitutes = substituteService.findSubstituteProductIds(ingredient.menuName());
+        List<IngredientCandidateRow> matched = findMatched(ingredient.categoryIds(), ingredient.nameKeywords()).stream()
+                .filter(p -> !substitutes.contains(p.getId()))
+                .toList();
+        return IngredientCandidates.select(matched, fitJudgementService.findGrades(ingredient), allergyFilter, List.of());
+    }
+
+    /**
+     * 알레르기 표시가 없어 "확인 필요" 로 뺀 상품만, 보통 후보와 같은 순서로 ([재료 직접 고르기]).
+     * 저장된 판정만 쓰고 LLM 은 부르지 않는다. 알레르기가 들어 있다고 판정된 상품(PRESENT)은 여기에도 없다
+     */
+    private IngredientCandidates selectUnlabeled(MenuIngredient ingredient, AllergyFilter allergyFilter,
+                                                 Collection<Long> excludeProductIds) {
+        Set<Long> substitutes = substituteService.findSubstituteProductIds(ingredient.menuName());
+        List<IngredientCandidateRow> unlabeled = findMatched(ingredient.categoryIds(), ingredient.nameKeywords()).stream()
+                .filter(p -> !substitutes.contains(p.getId()))
+                .filter(p -> allergyFilter.judge(p.getId(), p.getAllergy(), p.getRawMaterials()) == AllergyVerdict.UNCONFIRMED)
+                .toList();
+        Set<Long> ids = unlabeled.stream().map(IngredientCandidateRow::getId).collect(java.util.stream.Collectors.toSet());
+        return IngredientCandidates.select(unlabeled, fitJudgementService.findGrades(ingredient),
+                allergyFilter.withConfirmed(ids), excludeProductIds);
     }
 
     /** 검색 → 이 메뉴의 대신할 상품 빼기 → 판정·거르기·정렬 (화면 후보와 칸 채우기가 같은 길을 쓴다) */

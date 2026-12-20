@@ -8,6 +8,43 @@
         VALUES (#{userId}, #{status}, #{version})
     </insert>
 
+    <update id="updateRequestMessage">
+        UPDATE ai_cart_draft SET request_message = #{requestMessage} WHERE id = #{draftId}
+    </update>
+
+    <!-- 내역: 준비 실패(FAILED)·버린(ABANDONED) 초안은 뺀다. idx_ai_cart_draft_user_status -->
+    <select id="findHistory" resultType="com.sonchae.aicart.mapper.dto.DraftHistoryRow">
+        SELECT id AS draft_id, status, request_message, created_at
+        FROM ai_cart_draft
+        WHERE user_id = #{userId}
+          AND status IN ('PREPARING', 'DRAFTING', 'COMMITTED')
+        <if test="cursorId != null">
+          AND id &lt; #{cursorId}
+        </if>
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findHistoryMenus" resultType="com.sonchae.aicart.mapper.dto.DraftHistoryMenuRow">
+        SELECT draft_id, menu_name
+        FROM ai_cart_draft_menu
+        WHERE draft_id IN <foreach collection="draftIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY draft_id, id
+    </select>
+
+    <!-- 금액은 지금 판매가 (할인 중이면 할인가) × 수량. 장바구니 unit_price 와 같은 계산 -->
+    <select id="findHistoryAmounts" resultType="com.sonchae.aicart.mapper.dto.DraftHistoryAmountRow">
+        SELECT m.draft_id                                         AS draft_id,
+               COUNT(*)                                           AS item_count,
+               SUM(COALESCE(d.discounted_price, p.price) * i.quantity) AS amount
+        FROM ai_cart_draft_menu m
+                 JOIN ai_cart_draft_item i ON i.draft_menu_id = m.id
+                 JOIN product p ON p.id = i.product_id
+                 LEFT JOIN product_discount d ON d.product_id = i.product_id
+        WHERE m.draft_id IN <foreach collection="draftIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        GROUP BY m.draft_id
+    </select>
+
     <insert id="insertMenu" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO ai_cart_draft_menu (draft_id, menu_key, menu_name, ready_meal_allowed)
         VALUES (#{draftId}, #{menuKey}, #{menuName}, #{readyMealAllowed})
@@ -93,6 +130,19 @@
         SET version = version + 1
         WHERE id = #{draftId} AND version = #{version} AND status IN ('PREPARING', 'DRAFTING')
     </update>
+
+    <select id="findConfirmedProductIds" resultType="long">
+        SELECT product_id FROM ai_cart_draft_confirmed_product WHERE draft_id = #{draftId} ORDER BY product_id
+    </select>
+
+    <delete id="deleteConfirmedProducts">
+        DELETE FROM ai_cart_draft_confirmed_product WHERE draft_id = #{draftId}
+    </delete>
+
+    <insert id="insertConfirmedProducts">
+        INSERT INTO ai_cart_draft_confirmed_product (draft_id, product_id) VALUES
+        <foreach collection="productIds" item="productId" separator=",">(#{draftId}, #{productId})</foreach>
+    </insert>
 
     <delete id="deleteAllergens">
         DELETE FROM ai_cart_draft_allergen WHERE draft_id = #{draftId}

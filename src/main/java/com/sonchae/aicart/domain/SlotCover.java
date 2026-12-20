@@ -10,9 +10,12 @@ import java.util.Set;
 /**
  * 칸 채우기: 메뉴의 재료 칸을 가장 적은 상품으로 덮는다 (집합 덮기, docs/ai-cart-design.md "칸 채우기").
  * <p>
- * 덮은 칸을 비트로 나타내는 DP 로 정확한 최적해를 구한다. 비교 순서는 상품 수 → 비용 합 → 후보 번호 합 (입력 순서가 앞선 후보 위주).
- * 완제품은 모든 칸을 덮는 상품 하나라 따로 규칙 없이 가장 먼저 뽑힌다. 상품끼리 칸이 겹쳐도 된다
- * (최소 상품 수 답에는 남는 상품이 없으므로 같은 칸만 대신하는 양념을 둘 고르지 않는다).
+ * 덮은 칸을 비트로 나타내는 DP 로 정확한 최적해를 구한다. 비교 순서는 상품 수 → 겹친 칸 수 → 비용 합 → 후보 번호 합
+ * (입력 순서가 앞선 후보 위주). 완제품은 모든 칸을 덮는 상품 하나라 따로 규칙 없이 가장 먼저 뽑힌다. 상품끼리 칸이 겹쳐도 된다.
+ * <p>
+ * 겹친 칸 수: 고른 상품이 이미 덮인 칸 (고정 상품·먼저 고른 상품) 을 몇 칸 다시 덮는가. 고정 상품이 있으면 상품 수가 같은 답이
+ * 여럿일 수 있다 (고추장 칸 하나에 "고추장" 과 "양파·고춧가루·다진마늘·고추장 소스" 가 모두 1개). 이때 덜 겹치는 쪽을 고른다
+ * (2026-12-20: 고정한 양념과 같은 칸을 덮는 소스가 함께 담기던 문제).
  * <p>
  * 후보를 거르는 일 (알레르기·품절, 직접 칸이면 단일 재료만, 완제품 빼기) 은 부르는 쪽이 한다. 여기는 계산만 한다.
  */
@@ -101,11 +104,12 @@ public final class SlotCover {
         return mask;
     }
 
-    /** dp[덮은 칸] = (상품 수, 비용 합, 후보 번호 합) 최소. 직전 상태와 마지막 후보를 남겨 경로를 되짚는다 */
+    /** dp[덮은 칸] = (상품 수, 겹친 칸 수, 비용 합, 후보 번호 합) 최소. 직전 상태와 마지막 후보를 남겨 경로를 되짚는다 */
     private static final class Table {
 
         private final int start;
         private final int[] count;
+        private final int[] overlap;
         private final long[] cost;
         private final long[] order;
         private final int[] previous;
@@ -114,6 +118,7 @@ public final class SlotCover {
         private Table(int start, int size) {
             this.start = start;
             this.count = new int[size];
+            this.overlap = new int[size];
             this.cost = new long[size];
             this.order = new long[size];
             this.previous = new int[size];
@@ -133,22 +138,25 @@ public final class SlotCover {
                 for (int i = 0; i < masks.length; i++) {
                     int next = mask | masks[i];
                     if (next != mask) {
-                        table.relax(mask, next, i, costs[i]);
+                        table.relax(mask, next, i, Integer.bitCount(mask & masks[i]), costs[i]);
                     }
                 }
             }
             return table;
         }
 
-        private void relax(int from, int to, int option, long optionCost) {
+        private void relax(int from, int to, int option, int optionOverlap, long optionCost) {
             int newCount = count[from] + 1;
+            int newOverlap = overlap[from] + optionOverlap;
             long newCost = cost[from] + optionCost;
             long newOrder = order[from] + option;
             boolean better = newCount != count[to] ? newCount < count[to]
+                    : newOverlap != overlap[to] ? newOverlap < overlap[to]
                     : newCost != cost[to] ? newCost < cost[to]
                     : newOrder < order[to];
             if (better) {
                 count[to] = newCount;
+                overlap[to] = newOverlap;
                 cost[to] = newCost;
                 order[to] = newOrder;
                 previous[to] = from;
