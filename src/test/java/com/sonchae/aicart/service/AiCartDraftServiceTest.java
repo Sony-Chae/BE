@@ -989,7 +989,7 @@ class AiCartDraftServiceTest {
             jdbc.update("INSERT INTO cart_item (user_id, product_id, quantity) VALUES (?, ?, 1)", userId, productIds.get(name));
         }
 
-        CartAllergyCheckResponse result = cartAllergyCheckService.check(userId);
+        CartAllergyCheckResponse result = cartAllergyCheckService.check(userId, null, null);
 
         assertThat(result.allergens()).containsExactly("우유");
         assertThat(result.items()).extracting(CartAllergyItemResponse::productName, CartAllergyItemResponse::verdict).containsExactly(
@@ -1000,11 +1000,41 @@ class AiCartDraftServiceTest {
     }
 
     @Test
+    @DisplayName("장바구니 검사: 고른 상품만 검사한다. 남의 장바구니 id 는 무시")
+    void 고른_상품만_검사() {
+        jdbc.update("INSERT INTO user_allergen (user_id, allergen_id) VALUES (?, ?)", userId, MILK);
+        for (String name : List.of("테스트전골", "테스트햄A")) {
+            jdbc.update("INSERT INTO cart_item (user_id, product_id, quantity) VALUES (?, ?, 1)", userId, productIds.get(name));
+        }
+        jdbc.update("INSERT INTO cart_item (user_id, product_id, quantity) VALUES (?, ?, 1)", otherUserId, productIds.get("테스트전골"));
+        Long mine = jdbc.queryForObject("SELECT id FROM cart_item WHERE user_id = ? AND product_id = ?", Long.class,
+                userId, productIds.get("테스트전골"));
+        Long others = jdbc.queryForObject("SELECT id FROM cart_item WHERE user_id = ?", Long.class, otherUserId);
+
+        CartAllergyCheckResponse result = cartAllergyCheckService.check(userId, List.of(mine, others), null);
+
+        assertThat(result.items()).extracting(CartAllergyItemResponse::cartItemId, CartAllergyItemResponse::verdict)
+                .containsExactly(tuple(mine, AllergyVerdict.PRESENT));
+    }
+
+    @Test
+    @DisplayName("장바구니 검사: 알레르기를 골라 보내면 내 정보 대신 그 알레르기로 검사하고 저장하지 않는다")
+    void 고른_알레르기로_검사() {
+        jdbc.update("INSERT INTO cart_item (user_id, product_id, quantity) VALUES (?, ?, 1)", userId, productIds.get("테스트전골"));
+
+        CartAllergyCheckResponse result = cartAllergyCheckService.check(userId, null, List.of(MILK));
+
+        assertThat(result.allergens()).containsExactly("우유");
+        assertThat(result.items()).extracting(CartAllergyItemResponse::verdict).containsExactly(AllergyVerdict.PRESENT);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user_allergen WHERE user_id = ?", Integer.class, userId)).isZero();
+    }
+
+    @Test
     @DisplayName("장바구니 검사: 저장한 알레르기가 없으면 기준이 비고 모두 ABSENT")
     void 알레르기_없이_검사() {
         jdbc.update("INSERT INTO cart_item (user_id, product_id, quantity) VALUES (?, ?, 1)", userId, productIds.get("테스트전골"));
 
-        CartAllergyCheckResponse result = cartAllergyCheckService.check(userId);
+        CartAllergyCheckResponse result = cartAllergyCheckService.check(userId, null, null);
 
         assertThat(result.allergens()).isEmpty();
         assertThat(result.items()).extracting(CartAllergyItemResponse::verdict).containsExactly(AllergyVerdict.ABSENT);
