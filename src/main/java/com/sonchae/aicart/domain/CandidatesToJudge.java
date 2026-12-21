@@ -1,6 +1,7 @@
 package com.sonchae.aicart.domain;
 
 import com.sonchae.product.mapper.dto.IngredientCandidateRow;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -33,11 +34,32 @@ public record CandidatesToJudge(List<String> features, List<String> excludes) {
      */
     public Map<Long, Integer> batchIndex(List<IngredientCandidateRow> matched, int size) {
         List<IngredientCandidateRow> ordered = order(matched);
+        List<Integer> starts = batchStarts(ordered.size(), size);
         Map<Long, Integer> batches = new HashMap<>();
-        for (int i = 0; i < ordered.size(); i++) {
-            batches.put(ordered.get(i).getId(), i / size);
+        for (int b = 0; b < starts.size(); b++) {
+            int end = b + 1 < starts.size() ? starts.get(b + 1) : ordered.size();
+            for (int i = starts.get(b); i < end; i++) {
+                batches.put(ordered.get(i).getId(), b);
+            }
         }
         return batches;
+    }
+
+    /**
+     * 묶음 시작 위치. size 개씩 자르되, 끝에 남는 상품이 size/6 개 이하면 앞 묶음에 붙인다 (30개씩이면 35개까지 한 번에).
+     * 몇 개만 따로 보내면 지시문·재료·기준을 다시 보내는 값이 상품 몇 개 값보다 크다 (대신할 상품 판정에서 31번째 1개만 따로 보내 27 크레딧, 측정 6-2-11. 이 판정은 상품명만 보내 그보다 작지만 같은 낭비다).
+     * 많이 늘리지 않는 건 한 번에 많이 보내면 판정이 느슨해질 수 있어서다 (측정 6-2-38)
+     */
+    private static List<Integer> batchStarts(int count, int size) {
+        List<Integer> starts = new ArrayList<>();
+        for (int from = 0; from < count; from += size) {
+            starts.add(from);
+        }
+        int tail = count % size;
+        if (starts.size() > 1 && tail > 0 && tail <= size / 6) {
+            starts.removeLast();
+        }
+        return starts;
     }
 
     /**
@@ -49,8 +71,10 @@ public record CandidatesToJudge(List<String> features, List<String> excludes) {
                                                   Predicate<IngredientCandidateRow> usable) {
         Set<Long> judged = Set.copyOf(judgedIds);
         List<IngredientCandidateRow> ordered = order(matched);
-        for (int from = 0; from < ordered.size(); from += size) {
-            List<IngredientCandidateRow> unjudged = ordered.subList(from, Math.min(from + size, ordered.size())).stream()
+        List<Integer> starts = batchStarts(ordered.size(), size);
+        for (int b = 0; b < starts.size(); b++) {
+            int end = b + 1 < starts.size() ? starts.get(b + 1) : ordered.size();
+            List<IngredientCandidateRow> unjudged = ordered.subList(starts.get(b), end).stream()
                     .filter(p -> !judged.contains(p.getId()))
                     .toList();
             if (unjudged.stream().anyMatch(usable)) {
