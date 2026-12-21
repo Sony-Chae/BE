@@ -2,7 +2,7 @@ package com.sonchae.aicart.constants;
 
 /**
  * 대화에서 LLM 이 고르는 동작 (서버가 할 수 있는 것만). 재료·알레르기·요리는 이름으로 받고, 코드가 지금 장바구니와 맞춰 본다.
- * 첫 요청의 조건에는 재료 동작 (EXCLUDE·HAVE·INCLUDE) 과 COOK_MYSELF 만 쓴다.
+ * 첫 요청의 조건에는 재료 동작 (EXCLUDE·HAVE·INCLUDE) 과 COOK_MYSELF·LOW_CALORIE 만 쓴다.
  */
 public enum ChatActionType {
     /** 재료 빼기 (칸 OFF). 대상 = 재료 이름 */
@@ -17,6 +17,10 @@ public enum ChatActionType {
     COOK_MYSELF,
     /** 처음 추천으로 되돌리기 */
     RESET,
+    /** 열량 낮게 켜기 (다이어트 중). 대상 없음 */
+    LOW_CALORIE,
+    /** 열량 낮게 끄기. 대상 없음 */
+    NORMAL_CALORIE,
     /** 알레르기 추가. 대상 = 알레르기 이름 (코드가 23종으로 바꾼다) */
     ALLERGY,
     /** 다른 상품 보기 (화면이 그 재료의 후보를 연다). 대상 = 재료 이름 하나 */

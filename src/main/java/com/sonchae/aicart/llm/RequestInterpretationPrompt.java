@@ -20,8 +20,9 @@ import tools.jackson.databind.JsonNode;
 public final class RequestInterpretationPrompt {
 
     /** 측정: docs/ai-cart-measurements.md (사용자 말 해석) */
-    public static final String VERSION = "interpret-v2";
-    public static final String TEMPLATE = "prompts/ai-cart/request-interpretation-v2.txt";
+    /** v3 (2026-12-21): conditions 에 "다이어트 중·열량 낮게" 도 담는다 (그래야 첫 요청에서 동작 고르기가 불린다) */
+    public static final String VERSION = "interpret-v3";
+    public static final String TEMPLATE = "prompts/ai-cart/request-interpretation-v3.txt";
     public static final int MAX_TOKENS = 300;
     /** 요청마다 부르는 호출이라 싼 모델. 시험 문장 40개에서 알레르기 놓침 0, 정확 일치 35/36 (측정 6-2-43) */
     public static final String MODEL = "claude-haiku-5-5";

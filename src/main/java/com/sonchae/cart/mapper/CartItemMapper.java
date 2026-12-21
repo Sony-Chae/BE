@@ -36,6 +36,18 @@ public interface CartItemMapper {
     int insertAiCartMenu(@Param("userId") Long userId, @Param("productId") Long productId,
                          @Param("draftMenuId") Long draftMenuId);
 
+    /**
+     * 내 장바구니에서 이 초안과 같은 요리 (menu_key) 로 AI 장보기가 담아 둔 상품 행. 이 초안이 전에 담은 것과
+     * 다른 초안이 같은 요리로 담은 것 모두
+     */
+    List<Long> findIdsOfSameDish(@Param("userId") Long userId, @Param("draftId") Long draftId);
+
+    /** 그 행들에서 같은 요리 표시를 지운다 (다른 요리 표시는 남는다) */
+    int deleteAiCartMenusOfSameDish(@Param("userId") Long userId, @Param("draftId") Long draftId);
+
+    /** 그 행들 중 이제 어떤 요리도 쓰지 않는 행을 장바구니에서 뺀다 */
+    int deleteWithoutAiCartMenu(@Param("cartItemIds") List<Long> cartItemIds, @Param("userId") Long userId);
+
     /** 장바구니 알레르기 검사 재료 (상품 이름·알레르기 표시·원재료). 장바구니 순서 */
     List<CartItemAllergyRow> findAllergyInfoByUserId(@Param("userId") Long userId);
 

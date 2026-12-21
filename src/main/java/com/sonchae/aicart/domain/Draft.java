@@ -26,6 +26,8 @@ public final class Draft {
     private Set<Long> allergenIds;
     /** 알레르기 표시가 없지만 사용자가 직접 확인하고 고른 상품 (이 대화의 알레르기를 바꾸면 비운다) */
     private Set<Long> confirmedProductIds;
+    /** 열량 낮게 (다이어트 중): 같은 재료의 상품 중 100g당 열량 표시가 낮은 쪽을 고른다 */
+    private boolean lowCalorie;
     private final List<Menu> menus;
 
     private Draft(Long id, Long userId, DraftStatus status, long version, Set<Long> allergenIds, Set<Long> confirmedProductIds,
@@ -79,6 +81,14 @@ public final class Draft {
             this.confirmedProductIds = Set.of();
         }
         this.allergenIds = Set.copyOf(allergenIds);
+    }
+
+    public boolean lowCalorie() {
+        return lowCalorie;
+    }
+
+    public void setLowCalorie(boolean lowCalorie) {
+        this.lowCalorie = lowCalorie;
     }
 
     public Set<Long> confirmedProductIds() {
@@ -239,11 +249,24 @@ public final class Draft {
                 Slot slot = slot(slotId);
                 boolean stillCovered = items.stream().anyMatch(i -> i.slotIds().contains(slotId));
                 if (!stillCovered) {
-                    slot.state = SlotState.OFF;
+                    if (slot.state != SlotState.EXCLUDED) {
+                        slot.state = SlotState.OFF;
+                    }
                 } else if (slot.state == SlotState.PINNED && items.stream().noneMatch(i -> i.pinned() && i.slotIds().contains(slotId))) {
                     slot.state = SlotState.AUTO;
                 }
             }
+        }
+
+        /**
+         * 완제품을 재료와 따로 더 담는다. 칸을 덮지 않는다 — 재료 구성은 그대로 두고 상품만 는다 (2026-12-21).
+         * 겹치는 재료를 뺄지는 사용자가 정한다. 이미 담긴 상품이면 400
+         */
+        public void addReadyMeal(Long productId) {
+            if (items.stream().anyMatch(i -> i.productId().equals(productId))) {
+                throw new GeneralException(AiCartErrorCode._INVALID_DRAFT_CHANGE);
+            }
+            items.add(DraftItem.of(productId, DraftItemKind.READY_MEAL, true, 1, List.of()));
         }
 
         /** 이 칸들 중 어떤 상품도 덮지 않는 자동·직접 칸을 안 담음으로 (바꾸기로 빠진 재료. 다음 칸 채우기가 채우지 않게) */
@@ -262,12 +285,6 @@ public final class Draft {
             items.clear();
             slots.forEach(s -> s.state = s.optional || s.basic ? SlotState.OFF : SlotState.AUTO);
             readyMealAllowed = true;
-        }
-
-        /** 완제품으로 바꾸기 전: 담긴 상품을 모두 빼고 (고정 포함) 고정 칸은 자동으로. 안 담음·집에 있음·직접 칸은 그대로 */
-        public void clearForReadyMeal() {
-            items.clear();
-            slots.stream().filter(s -> s.state == SlotState.PINNED).forEach(s -> s.state = SlotState.AUTO);
         }
 
         /** 칸 채우기 결과로 바꾼다. 고정 상품은 그대로 둔다 */

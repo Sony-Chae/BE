@@ -10,6 +10,8 @@ import com.sonchae.aicart.constants.AllergyVerdict;
 import com.sonchae.aicart.constants.CandidateStatus;
 import com.sonchae.aicart.domain.AllergyFilter;
 import com.sonchae.aicart.domain.AppliedAllergies;
+import com.sonchae.aicart.domain.Calories;
+import com.sonchae.aicart.domain.RankedCandidate;
 import com.sonchae.aicart.domain.CandidateCursor;
 import com.sonchae.aicart.domain.CandidateKey;
 import com.sonchae.aicart.domain.CandidatesToJudge;
@@ -130,8 +132,23 @@ public class IngredientCandidateService {
      * 필요하면 판정한다 (LLM) — 칸 채우기는 덮어야 하는 칸만 부른다.
      */
     public Optional<Long> findRecommendedProductId(Long menuIngredientId, AllergyFilter allergyFilter) {
+        return findRecommendedProductId(menuIngredientId, allergyFilter, false);
+    }
+
+    /**
+     * @param lowCalorie 열량 낮게 (다이어트 중): 추천 상품과 판정 묶음·등급이 같은 후보 중 100g당 열량이 가장 낮은 상품.
+     *                   추천 상품에 열량 표시가 없거나 견줄 후보가 없으면 그대로다 ({@link Calories#preferLower})
+     */
+    public Optional<Long> findRecommendedProductId(Long menuIngredientId, AllergyFilter allergyFilter, boolean lowCalorie) {
         IngredientCandidates candidates = select(menuIngredientService.get(menuIngredientId), allergyFilter, List.of());
-        return candidates.ranked().stream().findFirst().map(c -> c.product().getId());
+        List<RankedCandidate> ranked = candidates.ranked();
+        if (!lowCalorie || ranked.isEmpty()) {
+            return ranked.stream().findFirst().map(c -> c.product().getId());
+        }
+        CandidateKey top = ranked.getFirst().key();
+        List<RankedCandidate> tier = ranked.stream()
+                .filter(c -> c.key().batch() == top.batch() && c.key().fitRank() == top.fitRank()).toList();
+        return Optional.of(Calories.preferLower(tier, c -> c.product().getKcalPer100()).getFirst().product().getId());
     }
 
     /**

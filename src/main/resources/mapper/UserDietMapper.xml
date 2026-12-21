@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sonchae.allergen.mapper.UserDietMapper">
+
+    <select id="findLowCalorie" resultType="boolean">
+        SELECT low_calorie FROM user_diet WHERE user_id = #{userId}
+    </select>
+
+    <insert id="upsert">
+        INSERT INTO user_diet (user_id, low_calorie) VALUES (#{userId}, #{lowCalorie})
+        ON DUPLICATE KEY UPDATE low_calorie = #{lowCalorie}
+    </insert>
+</mapper>

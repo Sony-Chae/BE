@@ -15,8 +15,9 @@ public class DraftRow {
     private Long userId;
     private DraftStatus status;
     private Long version;
+    private Boolean lowCalorie;
 
-    public static DraftRow forInsert(Long userId) {
-        return new DraftRow(null, userId, DraftStatus.PREPARING, 0L);
+    public static DraftRow forInsert(Long userId, boolean lowCalorie) {
+        return new DraftRow(null, userId, DraftStatus.PREPARING, 0L, lowCalorie);
     }
 }

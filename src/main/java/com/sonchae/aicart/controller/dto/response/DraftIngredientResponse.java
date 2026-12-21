@@ -14,7 +14,8 @@ public record DraftIngredientResponse(
                 example = "REQUIRED") IngredientType type,
         @Schema(description = "이 요리에 맞는 상품 형태 (재료를 뽑을 때 정한 기준). 없으면 null", example = "찌개용 된장, 쌈장 제외")
         String criteria,
-        @Schema(description = "AUTO(서버가 채움) | DIY(직접: 재료 하나짜리 상품만) | PINNED(고른 상품으로 고정) | HOME(집에 있음) | OFF(안 담음)",
+        @Schema(description = "AUTO(서버가 채움) | DIY(직접: 재료 하나짜리 상품만) | PINNED(고른 상품으로 고정) | HOME(집에 있음) | OFF(안 담음) "
+                + "| EXCLUDED(빼 달라고 함: 이 재료가 든 완제품·묶음도 안 쓴다)",
                 example = "AUTO") SlotState state
 ) {
     public static DraftIngredientResponse of(DraftView.SlotView slot, String criteria) {

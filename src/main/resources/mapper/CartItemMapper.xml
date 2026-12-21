@@ -111,6 +111,34 @@
         ORDER BY c.id DESC
     </select>
 
+    <!-- 다시 담기(바꾸기): 이 초안과 같은 요리(menu_key)로 담아 둔 내 장바구니 행 -->
+    <select id="findIdsOfSameDish" resultType="long">
+        SELECT DISTINCT c.id
+        FROM cart_item c
+                 JOIN cart_item_ai_menu l ON l.cart_item_id = c.id
+                 JOIN ai_cart_draft_menu m ON m.id = l.draft_menu_id
+        WHERE c.user_id = #{userId}
+          AND m.menu_key IN (SELECT menu_key FROM ai_cart_draft_menu WHERE draft_id = #{draftId})
+    </select>
+
+    <delete id="deleteAiCartMenusOfSameDish">
+        DELETE l
+        FROM cart_item_ai_menu l
+                 JOIN cart_item c ON c.id = l.cart_item_id
+                 JOIN ai_cart_draft_menu m ON m.id = l.draft_menu_id
+                 JOIN (SELECT menu_key FROM ai_cart_draft_menu WHERE draft_id = #{draftId}) k ON k.menu_key = m.menu_key
+        WHERE c.user_id = #{userId}
+    </delete>
+
+    <delete id="deleteWithoutAiCartMenu">
+        DELETE c
+        FROM cart_item c
+                 LEFT JOIN cart_item_ai_menu l ON l.cart_item_id = c.id
+        WHERE c.user_id = #{userId}
+          AND l.cart_item_id IS NULL
+          AND c.id IN <foreach collection="cartItemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
     <!-- 내 장바구니 상품마다 담아 준 AI 장보기 요리 (먼저 담은 요리부터) -->
     <select id="findAiCartMenusByUserId" resultType="com.sonchae.cart.mapper.dto.CartItemAiMenuRow">
         SELECT l.cart_item_id  AS cart_item_id,

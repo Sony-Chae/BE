@@ -97,11 +97,25 @@ public class AiCartLlmClient {
         String stop = result == null ? null : result.getMetadata().getFinishReason();
         log.info("[ai-cart-llm] {} model={} in={} out={} stop={} {}ms", purpose, options.getModel(), inputTokens,
                 outputTokens, stop, (System.nanoTime() - started) / 1_000_000);
+        // 무엇을 묻고 무엇을 답했는지 (2026-12-21: 답을 남기지 않아 "들어간" 이 빼기로 읽힌 일을 뒤에 확인할 수 없었다).
+        // system 은 버전으로 알 수 있어 남기지 않는다. 길면 잘라서 한 줄로
+        log.info("[ai-cart-llm] {} user={} reply={}", purpose, oneLine(user), oneLine(result == null ? null : result.getOutput().getText()));
         // max_tokens 면 JSON 이 잘렸고, refusal 이면 답이 없다
         if (result == null || !StopReason.END_TURN.toString().equals(stop)) {
             throw new GeneralException(AiCartErrorCode._LLM_UNAVAILABLE);
         }
         return new LlmReply(result.getOutput().getText(), inputTokens, outputTokens);
+    }
+
+    private static final int LOG_MAX = 600;
+
+    /** 로그 한 줄용: 줄바꿈을 지우고 너무 길면 자른다 */
+    static String oneLine(String text) {
+        if (text == null) {
+            return "";
+        }
+        String flat = text.replaceAll("\\s+", " ").strip();
+        return flat.length() <= LOG_MAX ? flat : flat.substring(0, LOG_MAX) + "…(" + flat.length() + "자)";
     }
 
     /** 생각 끔: Sonnet 5.5 는 between_tools 만 받고 disabled 는 400, 그 밖(Haiku 5.5)은 disabled */

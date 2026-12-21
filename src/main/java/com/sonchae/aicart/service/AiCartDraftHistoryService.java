@@ -26,6 +26,18 @@ public class AiCartDraftHistoryService {
 
     private final AiCartDraftMapper mapper;
 
+    /**
+     * 내역에서 지운다 (버림으로 바꾼다 — 내역·조회에서 사라진다). 이미 장바구니에 담은 상품은 그대로 둔다.
+     * 없거나 남의 초안, 준비 중인 초안은 404
+     */
+    @Transactional
+    public void delete(Long userId, Long draftId) {
+        if (mapper.markAbandoned(draftId, userId) == 0) {
+            throw new com.sonchae.global.payload.exception.GeneralException(
+                    com.sonchae.global.payload.code.error.AiCartErrorCode._DRAFT_NOT_FOUND);
+        }
+    }
+
     @Transactional(readOnly = true)
     public CursorResponse<DraftHistoryResponse> getHistory(Long userId, DraftHistoryRequest request) {
         Long cursorId = request.cursor() == null ? null : DraftHistoryCursor.decode(request.cursor()).id();
