@@ -35,6 +35,16 @@ public final class DraftNotices {
         }
     }
 
+    /**
+     * 열량 낮게로 바뀐 재료 하나: 열량을 안 따졌으면 담았을 상품(fromKcal) 대신 지금 담긴 상품(toKcal). 100g당 kcal.
+     */
+    public record CalorieSwap(Long draftMenuId, Long slotId, Long productId, String ingredient, int fromKcal, int toKcal) {
+
+        public static CalorieSwap of(Long draftMenuId, Long slotId, Long productId, String ingredient, int fromKcal, int toKcal) {
+            return new CalorieSwap(draftMenuId, slotId, productId, ingredient, fromKcal, toKcal);
+        }
+    }
+
     private DraftNotices() {
     }
 
@@ -55,6 +65,13 @@ public final class DraftNotices {
     /** @param missingStatus 담지 못한 칸 id → 이유. 없는 칸은 "맞는 상품을 찾지 못했어요" */
     public static List<DraftNotice> build(DraftView view, Map<Long, Map<Long, ItemBasis>> basis, List<String> removedNames,
                                           Map<Long, ReadyMealAbsence> readyMealAbsences, Map<Long, CandidateStatus> missingStatus) {
+        return build(view, basis, removedNames, readyMealAbsences, missingStatus, List.of());
+    }
+
+    /** @param calorieSwaps 열량 낮게로 실제로 상품이 바뀐 재료 (열량 낮게가 꺼져 있으면 쓰지 않는다) */
+    public static List<DraftNotice> build(DraftView view, Map<Long, Map<Long, ItemBasis>> basis, List<String> removedNames,
+                                          Map<Long, ReadyMealAbsence> readyMealAbsences, Map<Long, CandidateStatus> missingStatus,
+                                          List<CalorieSwap> calorieSwaps) {
         List<DraftNotice> notices = new ArrayList<>();
         removedNames.forEach(name -> notices.add(DraftNotice.of(DraftNoticeType.REMOVED_PINNED, null, List.of(), null,
                 Josa.eunNeun(name) + " 알레르기나 품절로 장바구니에서 뺐어요.")));
@@ -62,9 +79,15 @@ public final class DraftNotices {
             return notices;
         }
         if (view.lowCalorie()) {
-            notices.add(DraftNotice.of(DraftNoticeType.LOW_CALORIE, null, List.of(), null,
-                    "다이어트 중이라고 하셔서 같은 재료의 상품 중 100g당 열량 표시가 낮은 쪽으로 골랐어요. "
-                            + "열량 표시가 없는 상품은 비교하지 못했어요."));
+            // 재료마다: 실제로 바뀐 것만 말한다. 바뀐 게 없으면 그렇다고 한 줄
+            calorieSwaps.forEach(s -> notices.add(DraftNotice.of(DraftNoticeType.LOW_CALORIE, s.draftMenuId(), List.of(s.slotId()),
+                    s.productId(), Josa.eunNeun(s.ingredient()) + " 100g당 " + s.fromKcal() + "kcal 상품 대신 " + s.toKcal()
+                            + "kcal 상품으로 골랐어요.")));
+            if (calorieSwaps.isEmpty()) {
+                notices.add(DraftNotice.of(DraftNoticeType.LOW_CALORIE, null, List.of(), null,
+                        "다이어트 중이라고 하셨지만 열량이 더 낮은 상품으로 바꿀 재료가 없어 그대로 담았어요. "
+                                + "열량 표시가 없는 상품은 비교하지 못해요."));
+            }
         }
         for (DraftView.MenuView menu : view.menus()) {
             notices.addAll(ofMenu(menu, basis.getOrDefault(menu.draftMenuId(), Map.of()), readyMealAbsences.get(menu.draftMenuId()),
@@ -132,7 +155,7 @@ public final class DraftNotices {
                 // 따로 더 담은 완제품 (칸을 덮지 않는다): 재료와 겹쳐 담겼다고 알리고, 뺄지는 사용자가 정한다
                 boolean extraReadyMeal = item.kind() == DraftItemKind.READY_MEAL && item.slotIds().isEmpty();
                 String text = extraReadyMeal
-                        ? Josa.eunNeun(names(contained, slots)) + " 완제품 " + item.name() + "에도 들어 있어요. 겹치면 재료를 빼 주세요."
+                        ? Josa.eunNeun(names(contained, slots)) + " 완제품 " + Josa.euroRo(item.name()) + " 대신할 수 있어요. 겹치면 재료를 빼 주세요."
                         : Josa.eunNeun(names(contained, slots)) + " " + item.name() + "에 들어 있어서 빼도 돼요.";
                 notices.add(DraftNotice.of(DraftNoticeType.CONTAINED, menu.draftMenuId(), contained, item.productId(), text));
             }

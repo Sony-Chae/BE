@@ -1,5 +1,6 @@
 package com.sonchae.aicart.service;
 
+import com.sonchae.aicart.domain.DraftNotices.CalorieSwap;
 import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.aicart.domain.IngredientCandidates;
 import com.sonchae.aicart.controller.dto.response.DraftMissingSlotResponse;
@@ -93,7 +94,8 @@ public class AiCartDraftResponder {
         List<String> removedNames = removedPinnedProductIds.stream()
                 .map(id -> products.containsKey(id) ? products.get(id).getName() : "고정한 상품")
                 .toList();
-        List<DraftNoticeResponse> notices = DraftNotices.build(view, basis, removedNames, Map.of(), missingStatus).stream()
+        List<CalorieSwap> calorieSwaps = view.lowCalorie() && view.status().editable() ? calorieSwaps(view, filter, products) : List.of();
+        List<DraftNoticeResponse> notices = DraftNotices.build(view, basis, removedNames, Map.of(), missingStatus, calorieSwaps).stream()
                 .map(DraftNoticeResponse::from).toList();
         List<DraftRemovedItemResponse> removedItems = removals.stream()
                 .map(r -> DraftRemovedItemResponse.of(r.draftMenuId(), r.productId(),
@@ -101,6 +103,40 @@ public class AiCartDraftResponder {
                 .toList();
         return DraftResponse.of(view.draftId(), view.status(), view.version(), view.allergenIds(), view.lowCalorie(), menus, notices,
                 removedPinnedProductIds, removedItems, addedProductIds);
+    }
+
+    /**
+     * 열량 낮게로 실제로 바뀐 재료: 자동으로 고른 낱개 상품마다, 열량을 안 따졌으면 담았을 상품(후보 맨 앞)과 견줘
+     * 둘 다 열량 표시가 있고 지금 상품이 더 낮을 때만. 저장된 판정만 쓴다 (LLM 없음). 직접 고른 상품(고정)은 말하지 않는다
+     */
+    private List<CalorieSwap> calorieSwaps(DraftView view, AllergyFilter filter, Map<Long, IngredientCandidateRow> products) {
+        List<CalorieSwap> swaps = new ArrayList<>();
+        for (DraftView.MenuView menu : view.menus()) {
+            Map<Long, DraftView.SlotView> slots = menu.slots().stream()
+                    .collect(Collectors.toMap(DraftView.SlotView::slotId, Function.identity(), (a, b) -> a));
+            for (DraftView.ItemView item : menu.items()) {
+                DraftView.SlotView slot = item.slotIds().size() == 1 ? slots.get(item.slotIds().getFirst()) : null;
+                IngredientCandidateRow picked = products.get(item.productId());
+                if (item.pinned() || item.kind() != DraftItemKind.SINGLE || slot == null || slot.menuIngredientId() == null
+                        || picked == null || picked.getKcalPer100() == null) {
+                    continue;
+                }
+                IngredientCandidateRow normal;
+                try {
+                    normal = candidateService.coverStatus(slot.menuIngredientId(), filter).ranked().stream().findFirst()
+                            .map(c -> c.product()).orElse(null);
+                } catch (GeneralException e) { // 재료 목록 버전이 바뀌어 그 재료가 없다
+                    normal = null;
+                }
+                if (normal == null || normal.getId().equals(item.productId()) || normal.getKcalPer100() == null
+                        || normal.getKcalPer100() <= picked.getKcalPer100()) {
+                    continue;
+                }
+                swaps.add(CalorieSwap.of(menu.draftMenuId(), slot.slotId(), item.productId(), slot.ingredient(),
+                        normal.getKcalPer100(), picked.getKcalPer100()));
+            }
+        }
+        return swaps;
     }
 
     /**

@@ -518,7 +518,7 @@ class AiCartDraftServiceTest {
         assertThat(menu.readyMeals()).extracting(DraftReadyMealResponse::inDraft).containsExactly(true);
         assertThat(added.addedProductIds()).containsExactly(readyMeal);
         assertThat(added.notices()).extracting(DraftNoticeResponse::type, DraftNoticeResponse::text).contains(tuple(DraftNoticeType.CONTAINED,
-                "테스트햄·테스트소시지·테스트고추장·테스트고춧가루는 완제품 테스트전골에도 들어 있어요. 겹치면 재료를 빼 주세요."));
+                "테스트햄·테스트소시지·테스트고추장·테스트고춧가루는 완제품 테스트전골로 대신할 수 있어요. 겹치면 재료를 빼 주세요."));
 
         // 재료를 바꿔 다시 계산해도 완제품은 남고, 완제품을 빼도 재료는 그대로
         DraftResult home = draftService.apply(userId, draftId, 2L,
@@ -909,7 +909,8 @@ class AiCartDraftServiceTest {
         assertThat(low.menus().getFirst().items()).extracting(DraftItemResponse::name, DraftItemResponse::kcalPer100)
                 .contains(tuple("테스트고추장B", 180)).doesNotContain(tuple("테스트고추장A", 300));
         assertThat(low.menus().getFirst().items()).extracting(DraftItemResponse::name).contains("테스트전골모듬햄"); // 열량 없는 상품은 그대로
-        assertThat(low.notices()).extracting(DraftNoticeResponse::type).contains(DraftNoticeType.LOW_CALORIE);
+        assertThat(low.notices()).filteredOn(n -> n.type() == DraftNoticeType.LOW_CALORIE).extracting(DraftNoticeResponse::text)
+                .containsExactly("테스트고추장은 100g당 300kcal 상품 대신 180kcal 상품으로 골랐어요.");
         assertThat(slot(draftService.get(userId, draftId).menus().getFirst(), "테스트고춧가루").state()).isEqualTo(SlotState.EXCLUDED);
 
         ChatReplyResponse reply = chat(draftId, 3L, "칼로리는 상관없어", "[{\"type\": \"NORMAL_CALORIE\"}]");
