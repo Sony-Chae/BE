@@ -85,7 +85,9 @@ public class AiCartDraftService {
      */
     public DraftCreateResponse createDraft(Long userId, DraftCreateRequest request) {
         RequestInterpretation interpretation = interpretationService.interpret(request.message());
-        Long draftId = create(userId, interpretation.menus(), interpretation.conditions());
+        // 조건이 있으면 조건 조각이 아니라 사용자 말 전체로 동작을 고른다 (조각만 주면 "들어간" 을 빼기로 읽기도 한다)
+        String conditions = interpretation.conditions().isBlank() ? "" : request.message();
+        Long draftId = create(userId, interpretation.menus(), conditions);
         draftStore.saveRequestMessage(draftId, request.message());
         return DraftCreateResponse.of(responder.respond(get(userId, draftId), List.of()),
                 interpretation.allergens().stream().map(Allergen::getId).toList(), interpretation.unsupported());
@@ -232,7 +234,7 @@ public class AiCartDraftService {
      */
     public DraftResult apply(Long userId, Long draftId, long expectedVersion, List<DraftChange> changes) {
         Draft draft = draftStore.load(userId, draftId);
-        if (draft.status() != DraftStatus.DRAFTING) {
+        if (!draft.status().editable()) { // 담은 뒤에도 고칠 수 있다. 저장하면 작성 중으로 돌아간다
             throw new GeneralException(AiCartErrorCode._DRAFT_NOT_READY);
         }
         if (draft.version() != expectedVersion) {
@@ -254,6 +256,7 @@ public class AiCartDraftService {
                 }
                 case DraftChange.Unpin c -> draft.menuOfSlot(c.slotId()).unpin(c.slotId());
                 case DraftChange.RemoveItem c -> draft.menuOfItem(c.productId()).removeItem(c.productId());
+                case DraftChange.AddReadyMeal c -> addReadyMeal(draft, c.draftMenuId(), c.productId());
                 case DraftChange.ResetMenu c -> draft.menu(c.draftMenuId()).reset();
                 case DraftChange.SetAllergies c -> draft.setAllergenIds(c.allergenIds());
             }
@@ -280,22 +283,22 @@ public class AiCartDraftService {
     }
 
     /**
-     * 완제품 켜기·끄기. 끄기("직접 요리로")는 고른 상품을 두고 나머지를 재료로 다시 꾸린다.
-     * 켜기("완제품으로")는 장바구니 전체를 완제품으로 바꾸라는 요청이라, 쓸 수 있는 완제품이 있으면 고른 상품도 모두 뺀다
-     * (고른 상품 옆에 완제품이 겹쳐 담기지 않게). 쓸 수 있는 완제품이 없으면 켜기만 한다
+     * 완제품 켜기·끄기. 완제품은 자동으로 담지 않으므로 (2026-12-21) 값만 바꾼다. 이어지는 전체 다시 계산이
+     * 예전에 자동으로 담긴 완제품을 묶음·낱개로 바꾼다
      */
     private void setReadyMealAllowed(Draft draft, Long draftMenuId, boolean allowed) {
+        draft.menu(draftMenuId).setReadyMealAllowed(allowed);
+    }
+
+    /** 완제품을 재료와 따로 더 담는다. 이 메뉴의 쓸 수 있는 (재고·알레르기) 완제품이 아니면 400 */
+    private void addReadyMeal(Draft draft, Long draftMenuId, Long productId) {
         Draft.Menu menu = draft.menu(draftMenuId);
-        menu.setReadyMealAllowed(allowed);
-        if (!allowed) {
-            return;
+        boolean usable = substituteService.findUsable(menu.menuName(), allergyService.filterOf(draft)).stream()
+                .anyMatch(s -> s.kind() == SubstituteKind.READY_MEAL && s.productId().equals(productId));
+        if (!usable) {
+            throw new GeneralException(AiCartErrorCode._INVALID_DRAFT_CHANGE);
         }
-        AllergyFilter filter = allergyService.filterOf(draft);
-        boolean readyMealExists = substituteService.findUsable(menu.menuName(), filter).stream()
-                .anyMatch(s -> s.kind() == SubstituteKind.READY_MEAL);
-        if (readyMealExists) {
-            menu.clearForReadyMeal();
-        }
+        menu.addReadyMeal(productId);
     }
 
     /** 메뉴 id → (상품 id → 담긴 상품) */
@@ -391,13 +394,16 @@ public class AiCartDraftService {
                     menu.dropPinned(item.productId());
                 }
             }
+            // 사용자가 빼 달라고 한 재료를 대신하거나 그 재료가 든 완제품·묶음은 쓰지 않는다 (직접 고른 상품은 둔다)
+            Set<Long> withExcluded = withExcluded(menu, substitutes);
             List<DraftItem> kept = new ArrayList<>();
             if (keepComputed) {
                 for (DraftItem item : menu.items()) {
                     if (item.pinned() || unusable.contains(item.productId())) {
                         continue;
                     }
-                    DraftRemovalReason notWanted = notWanted(menu, item);
+                    DraftRemovalReason notWanted = withExcluded.contains(item.productId()) && item.kind() != DraftItemKind.SINGLE
+                            ? DraftRemovalReason.REQUESTED : notWanted(menu, item);
                     if (notWanted == null) {
                         kept.add(item);
                     } else {
@@ -407,13 +413,19 @@ public class AiCartDraftService {
             }
 
             List<PinnedItem> fixed = new ArrayList<>();
-            menu.pinnedItems().forEach(i -> fixed.add(PinnedItem.of(i.productId(), Set.copyOf(i.slotIds()))));
+            // 따로 더 담은 완제품은 칸을 덮지 않아 칸 채우기에 넣지 않는다
+            menu.pinnedItems().stream().filter(i -> !i.slotIds().isEmpty())
+                    .forEach(i -> fixed.add(PinnedItem.of(i.productId(), Set.copyOf(i.slotIds()))));
             kept.forEach(i -> fixed.add(PinnedItem.of(i.productId(), Set.copyOf(i.slotIds()))));
             List<DraftSlot> slots = menu.slots().stream().map(Draft.Slot::toDraftSlot).toList();
-            // 빈 칸 채우기에는 완제품을 쓰지 않는다 — 직접 고른 상품 옆에 완제품이 섞이지 않게 (2026-12-20).
-            // 완제품은 처음 만들기·완제품 켜기·처음 추천으로 되돌리기 (전체 다시 계산) 때만
-            boolean readyMeal = menu.readyMealAllowed() && !keepComputed;
-            CoverCandidates candidates = coverJudgingOnlyNeeded(slots, readyMeal, fixed, autoSubstitutes(substitutes), filter);
+            // 완제품은 자동으로 담지 않는다 (2026-12-21): 묶음 → 낱개 순으로만 꾸리고, 완제품은 사용자가 [완제품 보기] 에서 더 담는다.
+            // 빈 칸 채우기에는 묶음도 쓰지 않고 그 재료의 상품만 쓴다 — 재료 하나를 다시 담았는데 묶음이 담기거나,
+            // 재료별로 바꾼 묶음이 남은 칸을 채우려고 다시 담기지 않게. 그 재료의 상품이 없으면 "못 찾음" 으로 둔다.
+            // 묶음은 처음 만들기·처음 추천으로 되돌리기 (전체 다시 계산) 때만
+            boolean readyMeal = false;
+            List<SubstituteProduct> usableForFill = keepComputed ? List.of()
+                    : autoSubstitutes(substitutes.stream().filter(s -> !withExcluded.contains(s.productId())).toList());
+            CoverCandidates candidates = coverJudgingOnlyNeeded(slots, readyMeal, fixed, usableForFill, filter);
             SlotCover.Result result = candidates.solve();
             Set<Long> fixedIds = fixed.stream().map(PinnedItem::productId).collect(Collectors.toSet());
             List<DraftItem> computed = new ArrayList<>(kept);
@@ -425,6 +437,20 @@ public class AiCartDraftService {
             menu.replaceComputed(computed);
         }
         return removed;
+    }
+
+    /** 사용자가 빼 달라고 한 재료 (EXCLUDED 칸) 를 대신하거나 그 재료가 든 완제품·묶음 */
+    private static Set<Long> withExcluded(Draft.Menu menu, List<SubstituteProduct> substitutes) {
+        Set<Long> excluded = menu.slots().stream()
+                .filter(s -> s.state() == SlotState.EXCLUDED && s.menuIngredientId() != null)
+                .map(Draft.Slot::menuIngredientId).collect(Collectors.toSet());
+        if (excluded.isEmpty()) {
+            return Set.of();
+        }
+        return substitutes.stream()
+                .filter(s -> s.coveredIngredientIds().stream().anyMatch(excluded::contains)
+                        || s.containedIngredientIds().stream().anyMatch(excluded::contains))
+                .map(SubstituteProduct::productId).collect(Collectors.toSet());
     }
 
     private static boolean usable(DraftItem item, Set<Long> usableSingles, Set<Long> usableSubstitutes) {
@@ -543,7 +569,9 @@ public class AiCartDraftService {
         Set<Long> productIds = new HashSet<>();
         draft.menus().forEach(m -> m.items().forEach(i -> productIds.add(i.productId())));
         Map<Long, String> names = draftStore.findProductNames(productIds);
-        return DraftView.of(draft.id(), draft.status(), version, draft.allergenIds(),
+        // 저장한 뒤의 모습 (버전이 읽을 때와 다르다) 이면, 담은 초안은 작성 중으로 돌아가 있다
+        DraftStatus status = draft.status() == DraftStatus.COMMITTED && version != draft.version() ? DraftStatus.DRAFTING : draft.status();
+        return DraftView.of(draft.id(), status, version, draft.allergenIds(),
                 draft.menus().stream().map(m -> m.view(names)).toList());
     }
 }

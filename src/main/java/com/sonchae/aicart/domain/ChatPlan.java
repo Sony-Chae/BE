@@ -131,8 +131,8 @@ public record ChatPlan(List<ChatActionResult> results, List<DraftChange> changes
                         pinnedCount = (int) view.menus().stream().flatMap(m -> m.items().stream()).filter(DraftView.ItemView::pinned).count();
                     }
                     wholeCart.addAll(changes);
-                    results.add(ChatActionResult.of(action.type(), changes.isEmpty() ? ChatActionStatus.UNCHANGED : ChatActionStatus.APPLIED,
-                            List.of(), List.of()));
+                    results.add(ChatActionResult.of(action.type(), action.type() == ChatActionType.READY_MEAL ? ChatActionStatus.INFO
+                            : changes.isEmpty() ? ChatActionStatus.UNCHANGED : ChatActionStatus.APPLIED, List.of(), List.of()));
                 }
                 case ALLERGY -> {
                     if (action.targets().isEmpty()) {
@@ -169,13 +169,13 @@ public record ChatPlan(List<ChatActionResult> results, List<DraftChange> changes
     }
 
     private static boolean isWholeCart(ChatActionType type) {
-        return type == ChatActionType.READY_MEAL || type == ChatActionType.COOK_MYSELF || type == ChatActionType.RESET;
+        return type == ChatActionType.RESET; // 장바구니 전체를 다시 꾸리는 동작
     }
 
     /** 바꿀 칸 상태. 이미 그 상태면 null (다시 꾸리는 중이면 늘 적용) */
     private static SlotState targetState(ChatActionType type, SlotState current, boolean rebuilds) {
         SlotState to = switch (type) {
-            case EXCLUDE -> SlotState.OFF;
+            case EXCLUDE -> SlotState.EXCLUDED;
             case HAVE -> SlotState.HOME;
             default -> SlotState.AUTO;
         };
@@ -183,28 +183,26 @@ public record ChatPlan(List<ChatActionResult> results, List<DraftChange> changes
             return to;
         }
         if (type == ChatActionType.INCLUDE) {
-            return current == SlotState.OFF || current == SlotState.HOME ? to : null;
+            return current == SlotState.OFF || current == SlotState.HOME || current == SlotState.EXCLUDED ? to : null;
         }
         return current == to ? null : to;
     }
 
     /**
-     * 완제품으로: 이미 완제품이 담겼으면 바꾸지 않는다 (다시 꾸려도 같은 완제품). 직접 요리로: 완제품이 담긴 메뉴만 끈다
-     * (직접 고른 완제품이면 고정을 먼저 푼다. 첫 요청 조건이면 모든 메뉴를 끈다). 처음 추천으로: 모든 메뉴
+     * 완제품으로: 바꾸지 않는다 — 완제품은 화면의 [완제품 보기] 에서 직접 더 담는다 (2026-12-21, 결과는 INFO).
+     * 직접 요리로: 담긴 완제품을 뺀다. 따로 더 담은 완제품은 그 상품만 빼고, 예전에 자동으로 담긴 완제품은 재료로 다시 꾸린다
+     * (직접 고른 완제품이면 고정을 먼저 푼다). 첫 요청 조건이면 할 일이 없다 (처음부터 재료로 꾸린다). 처음 추천으로: 모든 메뉴
      */
     private static List<DraftChange> wholeCartChanges(DraftView view, ChatActionType type, boolean beforeCart) {
         List<DraftChange> changes = new ArrayList<>();
         switch (type) {
-            case READY_MEAL -> {
-                boolean hasReadyMeal = view.menus().stream().flatMap(m -> m.items().stream()).anyMatch(i -> i.kind() == DraftItemKind.READY_MEAL);
-                if (!hasReadyMeal) {
-                    view.menus().forEach(m -> changes.add(DraftChange.setReadyMealAllowed(m.draftMenuId(), true)));
-                }
-            }
+            case READY_MEAL -> { }
             case COOK_MYSELF -> view.menus().forEach(m -> {
                 List<DraftView.ItemView> readyMeals = m.items().stream().filter(i -> i.kind() == DraftItemKind.READY_MEAL).toList();
-                if (beforeCart ? m.readyMealAllowed() : !readyMeals.isEmpty()) {
-                    readyMeals.stream().filter(DraftView.ItemView::pinned).forEach(i -> changes.add(DraftChange.unpin(i.slotIds().getFirst())));
+                readyMeals.stream().filter(i -> i.slotIds().isEmpty()).forEach(i -> changes.add(DraftChange.removeItem(i.productId())));
+                List<DraftView.ItemView> covering = readyMeals.stream().filter(i -> !i.slotIds().isEmpty()).toList();
+                if (!beforeCart && !covering.isEmpty()) {
+                    covering.stream().filter(DraftView.ItemView::pinned).forEach(i -> changes.add(DraftChange.unpin(i.slotIds().getFirst())));
                     changes.add(DraftChange.setReadyMealAllowed(m.draftMenuId(), false));
                 }
             });

@@ -63,7 +63,7 @@
     <select id="findOpen" resultType="com.sonchae.aicart.mapper.dto.DraftRow">
         SELECT id, user_id, status, version
         FROM ai_cart_draft
-        WHERE id = #{draftId} AND user_id = #{userId} AND status IN ('PREPARING', 'DRAFTING', 'FAILED')
+        WHERE id = #{draftId} AND user_id = #{userId} AND status IN ('PREPARING', 'DRAFTING', 'FAILED', 'COMMITTED')
     </select>
 
     <select id="findById" resultType="com.sonchae.aicart.mapper.dto.DraftRow">
@@ -118,17 +118,26 @@
         ORDER BY x.draft_item_id, x.draft_slot_id
     </select>
 
-    <!-- 장바구니로 넘기기: 작성 중이고 본 버전 그대로일 때만. 바뀐 행이 0 이면 그 사이 바뀌었거나 이미 넘겼다 -->
+    <!-- 장바구니로 넘기기: 본 버전 그대로일 때만 (작성 중, 또는 담은 뒤 다시 담기). 바뀐 행이 0 이면 그 사이 바뀌었거나 방금 넘겼다 -->
     <update id="markCommitted">
         UPDATE ai_cart_draft
         SET status = 'COMMITTED', version = version + 1
-        WHERE id = #{draftId} AND version = #{version} AND status = 'DRAFTING'
+        WHERE id = #{draftId} AND version = #{version} AND status IN ('DRAFTING', 'COMMITTED')
     </update>
 
+    <!-- 내역에서 지우기: 내 작성 중·담은 초안만 버림으로 (행은 남긴다). 준비 중은 계산이 끝나며 상태를 바꾸므로 지우지 않는다 -->
+    <update id="markAbandoned">
+        UPDATE ai_cart_draft
+        SET status = 'ABANDONED'
+        WHERE id = #{draftId} AND user_id = #{userId} AND status IN ('DRAFTING', 'COMMITTED')
+    </update>
+
+    <!-- 저장: 담은 뒤에 고치면 작성 중으로 돌아간다 -->
     <update id="increaseVersion">
         UPDATE ai_cart_draft
-        SET version = version + 1
-        WHERE id = #{draftId} AND version = #{version} AND status IN ('PREPARING', 'DRAFTING')
+        SET version = version + 1,
+            status  = IF(status = 'COMMITTED', 'DRAFTING', status)
+        WHERE id = #{draftId} AND version = #{version} AND status IN ('PREPARING', 'DRAFTING', 'COMMITTED')
     </update>
 
     <select id="findConfirmedProductIds" resultType="long">

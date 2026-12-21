@@ -4,7 +4,9 @@ import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.aicart.domain.IngredientCandidates;
 import com.sonchae.aicart.controller.dto.response.DraftMissingSlotResponse;
 import com.sonchae.aicart.constants.CandidateStatus;
-import com.sonchae.aicart.domain.ReadyMealAbsence;
+import com.sonchae.aicart.constants.MenuFit;
+import com.sonchae.aicart.constants.SlotState;
+import com.sonchae.aicart.controller.dto.response.DraftReadyMealResponse;
 import com.sonchae.aicart.domain.AllergyFilter;
 import com.sonchae.aicart.constants.SubstituteKind;
 import com.sonchae.aicart.constants.AllergyVerdict;
@@ -85,12 +87,13 @@ public class AiCartDraftResponder {
                             .toList(),
                     menu.items().stream().map(i -> DraftItemResponse.of(i, products.get(i.productId()), menuBasis.get(i.productId())))
                             .toList(),
-                    menu.uncoveredSlotIds(), missingSlots(menu, filter, missingStatus)));
+                    menu.uncoveredSlotIds(), missingSlots(menu, filter, missingStatus),
+                    view.status().editable() ? readyMeals(menu, menuKey, filter) : List.of()));
         }
         List<String> removedNames = removedPinnedProductIds.stream()
                 .map(id -> products.containsKey(id) ? products.get(id).getName() : "고정한 상품")
                 .toList();
-        List<DraftNoticeResponse> notices = DraftNotices.build(view, basis, removedNames, readyMealAbsences(view), missingStatus).stream()
+        List<DraftNoticeResponse> notices = DraftNotices.build(view, basis, removedNames, Map.of(), missingStatus).stream()
                 .map(DraftNoticeResponse::from).toList();
         List<DraftRemovedItemResponse> removedItems = removals.stream()
                 .map(r -> DraftRemovedItemResponse.of(r.draftMenuId(), r.productId(),
@@ -130,44 +133,42 @@ public class AiCartDraftResponder {
     }
 
     /**
-     * 완제품이 안 담긴 메뉴마다 그 이유: 직접 요리로 바꿨거나, 저장된 완제품 판정은 있는데 지금 알레르기·재고로 쓸 수 있는 게
-     * 하나도 없을 때 (칸 채우기와 같은 거르기). 쓸 수 있는 완제품이 있는데 안 담긴 경우 (고른 상품이 있어서 등) 는 말하지 않는다
+     * 이 요리의 쓸 수 있는 완제품 (저장된 판정만, LLM 없음): 재고가 있고 알레르기가 표시로 없으며, 빼 달라고 한 재료가 들지 않은 것.
+     * 맞음이 먼저, 그다음 애매. 들어 있는 재료는 대체 판정의 "대신함 + 들어 있음" 을 이 초안의 재료 이름으로 (참고용)
      */
-    private Map<Long, ReadyMealAbsence> readyMealAbsences(DraftView view) {
-        Map<Long, ReadyMealAbsence> out = new HashMap<>();
-        AllergyFilter filter = null;
-        for (DraftView.MenuView menu : view.menus()) {
-            if (menu.slots().isEmpty() || menu.items().stream().anyMatch(i -> i.kind() == DraftItemKind.READY_MEAL)) {
-                continue;
-            }
-            if (!menu.readyMealAllowed()) {
-                out.put(menu.draftMenuId(), ReadyMealAbsence.cookMyselfChosen());
-                continue;
-            }
-            List<Long> readyMeals = resultStore.findSubstitutes(MenuIngredientService.menuKey(menu.menuName()), SubstitutePrompt.VERSION)
-                    .entrySet().stream().filter(e -> e.getValue().kind() == SubstituteKind.READY_MEAL).map(Map.Entry::getKey).toList();
-            if (readyMeals.isEmpty()) {
-                continue;
-            }
-            if (filter == null) {
-                filter = allergyService.filterOf(view.allergenIds());
-            }
-            boolean allergy = false;
-            boolean unconfirmed = false;
-            boolean outOfStock = false;
-            boolean usable = false;
-            for (IngredientCandidateRow p : productMapper.findCandidatesByIds(readyMeals)) {
-                AllergyVerdict verdict = filter.judge(p.getId(), p.getAllergy(), p.getRawMaterials());
-                allergy |= verdict == AllergyVerdict.PRESENT;
-                unconfirmed |= verdict == AllergyVerdict.UNCONFIRMED;
-                outOfStock |= verdict == AllergyVerdict.ABSENT && !p.isInStock();
-                usable |= verdict == AllergyVerdict.ABSENT && p.isInStock();
-            }
-            if (!usable && (allergy || unconfirmed || outOfStock)) {
-                out.put(menu.draftMenuId(), ReadyMealAbsence.unavailable(allergy, unconfirmed, outOfStock));
-            }
+    private List<DraftReadyMealResponse> readyMeals(DraftView.MenuView menu, String menuKey, AllergyFilter filter) {
+        if (menu.slots().isEmpty()) {
+            return List.of();
         }
-        return out;
+        Map<Long, Substitute> readyMeals = resultStore.findSubstitutes(menuKey, SubstitutePrompt.VERSION).entrySet().stream()
+                .filter(e -> e.getValue().kind() == SubstituteKind.READY_MEAL)
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        if (readyMeals.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, DraftView.SlotView> slotOfIngredient = menu.slots().stream().filter(s -> s.menuIngredientId() != null)
+                .collect(Collectors.toMap(DraftView.SlotView::menuIngredientId, Function.identity(), (a, b) -> a));
+        Map<Long, MenuFitJudgement> fits = resultStore.findMenuFits(menuKey, MenuFitPrompt.VERSION);
+        Set<Long> inDraft = menu.items().stream().map(DraftView.ItemView::productId).collect(Collectors.toSet());
+        List<DraftReadyMealResponse> result = new ArrayList<>();
+        List<IngredientCandidateRow> products = productMapper.findCandidatesByIds(List.copyOf(readyMeals.keySet())).stream()
+                .filter(p -> p.isInStock() && filter.judge(p.getId(), p.getAllergy(), p.getRawMaterials()) == AllergyVerdict.ABSENT)
+                .sorted(java.util.Comparator.comparing((IngredientCandidateRow p) ->
+                        fits.get(p.getId()) != null && fits.get(p.getId()).fit() == MenuFit.MATCH ? 0 : 1)
+                        .thenComparing(IngredientCandidateRow::getId))
+                .toList();
+        for (IngredientCandidateRow product : products) {
+            Substitute substitute = readyMeals.get(product.getId());
+            List<DraftView.SlotView> slots = java.util.stream.Stream.concat(
+                            substitute.coveredIngredientIds().stream(), substitute.containedIngredientIds().stream())
+                    .map(slotOfIngredient::get).filter(Objects::nonNull).distinct().toList();
+            if (slots.stream().anyMatch(s -> s.state() == SlotState.EXCLUDED)) {
+                continue; // 빼 달라고 한 재료가 든 완제품
+            }
+            result.add(DraftReadyMealResponse.of(product, slots.stream().map(DraftView.SlotView::ingredient).toList(),
+                    inDraft.contains(product.getId())));
+        }
+        return result;
     }
 
     /** 재료 하나짜리 상품은 그 칸의 재료 적합도, 대신할 상품은 메뉴 적합 확인 + 대체 판정에서 */

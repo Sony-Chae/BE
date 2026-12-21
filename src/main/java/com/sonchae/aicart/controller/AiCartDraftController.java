@@ -22,6 +22,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -61,6 +62,12 @@ public class AiCartDraftController implements AiCartDraftSpecification {
     public ResponseEntity<DraftResponse> updateDraft(@LoginUser Long userId, @PathVariable Long draftId,
                                                      @Valid @RequestBody DraftUpdateRequest request) {
         return ResponseEntity.ok(draftService.updateDraft(userId, draftId, request));
+    }
+
+    @DeleteMapping("/{draftId}")
+    public ResponseEntity<Void> deleteDraft(@LoginUser Long userId, @PathVariable Long draftId) {
+        historyService.delete(userId, draftId);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{draftId}/messages")

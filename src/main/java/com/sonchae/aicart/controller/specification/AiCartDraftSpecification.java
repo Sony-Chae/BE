@@ -117,7 +117,7 @@ public interface AiCartDraftSpecification {
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "401", description = "로그인 필요",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
-    @ApiResponse(responseCode = "404", description = "없거나 남의 초안, 이미 담은 초안 (AICART404-DRAFT)",
+    @ApiResponse(responseCode = "404", description = "없거나 남의 초안, 지운 초안 (AICART404-DRAFT)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "409", description = "그 사이에 바뀜 (AICART409-DRAFT_VERSION) 또는 준비 중·준비 실패 초안 (AICART409-DRAFT_NOT_READY)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
@@ -127,9 +127,23 @@ public interface AiCartDraftSpecification {
                                                   @Parameter(description = "초안 id", example = "1") Long draftId,
                                                   ChatMessageRequest request);
 
+    @Operation(summary = "장바구니 초안 지우기 (내역에서 삭제)",
+            description = "작성 중·담은 초안을 내역에서 지웁니다. 지운 초안은 내역·조회에 나오지 않습니다 (이후 404). "
+                    + "이미 장바구니에 담은 상품은 그대로 둡니다. 준비 중인 초안은 지울 수 없습니다 (404)")
+    @ApiResponse(responseCode = "204", description = "지움")
+    @ApiResponse(responseCode = "401", description = "로그인 필요",
+            content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
+    @ApiResponse(responseCode = "404", description = "없거나 남의 초안, 준비 중·이미 지운 초안 (AICART404-DRAFT)",
+            content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
+    ResponseEntity<Void> deleteDraft(@Parameter(hidden = true) Long userId,
+                                     @Parameter(description = "초안 id", example = "1") Long draftId);
+
     @Operation(summary = "장바구니 초안 담기",
-            description = "초안의 상품을 장바구니에 담고 초안을 끝냅니다 (이후 조회·변경은 404). 한 번에 담겨서 일부만 담기지 않고, "
-                    + "두 번 눌러도 한 번만 담깁니다.\n\n"
+            description = "초안의 상품을 장바구니에 담고 초안을 담음(COMMITTED)으로 바꿉니다. 한 번에 담겨서 일부만 담기지 않고, "
+                    + "두 번 눌러도 한 번만 담깁니다 (담으면 버전이 오릅니다).\n\n"
+                    + "- 담은 뒤에도 초안을 조회·변경할 수 있고 (변경하면 작성 중으로 돌아감) 다시 담을 수 있습니다\n"
+                    + "- mode: 장바구니에 같은 요리로 담아 둔 상품이 있을 때. ADD(기본) 는 그대로 두고 더 담고, REPLACE 는 그 상품을 빼고 "
+                    + "이 초안으로 바꿉니다 (다른 요리도 쓰는 상품은 남김). 같은 요리는 요리 이름 키로 봅니다 (다른 초안이 담은 것 포함)\n"
                     + "- 담은 상품마다 그 요리를 남깁니다 (장바구니 응답의 aiCartMenus). 두 요리가 같은 상품을 쓰면 요리가 둘이 됩니다\n"
                     + "- 초안 상품이 장바구니에 이미 있으면 묻지 않고 그 상품에 요리를 더합니다. 수량은 더하지 않고, "
                     + "초안 수량보다 적을 때만 초안 수량으로 올립니다\n"

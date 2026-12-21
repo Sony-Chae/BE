@@ -12,7 +12,7 @@ public sealed interface DraftChange {
     record SetSlotState(Long slotId, SlotState state) implements DraftChange {
     }
 
-    /** "직접 할거야" 면 false (완제품을 쓰지 않는다) */
+    /** 예전 초안용: 자동으로 담긴 완제품을 재료로 다시 꾸린다 (false). 지금은 완제품을 자동으로 담지 않는다 */
     record SetReadyMealAllowed(Long draftMenuId, boolean allowed) implements DraftChange {
     }
 
@@ -29,6 +29,10 @@ public sealed interface DraftChange {
 
     /** 담긴 상품을 뺀다. 그 상품만 덮던 칸은 안 담음이 된다 (다른 상품으로 다시 채우지 않는다) */
     record RemoveItem(Long productId) implements DraftChange {
+    }
+
+    /** 완제품을 재료와 따로 더 담는다 (재료 구성은 그대로). 이 메뉴의 쓸 수 있는 완제품이어야 한다 */
+    record AddReadyMeal(Long draftMenuId, Long productId) implements DraftChange {
     }
 
     /** 이 메뉴를 처음 추천으로 되돌린다: 고정을 모두 풀고, 칸 상태를 처음 값으로, 완제품 켜기. 알레르기는 그대로 */
@@ -61,6 +65,10 @@ public sealed interface DraftChange {
 
     static DraftChange removeItem(Long productId) {
         return new RemoveItem(productId);
+    }
+
+    static DraftChange addReadyMeal(Long draftMenuId, Long productId) {
+        return new AddReadyMeal(draftMenuId, productId);
     }
 
     static DraftChange resetMenu(Long draftMenuId) {

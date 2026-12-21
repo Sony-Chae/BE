@@ -8,8 +8,13 @@ public enum DraftStatus {
     DRAFTING,
     /** 처음 계산에 실패했다 (LLM 응답 없음, 재료를 못 찾음 등). 새로 만들어야 한다 */
     FAILED,
-    /** 장바구니에 담았다 */
+    /** 장바구니에 담았다. 담은 뒤에도 고칠 수 있고 (고치면 작성 중으로 돌아간다) 다시 담을 수 있다 (2026-12-21) */
     COMMITTED,
     /** 버려졌다 */
-    ABANDONED
+    ABANDONED;
+
+    /** 보고 바꾸고 담을 수 있는 상태 (작성 중 · 담은 뒤) */
+    public boolean editable() {
+        return this == DRAFTING || this == COMMITTED;
+    }
 }

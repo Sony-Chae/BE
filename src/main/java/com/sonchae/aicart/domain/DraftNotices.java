@@ -58,7 +58,7 @@ public final class DraftNotices {
         List<DraftNotice> notices = new ArrayList<>();
         removedNames.forEach(name -> notices.add(DraftNotice.of(DraftNoticeType.REMOVED_PINNED, null, List.of(), null,
                 Josa.eunNeun(name) + " 알레르기나 품절로 장바구니에서 뺐어요.")));
-        if (view.status() != DraftStatus.DRAFTING) {
+        if (!view.status().editable()) {
             return notices;
         }
         for (DraftView.MenuView menu : view.menus()) {
@@ -124,8 +124,12 @@ public final class DraftNotices {
             Set<Long> elsewhere = coveredByOthers(menu, item.productId());
             List<Long> contained = b.containedSlotIds().stream().filter(elsewhere::contains).toList();
             if (!contained.isEmpty()) {
-                notices.add(DraftNotice.of(DraftNoticeType.CONTAINED, menu.draftMenuId(), contained, item.productId(),
-                        Josa.eunNeun(names(contained, slots)) + " " + item.name() + "에 들어 있어서 빼도 돼요."));
+                // 따로 더 담은 완제품 (칸을 덮지 않는다): 재료와 겹쳐 담겼다고 알리고, 뺄지는 사용자가 정한다
+                boolean extraReadyMeal = item.kind() == DraftItemKind.READY_MEAL && item.slotIds().isEmpty();
+                String text = extraReadyMeal
+                        ? Josa.eunNeun(names(contained, slots)) + " 완제품 " + item.name() + "에도 들어 있어요. 겹치면 재료를 빼 주세요."
+                        : Josa.eunNeun(names(contained, slots)) + " " + item.name() + "에 들어 있어서 빼도 돼요.";
+                notices.add(DraftNotice.of(DraftNoticeType.CONTAINED, menu.draftMenuId(), contained, item.productId(), text));
             }
         }
         Set<Long> containedInItems = new HashSet<>();
@@ -144,7 +148,8 @@ public final class DraftNotices {
                     Josa.eunNeun(names(atHome, slots)) + " 집에 있다고 하셔서 담지 않았어요."));
         }
         List<Long> excluded = menu.slots().stream()
-                .filter(s -> !s.optional() && !s.basic() && s.state() == SlotState.OFF && !containedInItems.contains(s.slotId()))
+                .filter(s -> s.state() == SlotState.EXCLUDED
+                        || !s.optional() && !s.basic() && s.state() == SlotState.OFF && !containedInItems.contains(s.slotId()))
                 .map(DraftView.SlotView::slotId)
                 .toList();
         if (!excluded.isEmpty()) {

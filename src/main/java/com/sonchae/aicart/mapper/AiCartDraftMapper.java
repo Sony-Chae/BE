@@ -49,6 +49,9 @@ public interface AiCartDraftMapper {
     /** staleSeconds 초보다 오래 준비 중인 초안 (멈춘 준비 정리용). 기준은 DB 시계 */
     List<Long> findStalePreparing(@Param("staleSeconds") long staleSeconds, @Param("limit") int limit);
 
+    /** 내 작성 중·담은 초안을 버림으로. 바뀐 행이 0 이면 없거나 남의 초안, 준비 중·이미 지운 초안 */
+    int markAbandoned(@Param("draftId") Long draftId, @Param("userId") Long userId);
+
     int markCommitted(@Param("draftId") Long draftId, @Param("version") long version);
 
     int updateStatus(@Param("draftId") Long draftId, @Param("from") DraftStatus from, @Param("to") DraftStatus to);

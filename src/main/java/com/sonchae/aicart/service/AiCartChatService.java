@@ -36,7 +36,7 @@ public class AiCartChatService {
     /** LLM 호출이 있어 트랜잭션을 걸지 않는다 (바꾸기는 updateDraft 의 트랜잭션) */
     public ChatReplyResponse reply(Long userId, Long draftId, ChatMessageRequest request) {
         DraftView view = draftService.get(userId, draftId);
-        if (view.status() != DraftStatus.DRAFTING) {
+        if (!view.status().editable()) {
             throw new GeneralException(AiCartErrorCode._DRAFT_NOT_READY);
         }
         List<ChatAction> actions = actionService.choose(view, request.message());

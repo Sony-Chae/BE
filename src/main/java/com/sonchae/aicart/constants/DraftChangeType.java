@@ -12,6 +12,8 @@ public enum DraftChangeType {
     UNPIN,
     /** 상품 빼기: productId. 그 상품만 덮던 칸은 안 담음 */
     REMOVE_ITEM,
+    /** 완제품 더 담기: draftMenuId + productId. 재료는 그대로 두고 완제품만 추가 */
+    ADD_READY_MEAL,
     /** 처음 추천으로 되돌리기: draftMenuId */
     RESET_MENU,
     /** 이 대화의 알레르기 통째로 바꾸기: allergenIds */
