@@ -12,10 +12,12 @@ import java.util.Set;
  * @param status  준비 중이면 메뉴 이름만 있고 칸·상품은 비어 있다
  * @param version 다음 변경 때 보낼 버전
  */
-public record DraftView(Long draftId, DraftStatus status, long version, Set<Long> allergenIds, List<MenuView> menus) {
+public record DraftView(Long draftId, DraftStatus status, long version, Set<Long> allergenIds, boolean lowCalorie,
+                        List<MenuView> menus) {
 
-    public static DraftView of(Long draftId, DraftStatus status, long version, Set<Long> allergenIds, List<MenuView> menus) {
-        return new DraftView(draftId, status, version, Set.copyOf(allergenIds), List.copyOf(menus));
+    public static DraftView of(Long draftId, DraftStatus status, long version, Set<Long> allergenIds, boolean lowCalorie,
+                               List<MenuView> menus) {
+        return new DraftView(draftId, status, version, Set.copyOf(allergenIds), lowCalorie, List.copyOf(menus));
     }
 
     /** @param uncoveredSlotIds 덮어야 하는데 쓸 수 있는 상품이 없는 칸 ("없음") */

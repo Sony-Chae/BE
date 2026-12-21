@@ -52,6 +52,8 @@ public interface AiCartDraftMapper {
     /** 내 작성 중·담은 초안을 버림으로. 바뀐 행이 0 이면 없거나 남의 초안, 준비 중·이미 지운 초안 */
     int markAbandoned(@Param("draftId") Long draftId, @Param("userId") Long userId);
 
+    int updateLowCalorie(@Param("draftId") Long draftId, @Param("lowCalorie") boolean lowCalorie);
+
     int markCommitted(@Param("draftId") Long draftId, @Param("version") long version);
 
     int updateStatus(@Param("draftId") Long draftId, @Param("from") DraftStatus from, @Param("to") DraftStatus to);

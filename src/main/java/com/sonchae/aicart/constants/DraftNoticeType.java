@@ -23,5 +23,7 @@ public enum DraftNoticeType {
     /** 집에 있다고 해서 담지 않았다 (칸 HOME) */
     AT_HOME,
     /** 필요한 재료인데 빼기로 해서 담지 않았다 (대화·✕·바꾸기로 뺀 칸) */
-    EXCLUDED
+    EXCLUDED,
+    /** 열량 낮게 (다이어트 중) 로 골랐다 */
+    LOW_CALORIE
 }

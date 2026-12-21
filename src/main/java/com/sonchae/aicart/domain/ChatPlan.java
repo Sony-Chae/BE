@@ -22,7 +22,7 @@ import java.util.Set;
  *       ("채소" → 양파·대파) 가 하나라도 있으면 전부 물어본다. 직접 고른 상품이 있는데 완제품으로 바꾸는 것도 물어본다.</li>
  *   <li>장바구니 전체를 바꾸는 동작 (완제품으로·직접 요리로·처음 추천으로) 은 첫 번째 하나만 쓰고, 재료 동작보다 먼저 적용한다.</li>
  *   <li>LLM 이 짐작했다고 표시한 동작 (unsure) 이 장바구니를 바꾸면 물어본다.</li>
- *   <li>알레르기는 거르는 쪽이라 물어보지 않는다.</li>
+ *   <li>알레르기는 거르는 쪽이라 물어보지 않는다. 열량 낮게 켜기·끄기도 묻지 않는다 (말 한마디로 되돌릴 수 있다).</li>
  * </ul>
  *
  * @param results     동작마다 처리 결과 (답 문장용)
@@ -43,7 +43,8 @@ public record ChatPlan(List<ChatActionResult> results, List<DraftChange> changes
      */
     public static ChatPlan ofConditions(DraftView view, List<ChatAction> actions) {
         List<ChatAction> allowed = actions.stream().filter(a -> a.type() == ChatActionType.EXCLUDE || a.type() == ChatActionType.HAVE
-                || a.type() == ChatActionType.INCLUDE || a.type() == ChatActionType.COOK_MYSELF).toList();
+                || a.type() == ChatActionType.INCLUDE || a.type() == ChatActionType.COOK_MYSELF
+                || a.type() == ChatActionType.LOW_CALORIE).toList();
         return build(view, allowed, "", Resolution.of(List.of()), true);
     }
 
@@ -147,6 +148,19 @@ public record ChatPlan(List<ChatActionResult> results, List<DraftChange> changes
                     results.add(ChatActionResult.of(ChatActionType.ALLERGY, names.isEmpty() ? ChatActionStatus.NOT_FOUND
                             : added ? ChatActionStatus.APPLIED : ChatActionStatus.UNCHANGED, names, allergies.unsupported()));
                 }
+                case LOW_CALORIE, NORMAL_CALORIE -> {
+                    // 열량 낮게 켜기·끄기: 이미 그 상태면 바꾸지 않는다. 한 말에 둘 다 있으면 처음 것만
+                    boolean to = action.type() == ChatActionType.LOW_CALORIE;
+                    boolean already = allergyChanges.stream().anyMatch(c -> c instanceof DraftChange.SetLowCalorie);
+                    if (already) {
+                        continue;
+                    }
+                    if (view.lowCalorie() != to) {
+                        allergyChanges.add(DraftChange.setLowCalorie(to));
+                    }
+                    results.add(ChatActionResult.of(action.type(), view.lowCalorie() != to ? ChatActionStatus.APPLIED
+                            : ChatActionStatus.UNCHANGED, List.of(), List.of()));
+                }
                 case NEW_MENU -> {
                     if (!action.targets().isEmpty()) {
                         results.add(ChatActionResult.of(ChatActionType.NEW_MENU, ChatActionStatus.INFO, action.targets(), List.of()));
@@ -155,7 +169,8 @@ public record ChatPlan(List<ChatActionResult> results, List<DraftChange> changes
                 case UNSUPPORTED -> results.add(ChatActionResult.of(ChatActionType.UNSUPPORTED, ChatActionStatus.INFO, List.of(), List.of()));
             }
             boolean changedHere = wholeCart.size() + slotChanges.size() + allergyChanges.size() > changesBefore;
-            unsureChange |= action.unsure() && changedHere && action.type() != ChatActionType.ALLERGY;
+            unsureChange |= action.unsure() && changedHere && action.type() != ChatActionType.ALLERGY
+                    && action.type() != ChatActionType.LOW_CALORIE && action.type() != ChatActionType.NORMAL_CALORIE;
         }
 
         List<DraftChange> changes = new ArrayList<>(wholeCart);

@@ -17,5 +17,7 @@ public enum DraftChangeType {
     /** 처음 추천으로 되돌리기: draftMenuId */
     RESET_MENU,
     /** 이 대화의 알레르기 통째로 바꾸기: allergenIds */
-    SET_ALLERGIES
+    SET_ALLERGIES,
+    /** 열량 낮게 (다이어트 중) 켜기·끄기: lowCalorie */
+    SET_LOW_CALORIE
 }

@@ -1,5 +1,6 @@
 package com.sonchae.aicart.service;
 
+import com.sonchae.aicart.domain.Calories;
 import com.sonchae.aicart.domain.ChatPlan;
 import com.sonchae.aicart.constants.AllergyVerdict;
 import com.sonchae.aicart.constants.DraftItemKind;
@@ -72,6 +73,7 @@ public class AiCartDraftService {
     private final FitJudgementService fitJudgementService;
     private final AiCartAllergyService allergyService;
     private final UserAllergenService userAllergenService;
+    private final com.sonchae.allergen.service.UserDietService userDietService;
     private final ProductMapper productMapper;
     private final AiCartDraftExecutor executor;
     private final AiCartDraftNotifier notifier;
@@ -129,7 +131,7 @@ public class AiCartDraftService {
             throw new GeneralException(AiCartErrorCode._NO_MENU);
         }
         Set<Long> allergenIds = Resolution.of(userAllergenService.findAllergens(userId)).allergenIds();
-        Long draftId = draftStore.create(userId, allergenIds, List.copyOf(seeds.values()));
+        Long draftId = draftStore.create(userId, allergenIds, userDietService.isLowCalorie(userId), List.copyOf(seeds.values()));
         String menuNames = seeds.values().stream().map(MenuSeed::menuName).collect(Collectors.joining("·"));
 
         CompletableFuture<Prepared> preparing = executor.supply(() -> prepare(draftId, conditions));
@@ -208,6 +210,7 @@ public class AiCartDraftService {
                 switch (change) {
                     case DraftChange.SetSlotState c -> draft.menuOfSlot(c.slotId()).setSlotState(c.slotId(), c.state());
                     case DraftChange.SetReadyMealAllowed c -> draft.menu(c.draftMenuId()).setReadyMealAllowed(c.allowed());
+                    case DraftChange.SetLowCalorie c -> draft.setLowCalorie(c.lowCalorie());
                     default -> { }
                 }
             }
@@ -240,7 +243,9 @@ public class AiCartDraftService {
         if (draft.version() != expectedVersion) {
             throw new GeneralException(AiCartErrorCode._DRAFT_VERSION_CONFLICT);
         }
-        boolean rebuild = changes.stream().anyMatch(c -> c instanceof DraftChange.SetReadyMealAllowed || c instanceof DraftChange.ResetMenu);
+        // 열량 낮게를 실제로 바꾸면 고르는 기준이 달라지니 처음부터 다시 고른다 (직접 고른 상품·칸 상태는 그대로)
+        boolean rebuild = changes.stream().anyMatch(c -> c instanceof DraftChange.SetReadyMealAllowed || c instanceof DraftChange.ResetMenu
+                || c instanceof DraftChange.SetLowCalorie l && l.lowCalorie() != draft.lowCalorie());
         Map<Long, Map<Long, DraftItem>> before = itemsOfMenus(draft);
         Map<Long, DraftRemovalReason> reasons = new HashMap<>();
         for (DraftChange change : changes) {
@@ -259,11 +264,13 @@ public class AiCartDraftService {
                 case DraftChange.AddReadyMeal c -> addReadyMeal(draft, c.draftMenuId(), c.productId());
                 case DraftChange.ResetMenu c -> draft.menu(c.draftMenuId()).reset();
                 case DraftChange.SetAllergies c -> draft.setAllergenIds(c.allergenIds());
+                case DraftChange.SetLowCalorie c -> draft.setLowCalorie(c.lowCalorie());
             }
             DraftRemovalReason reason = switch (change) {
                 case DraftChange.Pin c -> DraftRemovalReason.SWAPPED;
                 case DraftChange.ResetMenu c -> DraftRemovalReason.REBUILT;
                 case DraftChange.SetReadyMealAllowed c -> DraftRemovalReason.REBUILT;
+                case DraftChange.SetLowCalorie c -> DraftRemovalReason.REBUILT;
                 default -> DraftRemovalReason.REQUESTED;
             };
             removedBetween(beforeChange, itemsOfMenus(draft)).forEach(id -> reasons.putIfAbsent(id, reason));
@@ -425,7 +432,8 @@ public class AiCartDraftService {
             boolean readyMeal = false;
             List<SubstituteProduct> usableForFill = keepComputed ? List.of()
                     : autoSubstitutes(substitutes.stream().filter(s -> !withExcluded.contains(s.productId())).toList());
-            CoverCandidates candidates = coverJudgingOnlyNeeded(slots, readyMeal, fixed, usableForFill, filter);
+            CoverCandidates candidates = coverJudgingOnlyNeeded(slots, readyMeal, fixed,
+                    draft.lowCalorie() ? lowerCalorieFirst(usableForFill) : usableForFill, filter, draft.lowCalorie());
             SlotCover.Result result = candidates.solve();
             Set<Long> fixedIds = fixed.stream().map(PinnedItem::productId).collect(Collectors.toSet());
             List<DraftItem> computed = new ArrayList<>(kept);
@@ -506,7 +514,7 @@ public class AiCartDraftService {
      * 예외: 판정 전에는 한 상품이 두 칸의 기본인지 몰라 따로 센다. 완제품이 있으면 단일 재료 판정은 0번.
      */
     private CoverCandidates coverJudgingOnlyNeeded(List<DraftSlot> slots, boolean readyMealAllowed, List<PinnedItem> fixed,
-                                                   List<SubstituteProduct> substitutes, AllergyFilter filter) {
+                                                   List<SubstituteProduct> substitutes, AllergyFilter filter, boolean lowCalorie) {
         Map<Long, Long> judged = new HashMap<>();   // 판정 칸 id → 추천 상품 (없으면 null)
         while (true) {
             Map<Long, Long> defaults = new HashMap<>();
@@ -530,8 +538,30 @@ public class AiCartDraftService {
                 return candidates;
             }
             toJudge.forEach(ingredientId -> judged.put(ingredientId,
-                    candidateService.findRecommendedProductId(ingredientId, filter).orElse(null)));
+                    candidateService.findRecommendedProductId(ingredientId, filter, lowCalorie).orElse(null)));
         }
+    }
+
+    /**
+     * 열량 낮게: 같은 재료들을 맡고 메뉴 적합도도 같은 묶음끼리만 100g당 열량이 낮은 쪽을 앞세운다 (열량이 둘 다 있을 때만).
+     * 맡는 재료가 다른 묶음이나 묶음 대 낱개는 견주지 않는다
+     */
+    private List<SubstituteProduct> lowerCalorieFirst(List<SubstituteProduct> substitutes) {
+        if (substitutes.size() < 2) {
+            return substitutes;
+        }
+        Map<Long, Integer> kcal = new HashMap<>();
+        productMapper.findCandidatesByIds(substitutes.stream().map(SubstituteProduct::productId).toList())
+                .forEach(p -> kcal.put(p.getId(), p.getKcalPer100()));
+        Map<List<Object>, List<SubstituteProduct>> groups = new LinkedHashMap<>();
+        substitutes.forEach(s -> groups.computeIfAbsent(sameCover(s), k -> new ArrayList<>()).add(s));
+        Map<List<Object>, java.util.Iterator<SubstituteProduct>> reordered = new HashMap<>();
+        groups.forEach((key, group) -> reordered.put(key, Calories.preferLower(group, s -> kcal.get(s.productId())).iterator()));
+        return substitutes.stream().map(s -> reordered.get(sameCover(s)).next()).toList();
+    }
+
+    private static List<Object> sameCover(SubstituteProduct substitute) {
+        return List.of(substitute.kind(), substitute.menuFit(), Set.copyOf(substitute.coveredIngredientIds()));
     }
 
     /** 자리표시 상품 id: 판정 칸 id 의 음수 (실제 상품 id 는 양수) */
@@ -571,7 +601,7 @@ public class AiCartDraftService {
         Map<Long, String> names = draftStore.findProductNames(productIds);
         // 저장한 뒤의 모습 (버전이 읽을 때와 다르다) 이면, 담은 초안은 작성 중으로 돌아가 있다
         DraftStatus status = draft.status() == DraftStatus.COMMITTED && version != draft.version() ? DraftStatus.DRAFTING : draft.status();
-        return DraftView.of(draft.id(), status, version, draft.allergenIds(),
+        return DraftView.of(draft.id(), status, version, draft.allergenIds(), draft.lowCalorie(),
                 draft.menus().stream().map(m -> m.view(names)).toList());
     }
 }

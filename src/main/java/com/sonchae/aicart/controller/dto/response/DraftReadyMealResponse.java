@@ -15,10 +15,11 @@ public record DraftReadyMealResponse(
         @Schema(description = "용량", example = "500g") String capacity,
         @Schema(description = "이 상품에 들어 있는 이 요리의 재료 (참고용 판정. 이 값으로 재료를 빼지 않는다)", example = "[\"김치\", \"돼지고기\", \"두부\"]")
         List<String> ingredients,
-        @Schema(description = "이미 이 초안에 담겼는지", example = "false") boolean inDraft
+        @Schema(description = "이미 이 초안에 담겼는지", example = "false") boolean inDraft,
+        @Schema(description = "100g(ml)당 열량 kcal. 영양성분에서 읽지 못하면 null", example = "183") Integer kcalPer100
 ) {
     public static DraftReadyMealResponse of(IngredientCandidateRow product, List<String> ingredients, boolean inDraft) {
         return new DraftReadyMealResponse(product.getId(), product.getName(), product.getPrice(), product.getSalePrice(),
-                product.getDiscountRate(), product.getImageUrl(), product.getCapacity(), List.copyOf(ingredients), inDraft);
+                product.getDiscountRate(), product.getImageUrl(), product.getCapacity(), List.copyOf(ingredients), inDraft, product.getKcalPer100());
     }
 }

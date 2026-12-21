@@ -26,6 +26,8 @@ public final class Draft {
     private Set<Long> allergenIds;
     /** 알레르기 표시가 없지만 사용자가 직접 확인하고 고른 상품 (이 대화의 알레르기를 바꾸면 비운다) */
     private Set<Long> confirmedProductIds;
+    /** 열량 낮게 (다이어트 중): 같은 재료의 상품 중 100g당 열량 표시가 낮은 쪽을 고른다 */
+    private boolean lowCalorie;
     private final List<Menu> menus;
 
     private Draft(Long id, Long userId, DraftStatus status, long version, Set<Long> allergenIds, Set<Long> confirmedProductIds,
@@ -79,6 +81,14 @@ public final class Draft {
             this.confirmedProductIds = Set.of();
         }
         this.allergenIds = Set.copyOf(allergenIds);
+    }
+
+    public boolean lowCalorie() {
+        return lowCalorie;
+    }
+
+    public void setLowCalorie(boolean lowCalorie) {
+        this.lowCalorie = lowCalorie;
     }
 
     public Set<Long> confirmedProductIds() {

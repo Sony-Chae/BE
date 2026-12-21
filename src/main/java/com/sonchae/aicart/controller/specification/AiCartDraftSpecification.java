@@ -81,6 +81,9 @@ public interface AiCartDraftSpecification {
                     + "- RESET_MENU: 처음 추천으로 되돌리기. 고정을 모두 풀고 칸 상태를 처음 값으로 돌린 뒤 다시 꾸림 (알레르기는 그대로)\n"
                     + "- REMOVE_ITEM: 담긴 상품 빼기. 그 상품만 덮던 칸은 안 담음(OFF) 이 되고 다른 상품으로 다시 채우지 않음\n"
                     + "- SET_ALLERGIES: 이 대화의 알레르기를 통째로 바꿈. 걸리는 상품은 빼고 removedItems(ALLERGY)·notices 로 알림\n"
+                    + "- SET_LOW_CALORIE: 열량 낮게 (다이어트 중) 켜기·끄기. 같은 재료의 상품 중 100g당 열량 표시(kcalPer100)가 낮은 쪽을 고름. "
+                    + "열량이 둘 다 있는 상품끼리만, 판정 등급이 같을 때만 견줌. 값이 바뀌면 직접 고른 상품·칸 상태는 두고 나머지를 다시 고름. "
+                    + "새 초안은 내 식단 설정(GET /api/users/me/diet)으로 시작\n"
                     + "- 다시 계산은 담긴 상품을 그대로 두고 비게 된 칸만 채움 (완제품은 쓰지 않음). 완제품 켜기·끄기, RESET_MENU 만 처음부터 다시 꾸림\n"
                     + "- 빠진 상품은 removedItems 에 이유와 함께, 새로 담긴 상품은 addedProductIds\n"
                     + "- version 은 마지막으로 본 초안의 version")

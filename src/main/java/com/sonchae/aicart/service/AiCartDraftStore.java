@@ -47,7 +47,13 @@ public class AiCartDraftStore {
     /** 준비 중 초안을 만든다: 이 대화의 알레르기와 메뉴만. 칸·담긴 상품은 아직 없다 (버전 0) */
     @Transactional
     public Long create(Long userId, Set<Long> allergenIds, List<MenuSeed> menus) {
-        DraftRow draft = DraftRow.forInsert(userId);
+        return create(userId, allergenIds, false, menus);
+    }
+
+    /** @param lowCalorie 열량 낮게 (회원의 건강 정보 값이나 첫 요청의 말) */
+    @Transactional
+    public Long create(Long userId, Set<Long> allergenIds, boolean lowCalorie, List<MenuSeed> menus) {
+        DraftRow draft = DraftRow.forInsert(userId, lowCalorie);
         mapper.insertDraft(draft);
         if (!allergenIds.isEmpty()) {
             mapper.insertAllergens(draft.getId(), allergenIds);
@@ -107,8 +113,10 @@ public class AiCartDraftStore {
                 .map(m -> Draft.Menu.of(m.getId(), m.getMenuKey(), m.getMenuName(), m.getReadyMealAllowed(),
                         slotsOfMenu.getOrDefault(m.getId(), List.of()), itemsOfMenu.getOrDefault(m.getId(), List.of())))
                 .toList();
-        return Draft.of(draft.getId(), draft.getUserId(), draft.getStatus(), draft.getVersion(),
+        Draft loaded = Draft.of(draft.getId(), draft.getUserId(), draft.getStatus(), draft.getVersion(),
                 new HashSet<>(mapper.findAllergenIds(draftId)), new HashSet<>(mapper.findConfirmedProductIds(draftId)), menus);
+        loaded.setLowCalorie(Boolean.TRUE.equals(draft.getLowCalorie()));
+        return loaded;
     }
 
     /** 조건과 담긴 상품을 통째로 쓴다. 읽은 뒤 다른 요청이 먼저 저장했으면 409 이고 아무것도 쓰지 않는다 */
@@ -117,6 +125,7 @@ public class AiCartDraftStore {
         if (mapper.increaseVersion(draft.id(), draft.version()) == 0) {
             throw new GeneralException(AiCartErrorCode._DRAFT_VERSION_CONFLICT);
         }
+        mapper.updateLowCalorie(draft.id(), draft.lowCalorie());
         mapper.deleteAllergens(draft.id());
         if (!draft.allergenIds().isEmpty()) {
             mapper.insertAllergens(draft.id(), draft.allergenIds());

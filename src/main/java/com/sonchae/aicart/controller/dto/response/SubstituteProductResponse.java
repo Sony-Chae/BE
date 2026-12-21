@@ -26,7 +26,8 @@ public record SubstituteProductResponse(
         @Schema(description = "들어 있는 재료 이름 (containedIngredientIds 와 같은 순서)", example = "[\"베이크드빈\"]")
         List<String> containedIngredients,
         @Schema(description = "메뉴와 맞는 정도. MATCH(그 메뉴) | AMBIGUOUS(포함되지만 완전히 같은 요리인지 애매, 맞음 뒤에 온다)", example = "MATCH")
-        MenuFit menuFit
+        MenuFit menuFit,
+        @Schema(description = "100g(ml)당 열량 kcal. 영양성분에서 읽지 못하면 null", example = "183") Integer kcalPer100
 ) {
     public static SubstituteProductResponse of(SubstituteProduct substitute, IngredientCandidateRow product,
                                                Map<Long, String> ingredientNames) {
@@ -35,6 +36,6 @@ public record SubstituteProductResponse(
         return new SubstituteProductResponse(product.getId(), product.getName(), product.getPrice(), product.getSalePrice(),
                 product.getDiscountRate(), product.getImageUrl(), product.getCapacity(), covered,
                 covered.stream().map(ingredientNames::get).toList(), optional, optional.stream().map(ingredientNames::get).toList(),
-                substitute.menuFit());
+                substitute.menuFit(), product.getKcalPer100());
     }
 }

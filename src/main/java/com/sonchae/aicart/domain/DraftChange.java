@@ -43,6 +43,14 @@ public sealed interface DraftChange {
     record SetAllergies(Set<Long> allergenIds) implements DraftChange {
     }
 
+    /** 열량 낮게 (다이어트 중) 켜기·끄기. 바뀌면 직접 고른 상품·칸 상태는 두고 나머지를 다시 고른다 */
+    record SetLowCalorie(boolean lowCalorie) implements DraftChange {
+    }
+
+    static DraftChange setLowCalorie(boolean lowCalorie) {
+        return new SetLowCalorie(lowCalorie);
+    }
+
     static DraftChange setSlotState(Long slotId, SlotState state) {
         return new SetSlotState(slotId, state);
     }

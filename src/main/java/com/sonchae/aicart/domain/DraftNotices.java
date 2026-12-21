@@ -61,6 +61,11 @@ public final class DraftNotices {
         if (!view.status().editable()) {
             return notices;
         }
+        if (view.lowCalorie()) {
+            notices.add(DraftNotice.of(DraftNoticeType.LOW_CALORIE, null, List.of(), null,
+                    "다이어트 중이라고 하셔서 같은 재료의 상품 중 100g당 열량 표시가 낮은 쪽으로 골랐어요. "
+                            + "열량 표시가 없는 상품은 비교하지 못했어요."));
+        }
         for (DraftView.MenuView menu : view.menus()) {
             notices.addAll(ofMenu(menu, basis.getOrDefault(menu.draftMenuId(), Map.of()), readyMealAbsences.get(menu.draftMenuId()),
                     missingStatus));

@@ -2,6 +2,7 @@ package com.sonchae.aicart.service;
 
 import com.sonchae.global.common.CursorResponse;
 import com.sonchae.allergen.constants.AllergenSource;
+import com.sonchae.allergen.controller.dto.request.UserDietUpdateRequest;
 import com.sonchae.aicart.constants.AllergyVerdict;
 import com.sonchae.aicart.controller.dto.request.DraftHistoryRequest;
 import com.sonchae.aicart.controller.dto.response.DraftHistoryResponse;
@@ -115,6 +116,7 @@ class AiCartDraftServiceTest {
     @Autowired AiCartDraftCommitService commitService;
     @Autowired OrderService orderService;
     @Autowired PaymentService paymentService;
+    @Autowired com.sonchae.allergen.service.UserDietService userDietService;
     @MockitoBean AiCartLlmClient llmClient;
     @MockitoBean FitJudgementService fitJudgementService;
     @Autowired AiCartChatService chatService;
@@ -172,6 +174,7 @@ class AiCartDraftServiceTest {
     void cleanUp() {
         String users = "(SELECT id FROM users WHERE provider_id LIKE '" + PROVIDER_ID + "%')";
         jdbc.update("DELETE FROM cart_item WHERE user_id IN " + users);
+        jdbc.update("DELETE FROM user_diet WHERE user_id IN " + users);
         jdbc.update("DELETE FROM order_payment WHERE order_id IN (SELECT id FROM orders WHERE user_id IN " + users + ")");
         jdbc.update("DELETE FROM order_item WHERE order_id IN (SELECT id FROM orders WHERE user_id IN " + users + ")");
         jdbc.update("DELETE FROM orders WHERE user_id IN " + users);
@@ -502,7 +505,7 @@ class AiCartDraftServiceTest {
         Long readyMeal = productIds.get("테스트전골");
 
         DraftResponse added = draftService.updateDraft(userId, draftId, new DraftUpdateRequest(1L, List.of(
-                new DraftChangeRequest(DraftChangeType.ADD_READY_MEAL, null, before.draftMenuId(), null, null, readyMeal, null, null))));
+                new DraftChangeRequest(DraftChangeType.ADD_READY_MEAL, null, before.draftMenuId(), null, null, readyMeal, null, null, null))));
 
         DraftMenuResponse menu = added.menus().getFirst();
         assertThat(menu.items()).extracting(DraftItemResponse::name)
@@ -723,7 +726,7 @@ class AiCartDraftServiceTest {
         Long menuId = draftService.get(userId, draftId).menus().getFirst().draftMenuId();
 
         DraftResponse response = draftService.updateDraft(userId, draftId, new DraftUpdateRequest(1L, List.of(
-                new DraftChangeRequest(DraftChangeType.SET_READY_MEAL_ALLOWED, null, menuId, null, false, null, null, null))));
+                new DraftChangeRequest(DraftChangeType.SET_READY_MEAL_ALLOWED, null, menuId, null, false, null, null, null, null))));
 
         assertThat(response.version()).isEqualTo(2L);
         DraftItemResponse ham = response.menus().getFirst().items().stream().filter(i -> i.name().equals("테스트전골모듬햄")).findFirst()
@@ -745,7 +748,7 @@ class AiCartDraftServiceTest {
         product("테스트라면사리A", 402L, "밀");
 
         DraftResponse response = draftService.updateDraft(userId, draftId, new DraftUpdateRequest(1L, List.of(
-                new DraftChangeRequest(DraftChangeType.SET_SLOT_STATE, ramen, null, SlotState.AUTO, null, null, null, null))));
+                new DraftChangeRequest(DraftChangeType.SET_SLOT_STATE, ramen, null, SlotState.AUTO, null, null, null, null, null))));
 
         assertThat(response.notices()).extracting(DraftNoticeResponse::type).doesNotContain(DraftNoticeType.PREFERENCE_OFF);
 
@@ -755,7 +758,7 @@ class AiCartDraftServiceTest {
                 Substitute.of(SubstituteKind.PARTIAL, ids("테스트햄", "테스트소시지"), ids("테스트라면사리"))),
                 SubstitutePrompt.VERSION, "test-model");
         DraftResponse off = draftService.updateDraft(userId, draftId, new DraftUpdateRequest(2L, List.of(
-                new DraftChangeRequest(DraftChangeType.SET_SLOT_STATE, ramen, null, SlotState.OFF, null, null, null, null))));
+                new DraftChangeRequest(DraftChangeType.SET_SLOT_STATE, ramen, null, SlotState.OFF, null, null, null, null, null))));
 
         assertThat(off.notices()).extracting(DraftNoticeResponse::type).doesNotContain(DraftNoticeType.PREFERENCE_OFF);
     }
@@ -766,7 +769,7 @@ class AiCartDraftServiceTest {
         Long draftId = draftService.create(userId, List.of(MENU));
 
         assertThatThrownBy(() -> draftService.updateDraft(userId, draftId, new DraftUpdateRequest(1L, List.of(
-                new DraftChangeRequest(DraftChangeType.PIN, 1L, null, null, null, null, null, null)))))
+                new DraftChangeRequest(DraftChangeType.PIN, 1L, null, null, null, null, null, null, null)))))
                 .extracting(e -> ((GeneralException) e).getCode()).isEqualTo(AiCartErrorCode._INVALID_DRAFT_CHANGE);
     }
 
@@ -887,6 +890,52 @@ class AiCartDraftServiceTest {
     }
 
     @Test
+    @DisplayName("열량 낮게: 같은 등급 후보 중 100g당 열량이 낮은 상품을 고른다. 끄면 원래 추천으로. 열량이 없는 상품과는 견주지 않는다")
+    void 열량_낮게() {
+        product("테스트고추장B", 502L, "대두");
+        nutrient("테스트고추장A", "1회 제공량 20g 열량 60kcal");   // 100g당 300
+        nutrient("테스트고추장B", "100g당 180kcal");
+        Long draftId = draftService.create(userId, List.of(MENU));
+        MenuView before = draftService.get(userId, draftId).menus().getFirst();
+        // 고춧가루를 빼면 양념 묶음을 못 써서 고추장은 낱개로 담긴다
+        DraftResponse normal = draftService.updateDraft(userId, draftId, 1L,
+                List.of(DraftChange.setSlotState(slot(before, "테스트고춧가루").slotId(), SlotState.EXCLUDED)));
+        assertThat(normal.lowCalorie()).isFalse();
+        assertThat(normal.menus().getFirst().items()).extracting(DraftItemResponse::name).contains("테스트고추장A").doesNotContain("테스트고추장B");
+
+        DraftResponse low = draftService.updateDraft(userId, draftId, 2L, List.of(DraftChange.setLowCalorie(true)));
+
+        assertThat(low.lowCalorie()).isTrue();
+        assertThat(low.menus().getFirst().items()).extracting(DraftItemResponse::name, DraftItemResponse::kcalPer100)
+                .contains(tuple("테스트고추장B", 180)).doesNotContain(tuple("테스트고추장A", 300));
+        assertThat(low.menus().getFirst().items()).extracting(DraftItemResponse::name).contains("테스트전골모듬햄"); // 열량 없는 상품은 그대로
+        assertThat(low.notices()).extracting(DraftNoticeResponse::type).contains(DraftNoticeType.LOW_CALORIE);
+        assertThat(slot(draftService.get(userId, draftId).menus().getFirst(), "테스트고춧가루").state()).isEqualTo(SlotState.EXCLUDED);
+
+        ChatReplyResponse reply = chat(draftId, 3L, "칼로리는 상관없어", "[{\"type\": \"NORMAL_CALORIE\"}]");
+
+        assertThat(reply.draft().lowCalorie()).isFalse();
+        assertThat(reply.draft().menus().getFirst().items()).extracting(DraftItemResponse::name).contains("테스트고추장A");
+        assertThat(reply.draft().notices()).extracting(DraftNoticeResponse::type).doesNotContain(DraftNoticeType.LOW_CALORIE);
+    }
+
+    @Test
+    @DisplayName("건강 정보에 다이어트 중을 켜 두면 새 초안이 열량 낮게로 시작한다. 첫 요청에서 말해도 켜진다")
+    void 열량_낮게로_시작() {
+        assertThat(draftService.getDraft(userId, draftService.create(userId, List.of(MENU))).lowCalorie()).isFalse();
+        given(llmClient.complete(eq("request-interpretation"), anyString(), anyString(), anyInt(), anyString()))
+                .willReturn(new LlmReply("{\"menus\": [\"테스트전골\"], \"allergies\": [], \"conditions\": \"다이어트 중인데\"}", 0, 0));
+        given(llmClient.complete(eq("chat-action"), anyString(), anyString(), anyInt(), anyString()))
+                .willReturn(new LlmReply("{\"actions\": [{\"type\": \"LOW_CALORIE\"}]}", 0, 0));
+        assertThat(draftService.createDraft(userId, new DraftCreateRequest("다이어트 중인데 테스트전골")).draft().lowCalorie()).isTrue();
+
+        userDietService.update(userId, new UserDietUpdateRequest(true));
+
+        assertThat(userDietService.get(userId).lowCalorie()).isTrue();
+        assertThat(draftService.getDraft(userId, draftService.create(userId, List.of(MENU))).lowCalorie()).isTrue();
+    }
+
+    @Test
     @DisplayName("내역에서 지우기: 지운 초안은 내역·조회에 없고 (404), 장바구니에 담은 상품은 남는다. 남의 초안·두 번 지우기는 404")
     void 내역에서_지우기() {
         Long draftId = draftService.create(userId, List.of(MENU));
@@ -986,6 +1035,10 @@ class AiCartDraftServiceTest {
     private Long user(String providerId) {
         jdbc.update("INSERT INTO users (provider, provider_id, nickname) VALUES ('DUMMY', ?, '테스트')", providerId);
         return jdbc.queryForObject("SELECT id FROM users WHERE provider = 'DUMMY' AND provider_id = ?", Long.class, providerId);
+    }
+
+    private void nutrient(String productName, String nutrient) {
+        jdbc.update("UPDATE product SET nutrient = ? WHERE id = ?", nutrient, productIds.get(productName));
     }
 
     private void product(String name, long categoryId, String allergy) {

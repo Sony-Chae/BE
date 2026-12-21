@@ -88,7 +88,7 @@ public class AiCartDraftResponder {
                     menu.items().stream().map(i -> DraftItemResponse.of(i, products.get(i.productId()), menuBasis.get(i.productId())))
                             .toList(),
                     menu.uncoveredSlotIds(), missingSlots(menu, filter, missingStatus),
-                    view.status().editable() ? readyMeals(menu, menuKey, filter) : List.of()));
+                    view.status().editable() ? readyMeals(menu, menuKey, filter, view.lowCalorie()) : List.of()));
         }
         List<String> removedNames = removedPinnedProductIds.stream()
                 .map(id -> products.containsKey(id) ? products.get(id).getName() : "고정한 상품")
@@ -99,7 +99,7 @@ public class AiCartDraftResponder {
                 .map(r -> DraftRemovedItemResponse.of(r.draftMenuId(), r.productId(),
                         products.containsKey(r.productId()) ? products.get(r.productId()).getName() : null, r.reason()))
                 .toList();
-        return DraftResponse.of(view.draftId(), view.status(), view.version(), view.allergenIds(), menus, notices,
+        return DraftResponse.of(view.draftId(), view.status(), view.version(), view.allergenIds(), view.lowCalorie(), menus, notices,
                 removedPinnedProductIds, removedItems, addedProductIds);
     }
 
@@ -136,7 +136,7 @@ public class AiCartDraftResponder {
      * 이 요리의 쓸 수 있는 완제품 (저장된 판정만, LLM 없음): 재고가 있고 알레르기가 표시로 없으며, 빼 달라고 한 재료가 들지 않은 것.
      * 맞음이 먼저, 그다음 애매. 들어 있는 재료는 대체 판정의 "대신함 + 들어 있음" 을 이 초안의 재료 이름으로 (참고용)
      */
-    private List<DraftReadyMealResponse> readyMeals(DraftView.MenuView menu, String menuKey, AllergyFilter filter) {
+    private List<DraftReadyMealResponse> readyMeals(DraftView.MenuView menu, String menuKey, AllergyFilter filter, boolean lowCalorie) {
         if (menu.slots().isEmpty()) {
             return List.of();
         }
@@ -157,6 +157,15 @@ public class AiCartDraftResponder {
                         fits.get(p.getId()) != null && fits.get(p.getId()).fit() == MenuFit.MATCH ? 0 : 1)
                         .thenComparing(IngredientCandidateRow::getId))
                 .toList();
+        if (lowCalorie) { // 같은 적합도 안에서 100g당 열량이 낮은 완제품 먼저 (열량이 둘 다 있을 때만)
+            List<IngredientCandidateRow> reordered = new ArrayList<>();
+            products.stream().collect(Collectors.groupingBy(
+                            p -> fits.get(p.getId()) != null && fits.get(p.getId()).fit() == MenuFit.MATCH,
+                            java.util.LinkedHashMap::new, Collectors.toList()))
+                    .values().forEach(group -> reordered.addAll(
+                            com.sonchae.aicart.domain.Calories.preferLower(group, IngredientCandidateRow::getKcalPer100)));
+            products = reordered;
+        }
         for (IngredientCandidateRow product : products) {
             Substitute substitute = readyMeals.get(product.getId());
             List<DraftView.SlotView> slots = java.util.stream.Stream.concat(

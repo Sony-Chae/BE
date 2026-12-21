@@ -28,7 +28,8 @@ public record DraftItemResponse(
         @Schema(description = "대신할 상품이 원래 무슨 요리용인지 (애매 상품의 안내에 쓴다). 없으면 null", example = "인도 마크니 카레")
         String originalDish,
         @Schema(description = "이 상품에 들어 있지만 따로 담는 칸 (들어 있음: 따로 넣으면 더 채워진다, 빼도 된다)", example = "[15]")
-        List<Long> containedSlotIds
+        List<Long> containedSlotIds,
+        @Schema(description = "100g(ml)당 열량 kcal. 영양성분에서 읽지 못하면 null", example = "183") Integer kcalPer100
 ) {
     public static DraftItemResponse of(DraftView.ItemView item, IngredientCandidateRow product, ItemBasis basis) {
         return new DraftItemResponse(item.productId(), item.name(),
@@ -36,6 +37,6 @@ public record DraftItemResponse(
                 product == null ? null : product.getDiscountRate(), product == null ? null : product.getImageUrl(),
                 product == null ? null : product.getCapacity(), item.kind(), item.pinned(), item.quantity(), item.slotIds(),
                 basis == null ? null : basis.grade(), basis == null ? null : basis.originalDish(),
-                basis == null ? List.of() : basis.containedSlotIds());
+                basis == null ? List.of() : basis.containedSlotIds(), product == null ? null : product.getKcalPer100());
     }
 }

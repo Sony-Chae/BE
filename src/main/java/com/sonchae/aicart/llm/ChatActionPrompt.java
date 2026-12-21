@@ -25,8 +25,9 @@ public final class ChatActionPrompt {
      * v2 (2026-12-21): "~ 빠진 김치찌개" 가 넣기로, "~ 들어간" 이 빼기로 읽히던 문제. 목록 표시 "(빠짐)" 과 넣기 정의의
      * "빠진 재료" 가 사용자 말의 "빠진" 과 겹쳤다. 표시를 "(안 담음)" 으로 바꾸고 넣기·빼기를 사용자 말의 방향으로 정의했다
      */
-    public static final String VERSION = "chat-action-v2";
-    public static final String TEMPLATE = "prompts/ai-cart/chat-action-v2.txt";
+    public static final String VERSION = "chat-action-v3";
+    /** v3 (2026-12-21): 열량 낮게 켜기·끄기 (LOW_CALORIE·NORMAL_CALORIE). 첫 요청의 조건에서도 LOW_CALORIE 를 고른다 */
+    public static final String TEMPLATE = "prompts/ai-cart/chat-action-v3.txt";
     public static final int MAX_TOKENS = 300;
     /** 메시지마다 부르는 호출이라 싼 모델 (사용자 말 해석과 같음) */
     public static final String MODEL = RequestInterpretationPrompt.MODEL;
