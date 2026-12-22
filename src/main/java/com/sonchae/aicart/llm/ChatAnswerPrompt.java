@@ -7,6 +7,7 @@ import com.sonchae.aicart.constants.IngredientType;
 import com.sonchae.aicart.constants.SlotState;
 import com.sonchae.aicart.controller.dto.response.DraftIngredientResponse;
 import com.sonchae.aicart.controller.dto.response.DraftMenuResponse;
+import com.sonchae.aicart.controller.dto.response.DraftNoticeResponse;
 import com.sonchae.aicart.controller.dto.response.DraftResponse;
 import java.util.List;
 import java.util.Map;
@@ -18,12 +19,12 @@ import java.util.stream.Collectors;
  * (질문·잡담·할 수 없는 요청) 에만 쓴다. LLM 은 필요할 때 도구로 장바구니·재료를 조회하고 조회한 내용으로 답한다.
  *
  * <p>도구는 읽기만 한다. 장바구니를 바꾸는 건 지금처럼 동작 고르기 → ChatPlan → updateDraft 한 곳이다.
- * 도구 결과는 저장된 사실 (담긴 상품·판정·열량·재료 기준·못 담은 이유) 만 담는다. 상품을 고른 순서 규칙은 넣지 않는다.
+ * 도구 결과는 저장된 사실 (담긴 상품·판정·열량·재료 기준·못 담은 이유) 과 화면에도 보여 주는 고르는 기준·안내 문구만 담는다.
  */
 public final class ChatAnswerPrompt {
 
-    public static final String VERSION = "chat-answer-v1";
-    public static final String TEMPLATE = "prompts/ai-cart/chat-answer-v1.txt";
+    public static final String VERSION = "chat-answer-v2";
+    public static final String TEMPLATE = "prompts/ai-cart/chat-answer-v2.txt";
     /** 답은 세 문장 안쪽이지만 도구 호출 턴도 이 한도를 쓴다 */
     public static final int MAX_TOKENS = 600;
     /** 메시지마다 부를 수 있는 호출이라 싼 모델 (동작 고르기와 같음) */
@@ -32,11 +33,18 @@ public final class ChatAnswerPrompt {
     public static final String CART_TOOL = "get_cart";
     public static final String CART_TOOL_DESCRIPTION =
             "지금 장바구니를 조회한다. 요리마다 담긴 상품(이름, 판매가, 수량, 맡은 재료, 이 요리에 맞는 정도의 판정, 100g당 열량), "
-                    + "적용한 조건(알레르기, 열량 낮게), 담지 못한 재료와 그 이유를 돌려준다.";
+                    + "적용한 조건(알레르기, 열량 낮게), 담지 못한 재료와 그 이유, 상품을 고르는 기준, 화면에 띄운 안내 문구를 돌려준다.";
     public static final String INGREDIENTS_TOOL = "get_ingredients";
     public static final String INGREDIENTS_TOOL_DESCRIPTION =
             "요리마다 재료 목록을 조회한다. 재료 이름, 구분(필수 재료·취향 재료·기본 조미료), 지금 상태(담음·안 담음·집에 있음·뺌 등), "
                     + "그 재료의 상품을 고를 때 쓴 기준을 돌려준다.";
+
+    /** 화면의 [상품을 고른 기준] 과 같은 내용 ({@code CandidateKey} 의 정렬 순서) */
+    static final String HOW_PICKED = "요리에 맞다고 판정된 상품 중 대표 → 맞음 → 애매 순으로, 판정이 같으면 주원료 함량이 높은 상품을 고른다. "
+            + "상품 수는 가장 적게 담는다.";
+    /** 열량 낮게일 때 덧붙인다 ({@code IngredientCandidateService#findRecommendedProductId}) */
+    static final String HOW_PICKED_LOW_CALORIE = " 열량 낮게가 켜져 있으면 대표·맞음 상품을 한데 놓고, 100g당 열량 표시가 있는 상품 중 "
+            + "가장 낮은 상품을 고른다 (대표·맞음이 없으면 애매끼리).";
 
     private ChatAnswerPrompt() {
     }
@@ -47,7 +55,8 @@ public final class ChatAnswerPrompt {
 
     /* ---------- 도구 결과 (JSON 으로 바뀌어 LLM 에게 간다) ---------- */
 
-    public record Cart(List<CartMenu> menus, List<String> allergies, boolean lowCalorie) {
+    /** @param howPicked 상품을 고르는 기준, notices 서버가 만들어 화면에 띄운 안내 문구 */
+    public record Cart(List<CartMenu> menus, List<String> allergies, boolean lowCalorie, String howPicked, List<String> notices) {
     }
 
     public record CartMenu(String menu, List<CartItem> items, List<Missing> missing) {
@@ -74,7 +83,9 @@ public final class ChatAnswerPrompt {
     public static Cart cart(DraftResponse draft, Map<Long, String> allergenNames) {
         List<CartMenu> menus = draft.menus().stream().map(ChatAnswerPrompt::cartMenu).toList();
         List<String> allergies = draft.allergenIds().stream().map(id -> allergenNames.getOrDefault(id, "알 수 없음")).sorted().toList();
-        return new Cart(menus, allergies, draft.lowCalorie());
+        String howPicked = draft.lowCalorie() ? HOW_PICKED + HOW_PICKED_LOW_CALORIE : HOW_PICKED;
+        List<String> notices = draft.notices().stream().map(DraftNoticeResponse::text).toList();
+        return new Cart(menus, allergies, draft.lowCalorie(), howPicked, notices);
     }
 
     public static Ingredients ingredients(DraftResponse draft) {
