@@ -47,6 +47,17 @@ public sealed interface DraftChange {
     record SetLowCalorie(boolean lowCalorie) implements DraftChange {
     }
 
+    /**
+     * 이 메뉴에 재료 칸을 하나 더한다 — 요리의 재료 목록에 없는 재료를 사용자가 넣어 달라고 했을 때.
+     * 서버가 그 재료의 상품을 찾아 담고, 없으면 빠진 재료로 둔다. 같은 이름의 칸이 이미 있으면 아무것도 하지 않는다
+     */
+    record AddIngredient(Long draftMenuId, String ingredient) implements DraftChange {
+    }
+
+    static DraftChange addIngredient(Long draftMenuId, String ingredient) {
+        return new AddIngredient(draftMenuId, ingredient);
+    }
+
     static DraftChange setLowCalorie(boolean lowCalorie) {
         return new SetLowCalorie(lowCalorie);
     }

@@ -13,7 +13,7 @@ import java.util.Set;
 public record DraftChangeRequest(
         @Schema(description = "SET_SLOT_STATE(slotId, state) | SET_READY_MEAL_ALLOWED(draftMenuId, allowed) | PIN(slotId, productId) | "
                 + "UNPIN(slotId) | REMOVE_ITEM(productId) | ADD_READY_MEAL(draftMenuId, productId) | RESET_MENU(draftMenuId) | SET_ALLERGIES(allergenIds) | "
-                + "SET_LOW_CALORIE(lowCalorie)", example = "SET_SLOT_STATE")
+                + "SET_LOW_CALORIE(lowCalorie) | ADD_INGREDIENT(draftMenuId, ingredient)", example = "SET_SLOT_STATE")
         @NotNull(message = "변경 종류(type)를 입력해주세요.") DraftChangeType type,
         @Schema(description = "칸 id", example = "11") Long slotId,
         @Schema(description = "초안 메뉴 id", example = "3") Long draftMenuId,
@@ -25,25 +25,31 @@ public record DraftChangeRequest(
                 + "그 상품은 이 대화에서 '확인 필요' 로 빼지 않는다 (알레르기를 바꾸면 다시 확인)", example = "false")
         Boolean confirmUnlabeled,
         @Schema(description = "SET_LOW_CALORIE 에서만: 열량 낮게 (다이어트 중). 같은 재료의 상품 중 100g당 열량 표시가 낮은 쪽을 고른다", example = "true")
-        Boolean lowCalorie
+        Boolean lowCalorie,
+        @Schema(description = "ADD_INGREDIENT 에서만: 더 넣을 재료 이름 (30자 이내). 요리의 재료 목록에 없는 재료", example = "화이트 초콜릿")
+        String ingredient
 ) {
+    private static final int MAX_INGREDIENT_LENGTH = 30;
+
     /** 서버가 만든 변경을 화면에 돌려줄 때 (대화의 확인 후 적용할 변경). 화면은 그대로 PATCH 한다 */
     public static DraftChangeRequest from(DraftChange change) {
         return switch (change) {
-            case DraftChange.SetSlotState c -> new DraftChangeRequest(DraftChangeType.SET_SLOT_STATE, c.slotId(), null, c.state(), null, null, null, null, null);
+            case DraftChange.SetSlotState c -> new DraftChangeRequest(DraftChangeType.SET_SLOT_STATE, c.slotId(), null, c.state(), null, null, null, null, null, null);
             case DraftChange.SetReadyMealAllowed c ->
-                    new DraftChangeRequest(DraftChangeType.SET_READY_MEAL_ALLOWED, null, c.draftMenuId(), null, c.allowed(), null, null, null, null);
+                    new DraftChangeRequest(DraftChangeType.SET_READY_MEAL_ALLOWED, null, c.draftMenuId(), null, c.allowed(), null, null, null, null, null);
             case DraftChange.Pin c ->
-                    new DraftChangeRequest(DraftChangeType.PIN, c.slotId(), null, null, null, c.productId(), null, c.confirmUnlabeled() ? true : null, null);
-            case DraftChange.Unpin c -> new DraftChangeRequest(DraftChangeType.UNPIN, c.slotId(), null, null, null, null, null, null, null);
-            case DraftChange.RemoveItem c -> new DraftChangeRequest(DraftChangeType.REMOVE_ITEM, null, null, null, null, c.productId(), null, null, null);
+                    new DraftChangeRequest(DraftChangeType.PIN, c.slotId(), null, null, null, c.productId(), null, c.confirmUnlabeled() ? true : null, null, null);
+            case DraftChange.Unpin c -> new DraftChangeRequest(DraftChangeType.UNPIN, c.slotId(), null, null, null, null, null, null, null, null);
+            case DraftChange.RemoveItem c -> new DraftChangeRequest(DraftChangeType.REMOVE_ITEM, null, null, null, null, c.productId(), null, null, null, null);
             case DraftChange.AddReadyMeal c ->
-                    new DraftChangeRequest(DraftChangeType.ADD_READY_MEAL, null, c.draftMenuId(), null, null, c.productId(), null, null, null);
-            case DraftChange.ResetMenu c -> new DraftChangeRequest(DraftChangeType.RESET_MENU, null, c.draftMenuId(), null, null, null, null, null, null);
+                    new DraftChangeRequest(DraftChangeType.ADD_READY_MEAL, null, c.draftMenuId(), null, null, c.productId(), null, null, null, null);
+            case DraftChange.ResetMenu c -> new DraftChangeRequest(DraftChangeType.RESET_MENU, null, c.draftMenuId(), null, null, null, null, null, null, null);
             case DraftChange.SetAllergies c ->
-                    new DraftChangeRequest(DraftChangeType.SET_ALLERGIES, null, null, null, null, null, java.util.Set.copyOf(c.allergenIds()), null, null);
+                    new DraftChangeRequest(DraftChangeType.SET_ALLERGIES, null, null, null, null, null, java.util.Set.copyOf(c.allergenIds()), null, null, null);
             case DraftChange.SetLowCalorie c ->
-                    new DraftChangeRequest(DraftChangeType.SET_LOW_CALORIE, null, null, null, null, null, null, null, c.lowCalorie());
+                    new DraftChangeRequest(DraftChangeType.SET_LOW_CALORIE, null, null, null, null, null, null, null, c.lowCalorie(), null);
+            case DraftChange.AddIngredient c ->
+                    new DraftChangeRequest(DraftChangeType.ADD_INGREDIENT, null, c.draftMenuId(), null, null, null, null, null, null, c.ingredient());
         };
     }
 
@@ -60,6 +66,13 @@ public record DraftChangeRequest(
             case RESET_MENU -> DraftChange.resetMenu(require(draftMenuId));
             case SET_ALLERGIES -> DraftChange.setAllergies(require(allergenIds));
             case SET_LOW_CALORIE -> DraftChange.setLowCalorie(require(lowCalorie));
+            case ADD_INGREDIENT -> {
+                String name = require(ingredient).strip();
+                if (name.isEmpty() || name.length() > MAX_INGREDIENT_LENGTH) {
+                    throw new GeneralException(AiCartErrorCode._INVALID_DRAFT_CHANGE);
+                }
+                yield DraftChange.addIngredient(require(draftMenuId), name);
+            }
         };
     }
 

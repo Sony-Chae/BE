@@ -17,7 +17,8 @@ import java.util.Set;
  *
  * <p>규칙
  * <ul>
- *   <li>재료는 지금 장바구니 칸의 재료 이름과 같아야 한다 (공백·괄호 무시). 없는 이름은 missing 으로 돌려준다.</li>
+ *   <li>재료는 지금 장바구니 칸의 재료 이름과 같아야 한다 (공백·괄호 무시). 없는 이름은 missing 으로 돌려준다.
+ *       단 넣어 달라는 재료가 칸에 없고 사용자가 그 이름을 직접 말했으면 칸을 더한다 ({@link DraftChange.AddIngredient}).</li>
  *   <li>바로 적용 / 물어보기: 고른 재료 이름이 사용자 말에 그대로 있으면 바로 적용한다. LLM 이 넓은 말을 풀어 고른 재료
  *       ("채소" → 양파·대파) 가 하나라도 있으면 전부 물어본다. 직접 고른 상품이 있는데 완제품으로 바꾸는 것도 물어본다.</li>
  *   <li>장바구니 전체를 바꾸는 동작 (완제품으로·직접 요리로·처음 추천으로) 은 첫 번째 하나만 쓰고, 재료 동작보다 먼저 적용한다.</li>
@@ -41,11 +42,11 @@ public record ChatPlan(List<ChatActionResult> results, List<DraftChange> changes
      * 첫 요청의 조건 (장바구니를 꾸리기 전, 칸만 있을 때). 재료 동작과 직접 요리로만 쓰고 묻지 않는다
      * (첫 장바구니 전이고, 뺀 재료는 칩으로 다시 넣을 수 있다)
      */
-    public static ChatPlan ofConditions(DraftView view, List<ChatAction> actions) {
+    public static ChatPlan ofConditions(DraftView view, List<ChatAction> actions, String message) {
         List<ChatAction> allowed = actions.stream().filter(a -> a.type() == ChatActionType.EXCLUDE || a.type() == ChatActionType.HAVE
                 || a.type() == ChatActionType.INCLUDE || a.type() == ChatActionType.COOK_MYSELF
                 || a.type() == ChatActionType.LOW_CALORIE).toList();
-        return build(view, allowed, "", Resolution.of(List.of()), true);
+        return build(view, allowed, message, Resolution.of(List.of()), true);
     }
 
     public boolean changed() {
@@ -62,6 +63,7 @@ public record ChatPlan(List<ChatActionResult> results, List<DraftChange> changes
         List<DraftChange> slotChanges = new ArrayList<>();
         List<DraftChange> allergyChanges = new ArrayList<>();
         Set<Long> touchedSlots = new HashSet<>();
+        Set<String> addedNames = new HashSet<>();
         boolean wholeCartChosen = false;
         boolean inferred = false;
         boolean unsureChange = false;
@@ -79,7 +81,17 @@ public record ChatPlan(List<ChatActionResult> results, List<DraftChange> changes
                     for (String target : action.targets()) {
                         List<DraftView.SlotView> slots = slotsByName.get(normalize(target));
                         if (slots == null) {
-                            missing.add(target);
+                            // 요리의 재료 목록에 없는 재료를 넣어 달라고 하면 칸을 더한다 (사용자가 직접 말한 이름만, 한 말에 몇 개까지)
+                            boolean addable = action.type() == ChatActionType.INCLUDE && !view.menus().isEmpty()
+                                    && said.contains(normalize(target)) && addedNames.size() < MAX_ADDED_INGREDIENTS
+                                    && !normalize(target).isEmpty();
+                            if (addable && addedNames.add(normalize(target))) {
+                                slotChanges.add(DraftChange.addIngredient(view.menus().getFirst().draftMenuId(), target.strip()));
+                                found.add(target.strip());
+                                any = true;
+                            } else if (!addedNames.contains(normalize(target))) {
+                                missing.add(target);
+                            }
                             continue;
                         }
                         String name = slots.getFirst().ingredient();
@@ -224,6 +236,20 @@ public record ChatPlan(List<ChatActionResult> results, List<DraftChange> changes
             default -> view.menus().forEach(m -> changes.add(DraftChange.resetMenu(m.draftMenuId())));
         }
         return changes;
+    }
+
+    /** 한 말에 더할 수 있는 재료 칸 수 (칸마다 LLM 판정이 붙는다) */
+    private static final int MAX_ADDED_INGREDIENTS = 3;
+
+    /** 재료 이름 비교용 (공백·괄호 안 말을 뺀다) */
+    public static String normalizeName(String s) {
+        return normalize(s);
+    }
+
+    /** 이 계획이 더하는 재료 이름 (사용자가 말한 그대로) */
+    public List<String> addedIngredients() {
+        return changes.stream().filter(DraftChange.AddIngredient.class::isInstance)
+                .map(c -> ((DraftChange.AddIngredient) c).ingredient()).toList();
     }
 
     /** 공백·괄호 안 말을 뺀다 ("대파 (빠짐)" → "대파") */

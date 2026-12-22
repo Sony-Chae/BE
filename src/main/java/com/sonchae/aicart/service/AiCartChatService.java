@@ -49,8 +49,19 @@ public class AiCartChatService {
                     pay ? payment(userId, draftService.getDraft(userId, draftId)) : null);
         }
         DraftResponse draft = plan.changed() ? draftService.updateDraft(userId, draftId, request.version(), plan.changes()) : null;
+        if (draft != null && !plan.addedIngredients().isEmpty()) {
+            List<String> noProduct = uncovered(draftService.get(userId, draftId), plan.addedIngredients());
+            results = plan.results().stream().flatMap(r -> r.splitNoProduct(noProduct).stream()).map(ChatActionResultResponse::from).toList();
+        }
         return ChatReplyResponse.of(results, draft, List.of(), 0,
                 pay ? payment(userId, draft != null ? draft : draftService.getDraft(userId, draftId)) : null);
+    }
+
+    /** 더한 재료 중 담을 상품이 없어 칸이 빈 것 (이름은 사용자가 말한 그대로) */
+    private static List<String> uncovered(DraftView view, List<String> added) {
+        return added.stream().filter(name -> view.menus().stream().anyMatch(m -> m.slots().stream()
+                .filter(s -> ChatPlan.normalizeName(s.ingredient()).equals(ChatPlan.normalizeName(name)))
+                .anyMatch(s -> m.items().stream().noneMatch(i -> i.slotIds().contains(s.slotId()))))).toList();
     }
 
     /** 결제 안내: 지갑 잔액과 이 초안을 담아 결제할 때 필요한 금액 (쿠폰 전. 실제 금액은 주문서) */

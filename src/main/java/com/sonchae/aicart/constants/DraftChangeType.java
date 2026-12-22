@@ -19,5 +19,7 @@ public enum DraftChangeType {
     /** 이 대화의 알레르기 통째로 바꾸기: allergenIds */
     SET_ALLERGIES,
     /** 열량 낮게 (다이어트 중) 켜기·끄기: lowCalorie */
-    SET_LOW_CALORIE
+    SET_LOW_CALORIE,
+    /** 재료 칸 더하기: draftMenuId + ingredient (요리의 재료 목록에 없는 재료) */
+    ADD_INGREDIENT
 }

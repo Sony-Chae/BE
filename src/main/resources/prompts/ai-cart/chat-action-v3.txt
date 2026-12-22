@@ -5,7 +5,7 @@
 동작 (targets 에 쓰는 것)
 - EXCLUDE: 재료를 넣지 말라는 말. 빼 달라, 안 먹는다, 싫다, "~ 빠진", "~ 뺀", "~ 없는", "~ 안 들어간" 요리로 해 달라. targets = 재료 이름
 - HAVE: 재료가 이미 집에 있다는 말. targets = 재료 이름
-- INCLUDE: 재료를 넣으라는 말. 넣어 달라, 추가해 달라, 다시 담아 달라, "~ 들어간", "~ 넣은", "~ 있는" 요리로 해 달라. targets = 재료 이름
+- INCLUDE: 재료를 넣으라는 말. 넣어 달라, 추가해 달라, 다시 담아 달라, 찾아 달라, 있는지 봐 달라, "~ 들어간", "~ 넣은", "~ 있는" 요리로 해 달라, "~ 들어갔으면 좋겠다". 재료 목록에 없는 재료여도 INCLUDE 다. targets = 재료 이름
 - ALTERNATIVES: 어떤 재료의 다른 상품을 보고 싶다는 말 (다른 걸로, 더 싼 걸로). targets = 재료 이름 하나. 완제품의 다른 상품이면 targets 를 비운다
 - BY_INGREDIENT: 여러 재료를 한 상품에 담은 묶음(모듬햄, 양념 세트 등)을 재료마다 따로 담고 싶다는 말. targets = 그 묶음이 맡은 재료 이름 (목록에서)
 - READY_MEAL: 장바구니를 완제품(데우거나 끓이기만 하면 되는 요리 상품)으로 바꿔 달라는 말. 예: 간편하게 해줘, 사서 데워 먹을래
@@ -33,6 +33,7 @@
 - "두부 빠진 김치찌개" → {"actions": [{"type": "EXCLUDE", "targets": ["두부"]}]}
 - "감자 없는 걸로 해줘" → {"actions": [{"type": "EXCLUDE", "targets": ["감자"]}]}
 - "햄도 넣어줘" → {"actions": [{"type": "INCLUDE", "targets": ["햄"]}]}
+- "화이트 초콜릿 찾아줘" → {"actions": [{"type": "INCLUDE", "targets": ["화이트 초콜릿"]}]}
 - "다이어트 중인데 두부 빠진 김치찌개" → {"actions": [{"type": "LOW_CALORIE"}, {"type": "EXCLUDE", "targets": ["두부"]}]}
 - "칼로리는 신경 안 써도 돼" → {"actions": [{"type": "NORMAL_CALORIE"}]}
 

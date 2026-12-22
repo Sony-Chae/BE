@@ -185,6 +185,8 @@ class AiCartDraftServiceTest {
         jdbc.update("DELETE a FROM user_allergen a JOIN users u ON u.id = a.user_id WHERE u.provider_id LIKE ?", PROVIDER_ID + "%");
         jdbc.update("DELETE FROM users WHERE provider_id LIKE ?", PROVIDER_ID + "%");
         jdbc.update("DELETE f FROM ai_fit_judgement f JOIN ai_menu_ingredient i ON i.id = f.menu_ingredient_id WHERE i.menu_key = ?", MENU);
+        jdbc.update("DELETE f FROM ai_fit_judgement f JOIN ai_menu_ingredient i ON i.id = f.menu_ingredient_id WHERE i.menu_key LIKE ?", MENU + "+%");
+        jdbc.update("DELETE FROM ai_menu_ingredient WHERE menu_key LIKE ?", MENU + "+%");
         jdbc.update("DELETE FROM ai_substitute WHERE menu_key = ?", MENU);
         jdbc.update("DELETE FROM ai_menu_fit WHERE menu_key = ?", MENU);
         jdbc.update("DELETE FROM ai_menu WHERE menu_key = ?", MENU);
@@ -479,6 +481,65 @@ class AiCartDraftServiceTest {
         assertThat(reply.draft().menus().getFirst().items()).extracting(DraftItemResponse::name).doesNotContain("테스트전골", "테스트소시지");
     }
 
+    private void extraClue(String ingredient, boolean sold) {
+        given(llmClient.complete(eq("extra-ingredient"), anyString(), org.mockito.ArgumentMatchers.contains(ingredient), anyInt(), anyString()))
+                .willReturn(new LlmReply(sold
+                        ? "{\"ingredients\": [{\"ingredient\": \"" + ingredient + "\", \"categoryIds\": [302], \"nameKeywords\": [\"" + ingredient
+                        + "\"], \"criteria\": \"기준\"}]}"
+                        : "{\"ingredients\": [{\"ingredient\": \"" + ingredient + "\", \"categoryIds\": [], \"nameKeywords\": []}]}", 0, 0));
+    }
+
+    @Test
+    @DisplayName("대화: 요리의 재료 목록에 없는 재료를 넣어 달라고 하면 칸을 더해 상품을 담고, 상품이 없으면 못 찾았다고 한다")
+    void 대화_목록에_없는_재료_추가() {
+        product("테스트치즈A", 302L, "우유");
+        extraClue("테스트치즈", true);
+        extraClue("테스트송로버섯", false);
+        Long draftId = draftService.create(userId, List.of(MENU));
+        List<String> before = itemNames(draftService.get(userId, draftId).menus().getFirst());
+
+        ChatReplyResponse added = chat(draftId, 1L, "테스트치즈 찾아줘", "[{\"type\": \"INCLUDE\", \"targets\": [\"테스트치즈\"]}]");
+
+        assertThat(added.actions()).extracting(ChatActionResultResponse::type, ChatActionResultResponse::status, ChatActionResultResponse::targets)
+                .containsExactly(tuple(ChatActionType.INCLUDE, ChatActionStatus.APPLIED, List.of("테스트치즈")));
+        MenuView menu = draftService.get(userId, draftId).menus().getFirst();
+        assertThat(slot(menu, "테스트치즈").state()).isEqualTo(SlotState.AUTO);
+        assertThat(item(menu, "테스트치즈A").slotIds()).containsExactly(slot(menu, "테스트치즈").slotId());
+        assertThat(itemNames(menu)).containsAll(before); // 담겨 있던 상품은 그대로
+
+        // 이미 더한 재료를 또 말하면 칸을 다시 만들지 않는다
+        ChatReplyResponse again = chat(draftId, added.draft().version(), "테스트치즈 넣어줘", "[{\"type\": \"INCLUDE\", \"targets\": [\"테스트치즈\"]}]");
+        assertThat(statuses(again)).containsExactly(ChatActionStatus.UNCHANGED);
+
+        // 우리 마트에 없는 재료: 칸은 생기고 빠진 재료로 남는다. 말하지 않은 재료 (LLM 이 지어낸 것) 는 더하지 않는다
+        ChatReplyResponse none = chat(draftId, added.draft().version(), "테스트송로버섯도 넣어줘",
+                "[{\"type\": \"INCLUDE\", \"targets\": [\"테스트송로버섯\", \"테스트캐비어\"]}]");
+        assertThat(none.actions()).extracting(ChatActionResultResponse::status, ChatActionResultResponse::targets, ChatActionResultResponse::missing)
+                .containsExactly(tuple(ChatActionStatus.NOT_FOUND, List.of(), List.of("테스트캐비어")),
+                        tuple(ChatActionStatus.NO_PRODUCT, List.of("테스트송로버섯"), List.of()));
+        MenuView after = draftService.get(userId, draftId).menus().getFirst();
+        assertThat(after.uncoveredSlotIds()).contains(slot(after, "테스트송로버섯").slotId());
+        assertThat(after.slots()).extracting(SlotView::ingredient).doesNotContain("테스트캐비어");
+        assertThat(itemNames(after)).contains("테스트치즈A");
+    }
+
+    @Test
+    @DisplayName("첫 요청의 조건: 넣어 달라고 한 재료가 요리의 재료 목록에 없으면 칸을 더해 담는다")
+    void 첫_요청에서_목록에_없는_재료() {
+        product("테스트치즈A", 302L, "우유");
+        extraClue("테스트치즈", true);
+        given(llmClient.complete(eq("request-interpretation"), anyString(), anyString(), anyInt(), anyString()))
+                .willReturn(new LlmReply("{\"menus\": [\"테스트전골\"], \"allergies\": [], \"conditions\": \"테스트치즈가 들어갔으면 좋겠어\"}", 0, 0));
+        given(llmClient.complete(eq("chat-action"), anyString(), anyString(), anyInt(), anyString()))
+                .willReturn(new LlmReply("{\"actions\": [{\"type\": \"INCLUDE\", \"targets\": [\"테스트치즈\"]}]}", 0, 0));
+
+        DraftResponse created = draftService.createDraft(userId, new DraftCreateRequest("테스트전골인데 테스트치즈가 들어갔으면 좋겠어")).draft();
+
+        MenuView menu = draftService.get(userId, created.draftId()).menus().getFirst();
+        assertThat(itemNames(menu)).contains("테스트치즈A");
+        assertEverySlotCoveredOrUncovered(menu);
+    }
+
     @Test
     @DisplayName("첫 요청의 조건: 요리와 함께 말한 조건을 재료 목록이 나온 뒤 칸에 적용하고 안내한다")
     void 첫_요청_조건() {
@@ -506,7 +567,7 @@ class AiCartDraftServiceTest {
         Long readyMeal = productIds.get("테스트전골");
 
         DraftResponse added = draftService.updateDraft(userId, draftId, new DraftUpdateRequest(1L, List.of(
-                new DraftChangeRequest(DraftChangeType.ADD_READY_MEAL, null, before.draftMenuId(), null, null, readyMeal, null, null, null))));
+                new DraftChangeRequest(DraftChangeType.ADD_READY_MEAL, null, before.draftMenuId(), null, null, readyMeal, null, null, null, null))));
 
         DraftMenuResponse menu = added.menus().getFirst();
         assertThat(menu.items()).extracting(DraftItemResponse::name)
@@ -727,7 +788,7 @@ class AiCartDraftServiceTest {
         Long menuId = draftService.get(userId, draftId).menus().getFirst().draftMenuId();
 
         DraftResponse response = draftService.updateDraft(userId, draftId, new DraftUpdateRequest(1L, List.of(
-                new DraftChangeRequest(DraftChangeType.SET_READY_MEAL_ALLOWED, null, menuId, null, false, null, null, null, null))));
+                new DraftChangeRequest(DraftChangeType.SET_READY_MEAL_ALLOWED, null, menuId, null, false, null, null, null, null, null))));
 
         assertThat(response.version()).isEqualTo(2L);
         DraftItemResponse ham = response.menus().getFirst().items().stream().filter(i -> i.name().equals("테스트전골모듬햄")).findFirst()
@@ -749,7 +810,7 @@ class AiCartDraftServiceTest {
         product("테스트라면사리A", 402L, "밀");
 
         DraftResponse response = draftService.updateDraft(userId, draftId, new DraftUpdateRequest(1L, List.of(
-                new DraftChangeRequest(DraftChangeType.SET_SLOT_STATE, ramen, null, SlotState.AUTO, null, null, null, null, null))));
+                new DraftChangeRequest(DraftChangeType.SET_SLOT_STATE, ramen, null, SlotState.AUTO, null, null, null, null, null, null))));
 
         assertThat(response.notices()).extracting(DraftNoticeResponse::type).doesNotContain(DraftNoticeType.PREFERENCE_OFF);
 
@@ -759,7 +820,7 @@ class AiCartDraftServiceTest {
                 Substitute.of(SubstituteKind.PARTIAL, ids("테스트햄", "테스트소시지"), ids("테스트라면사리"))),
                 SubstitutePrompt.VERSION, "test-model");
         DraftResponse off = draftService.updateDraft(userId, draftId, new DraftUpdateRequest(2L, List.of(
-                new DraftChangeRequest(DraftChangeType.SET_SLOT_STATE, ramen, null, SlotState.OFF, null, null, null, null, null))));
+                new DraftChangeRequest(DraftChangeType.SET_SLOT_STATE, ramen, null, SlotState.OFF, null, null, null, null, null, null))));
 
         assertThat(off.notices()).extracting(DraftNoticeResponse::type).doesNotContain(DraftNoticeType.PREFERENCE_OFF);
     }
@@ -770,7 +831,7 @@ class AiCartDraftServiceTest {
         Long draftId = draftService.create(userId, List.of(MENU));
 
         assertThatThrownBy(() -> draftService.updateDraft(userId, draftId, new DraftUpdateRequest(1L, List.of(
-                new DraftChangeRequest(DraftChangeType.PIN, 1L, null, null, null, null, null, null, null)))))
+                new DraftChangeRequest(DraftChangeType.PIN, 1L, null, null, null, null, null, null, null, null)))))
                 .extracting(e -> ((GeneralException) e).getCode()).isEqualTo(AiCartErrorCode._INVALID_DRAFT_CHANGE);
     }
 

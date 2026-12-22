@@ -10,6 +10,8 @@ public enum ChatActionStatus {
     UNCHANGED,
     /** 대상을 지금 장바구니에서 찾지 못했다 */
     NOT_FOUND,
+    /** 넣어 달라고 한 재료의 칸은 더했지만 담을 상품이 없다 (빠진 재료에 이유와 함께 보인다) */
+    NO_PRODUCT,
     /** 장바구니를 바꾸지 않는 동작 (다른 상품 보기, 다른 요리, 할 수 없는 요청) */
     INFO
 }

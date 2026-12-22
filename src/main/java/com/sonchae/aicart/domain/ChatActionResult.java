@@ -28,6 +28,21 @@ public record ChatActionResult(ChatActionType type, ChatActionStatus status, Lis
         return new ChatActionResult(type, ChatActionStatus.INFO, List.of(target), List.of(), slotId);
     }
 
+    /**
+     * 더한 재료 중 담을 상품을 못 찾은 것 (noProduct) 을 따로 떼어 낸다: 찾은 것은 그대로, 못 찾은 것은 NO_PRODUCT 결과로.
+     * 해당 재료가 없으면 이 결과 하나만 돌려준다
+     */
+    public List<ChatActionResult> splitNoProduct(List<String> noProduct) {
+        List<String> none = targets.stream().filter(noProduct::contains).toList();
+        if (type != ChatActionType.INCLUDE || status != ChatActionStatus.APPLIED || none.isEmpty()) {
+            return List.of(this);
+        }
+        List<String> rest = targets.stream().filter(t -> !noProduct.contains(t)).toList();
+        ChatActionResult failed = new ChatActionResult(type, ChatActionStatus.NO_PRODUCT, none, List.of(), null);
+        return rest.isEmpty() && missing.isEmpty() ? List.of(failed)
+                : List.of(new ChatActionResult(type, rest.isEmpty() ? ChatActionStatus.NOT_FOUND : status, rest, missing, slotId), failed);
+    }
+
     /** 적용 대신 물어보기로 바꾼다 */
     public ChatActionResult proposed() {
         return status == ChatActionStatus.APPLIED ? new ChatActionResult(type, ChatActionStatus.PROPOSED, targets, missing, slotId) : this;

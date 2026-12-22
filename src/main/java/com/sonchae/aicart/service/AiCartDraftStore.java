@@ -94,6 +94,12 @@ public class AiCartDraftStore {
         });
     }
 
+    /** 사용자가 더 넣어 달라고 한 재료의 칸 하나 (담는 칸 AUTO, 취향 재료). 버전은 올리지 않는다 — 이어서 저장할 때 오른다 */
+    @Transactional
+    public void insertExtraSlot(Long draftMenuId, MenuIngredient ingredient, int seq) {
+        mapper.insertSlot(DraftSlotRow.forInsert(draftMenuId, ingredient.id(), ingredient.ingredient(), seq, true, false, SlotState.AUTO));
+    }
+
     /** 이 회원의 초안 (준비 중·작성 중·실패). 없거나 남의 것이면 404 */
     @Transactional(readOnly = true)
     public Draft load(Long userId, Long draftId) {

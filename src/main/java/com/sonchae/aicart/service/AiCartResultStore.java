@@ -66,6 +66,15 @@ public class AiCartResultStore {
                 .orElse(List.of());
     }
 
+    /** 추가 재료 하나 (요리의 재료 목록·메뉴 검색어·대신할 상품은 건드리지 않는다). 먼저 쓴 답이 남는다 */
+    @Transactional
+    public void insertExtraIngredient(String key, String menuName, MenuIngredientDraft d, String promptVersion, String model) {
+        aiCartMapper.deleteMenuIngredientsOfOtherVersion(key, promptVersion);
+        aiCartMapper.insertMenuIngredientsIgnoringDuplicates(List.of(MenuIngredientRow.forInsert(key, menuName, d.ingredient(), 1,
+                json(d.categoryIds()), json(d.nameKeywords()), json(d.features()), json(d.excludes()), d.criteria(),
+                d.optional(), d.basic(), promptVersion, model)));
+    }
+
     /** 메뉴 검색어 없이 재료만 (테스트·이전 형식) */
     public void replaceMenuIngredients(String menuKey, String menuName, List<MenuIngredientDraft> drafts,
                                        String promptVersion, String model) {

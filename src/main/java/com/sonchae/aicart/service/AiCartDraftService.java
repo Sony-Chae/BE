@@ -190,8 +190,7 @@ public class AiCartDraftService {
             Map<Long, List<MenuIngredient>> ingredientsOfMenu = new LinkedHashMap<>();
             created.menus().forEach(m -> ingredientsOfMenu.put(m.id(), menuIngredientService.resolve(m.menuName())));
             draftStore.insertSlots(ingredientsOfMenu);
-            Draft draft = draftStore.loadForPreparing(draftId);
-            applyConditions(draft, conditions);
+            Draft draft = applyConditions(draftStore.loadForPreparing(draftId), conditions);
             recompute(draft, false);
             draftStore.saveAndMarkReady(draft);
             return Prepared.ready();
@@ -202,15 +201,17 @@ public class AiCartDraftService {
 
     /**
      * 요리와 함께 말한 재료 조건을 칸에 적용한다 (대화와 같은 동작 고르기, LLM 1번). 조건이 없으면 부르지 않는다.
-     * 조건 적용이 실패해도 장바구니는 꾸린다 (조건 없이) — 사용자는 장바구니에서 다시 뺄 수 있다
+     * 조건 적용이 실패해도 장바구니는 꾸린다 (조건 없이) — 사용자는 장바구니에서 다시 뺄 수 있다.
+     * 넣어 달라고 한 재료가 요리의 재료 목록에 없으면 칸을 더한다 (그래서 다시 읽은 초안을 돌려준다)
      */
-    private void applyConditions(Draft draft, String conditions) {
+    private Draft applyConditions(Draft loaded, String conditions) {
         if (conditions == null || conditions.isBlank()) {
-            return;
+            return loaded;
         }
         try {
-            DraftView slots = view(draft, draft.version());
-            ChatPlan plan = ChatPlan.ofConditions(slots, chatActionService.chooseForConditions(slots, conditions));
+            DraftView slots = view(loaded, loaded.version());
+            ChatPlan plan = ChatPlan.ofConditions(slots, chatActionService.chooseForConditions(slots, conditions), conditions);
+            Draft draft = addIngredients(loaded, plan.changes()) ? draftStore.loadForPreparing(loaded.id()) : loaded;
             for (DraftChange change : plan.changes()) {
                 switch (change) {
                     case DraftChange.SetSlotState c -> draft.menuOfSlot(c.slotId()).setSlotState(c.slotId(), c.state());
@@ -219,9 +220,44 @@ public class AiCartDraftService {
                     default -> { }
                 }
             }
+            return draft;
         } catch (RuntimeException e) {
-            log.warn("재료 조건을 적용하지 못함 draftId={}: {}", draft.id(), e.getMessage());
+            log.warn("재료 조건을 적용하지 못함 draftId={}: {}", loaded.id(), e.getMessage());
+            return draftStore.loadForPreparing(loaded.id()); // 칸을 더하다 멈췄을 수 있어 다시 읽는다
         }
+    }
+
+    /** 메뉴 하나에 더할 수 있는 재료 칸 수 (칸마다 LLM 판정이 붙는다) */
+    private static final int MAX_SLOTS_PER_MENU = 40;
+
+    /**
+     * 재료 칸 더하기 ({@link DraftChange.AddIngredient}): 그 재료의 단서를 만들고 (LLM 1번, 저장본이 있으면 그대로) 칸을 넣는다.
+     * 같은 이름의 칸이 이미 있으면 넘어간다. 칸은 바로 DB 에 넣으므로 부른 쪽이 초안을 다시 읽어야 한다.
+     *
+     * @return 칸을 하나라도 넣었으면 true
+     */
+    private boolean addIngredients(Draft draft, List<DraftChange> changes) {
+        boolean added = false;
+        Map<Long, Integer> addedOfMenu = new HashMap<>();
+        Set<String> seen = new HashSet<>();
+        for (DraftChange change : changes) {
+            if (!(change instanceof DraftChange.AddIngredient c)) {
+                continue;
+            }
+            Draft.Menu menu = draft.menu(c.draftMenuId());
+            String name = ChatPlan.normalizeName(c.ingredient());
+            int count = addedOfMenu.getOrDefault(menu.id(), 0);
+            if (name.isEmpty() || menu.slots().stream().anyMatch(s -> ChatPlan.normalizeName(s.ingredient()).equals(name))
+                    || !seen.add(menu.id() + ":" + name) || menu.slots().size() + count >= MAX_SLOTS_PER_MENU) {
+                continue;
+            }
+            MenuIngredient ingredient = menuIngredientService.resolveExtra(menu.menuName(), c.ingredient());
+            int lastSeq = menu.slots().stream().mapToInt(Draft.Slot::seq).max().orElse(0);
+            draftStore.insertExtraSlot(menu.id(), ingredient, lastSeq + count + 1);
+            addedOfMenu.put(menu.id(), count + 1);
+            added = true;
+        }
+        return added;
     }
 
     /** 준비 중이면 메뉴 이름만, 실패면 상태만 보인다 */
@@ -241,14 +277,16 @@ public class AiCartDraftService {
      * @param expectedVersion 화면·대화가 마지막으로 본 버전. 다르면 409
      */
     public DraftResult apply(Long userId, Long draftId, long expectedVersion, List<DraftChange> changes) {
-        Draft draft = draftStore.load(userId, draftId);
-        if (!draft.status().editable()) { // 담은 뒤에도 고칠 수 있다. 저장하면 작성 중으로 돌아간다
+        Draft loaded = draftStore.load(userId, draftId);
+        if (!loaded.status().editable()) { // 담은 뒤에도 고칠 수 있다. 저장하면 작성 중으로 돌아간다
             throw new GeneralException(AiCartErrorCode._DRAFT_NOT_READY);
         }
         draftStore.requireUnpaid(draftId);
-        if (draft.version() != expectedVersion) {
+        if (loaded.version() != expectedVersion) {
             throw new GeneralException(AiCartErrorCode._DRAFT_VERSION_CONFLICT);
         }
+        // 재료 칸 더하기는 먼저 칸을 넣고 다시 읽는다. 새 칸은 담는 칸이라 아래 다시 계산이 그 재료의 상품으로 채운다
+        Draft draft = addIngredients(loaded, changes) ? draftStore.load(userId, draftId) : loaded;
         // 열량 낮게를 실제로 바꾸면 고르는 기준이 달라지니 처음부터 다시 고른다 (직접 고른 상품·칸 상태는 그대로)
         boolean rebuild = changes.stream().anyMatch(c -> c instanceof DraftChange.SetReadyMealAllowed || c instanceof DraftChange.ResetMenu
                 || c instanceof DraftChange.SetLowCalorie l && l.lowCalorie() != draft.lowCalorie());
@@ -271,6 +309,7 @@ public class AiCartDraftService {
                 case DraftChange.ResetMenu c -> draft.menu(c.draftMenuId()).reset();
                 case DraftChange.SetAllergies c -> draft.setAllergenIds(c.allergenIds());
                 case DraftChange.SetLowCalorie c -> draft.setLowCalorie(c.lowCalorie());
+                case DraftChange.AddIngredient c -> { } // 위에서 칸을 넣었다
             }
             DraftRemovalReason reason = switch (change) {
                 case DraftChange.Pin c -> DraftRemovalReason.SWAPPED;

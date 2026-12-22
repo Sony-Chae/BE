@@ -5,6 +5,8 @@ import com.sonchae.aicart.controller.dto.response.MenuIngredientsResponse;
 import com.sonchae.aicart.domain.MenuIngredient;
 import com.sonchae.aicart.llm.AiCartLlmClient;
 import com.sonchae.aicart.llm.LlmReply;
+import com.sonchae.aicart.llm.ExtraIngredientPrompt;
+import com.sonchae.aicart.llm.MenuIngredientDraft;
 import com.sonchae.aicart.llm.MenuIngredientPrompt;
 import com.sonchae.aicart.llm.MenuIngredientPrompt.MenuDraft;
 import com.sonchae.aicart.mapper.AiCartMapper;
@@ -29,12 +31,14 @@ public class MenuIngredientService {
     private final AiCartMapper aiCartMapper;
     private final AiCartResultStore store;
     private final String template;
+    private final String extraTemplate;
 
     public MenuIngredientService(AiCartLlmClient llmClient, AiCartMapper aiCartMapper, AiCartResultStore store) {
         this.llmClient = llmClient;
         this.aiCartMapper = aiCartMapper;
         this.store = store;
         this.template = read(MenuIngredientPrompt.TEMPLATE);
+        this.extraTemplate = read(ExtraIngredientPrompt.TEMPLATE);
     }
 
     public MenuIngredientsResponse getMenuIngredients(MenuIngredientsRequest request) {
@@ -58,6 +62,40 @@ public class MenuIngredientService {
         }
         store.replaceMenuIngredients(menuKey, menuName, draft, MenuIngredientPrompt.VERSION, llmClient.model());
         return store.findMenuIngredients(menuKey, MenuIngredientPrompt.VERSION);
+    }
+
+    /**
+     * 요리의 재료 목록에 없는 재료를 사용자가 더 넣어 달라고 했을 때, 그 재료 하나의 단서를 만든다 (LLM 1번, 싼 모델).
+     * 요리의 재료 목록은 건드리지 않고 "요리+재료" 열쇠로 따로 저장해 같은 요청에 다시 쓴다.
+     * 재료 이름은 사용자가 말한 그대로, 취향 재료로 둔다. LLM 이 단서를 못 내면 우리 마트에 없는 재료로 저장한다.
+     *
+     * @throws GeneralException LLM 실패 (_LLM_UNAVAILABLE)
+     */
+    public MenuIngredient resolveExtra(String menu, String ingredient) {
+        String menuName = menu.strip();
+        String name = ingredient.strip();
+        String key = extraKey(menu, ingredient);
+        List<MenuIngredient> stored = store.findMenuIngredients(key, ExtraIngredientPrompt.VERSION);
+        if (!stored.isEmpty()) {
+            return stored.getFirst();
+        }
+        List<CategoryExampleRow> categories = aiCartMapper.findCategoryExamples(MenuIngredientPrompt.EXAMPLES_PER_CATEGORY);
+        LlmReply reply = llmClient.complete("extra-ingredient", MenuIngredientPrompt.system(extraTemplate, categories),
+                ExtraIngredientPrompt.user(menuName, name), ExtraIngredientPrompt.MAX_TOKENS, ExtraIngredientPrompt.MODEL);
+        List<MenuIngredientDraft> drafts = MenuIngredientPrompt.parse(reply.text(),
+                categories.stream().map(CategoryExampleRow::getId).toList()).ingredients();
+        MenuIngredientDraft draft = drafts.isEmpty()
+                ? new MenuIngredientDraft(name, List.of(), List.of(), List.of(), List.of(), null, true, false)
+                : new MenuIngredientDraft(name, drafts.getFirst().categoryIds(), drafts.getFirst().nameKeywords(),
+                        drafts.getFirst().features(), drafts.getFirst().excludes(), drafts.getFirst().criteria(), true, false);
+        store.insertExtraIngredient(key, menuName, draft, ExtraIngredientPrompt.VERSION, ExtraIngredientPrompt.MODEL);
+        return store.findMenuIngredients(key, ExtraIngredientPrompt.VERSION).getFirst();
+    }
+
+    /** 추가 재료의 저장 열쇠: "요리+재료" (요리의 재료 목록 열쇠와 겹치지 않는다). 열 길이 100자에 맞춘다 */
+    static String extraKey(String menu, String ingredient) {
+        String key = menuKey(menu) + "+" + menuKey(ingredient);
+        return key.length() <= 100 ? key : key.substring(0, 100);
     }
 
     /** 저장 열쇠: 공백을 지운 메뉴 이름 (부대 찌개 = 부대찌개) */
