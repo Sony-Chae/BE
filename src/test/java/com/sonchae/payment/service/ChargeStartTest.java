@@ -112,11 +112,22 @@ class ChargeStartTest {
     }
 
     @Test
-    @DisplayName("1,000원 미만과 누락은 검증에서 걸린다")
+    @DisplayName("10,000원 미만과 누락은 검증에서 걸린다")
     void 금액_검증() {
-        assertThat(validator.validate(new ChargeStartRequest(999))).hasSize(1);
+        assertThat(validator.validate(new ChargeStartRequest(9_999))).hasSize(1);
+        assertThat(validator.validate(new ChargeStartRequest(1_000))).hasSize(1);
         assertThat(validator.validate(new ChargeStartRequest(null))).hasSize(1);
-        assertThat(validator.validate(new ChargeStartRequest(1_000))).isEmpty();
+        assertThat(validator.validate(new ChargeStartRequest(10_000))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("10,000원 단위가 아니면 검증에서 걸린다 — 부족분만 딱 맞춘 충전을 받지 않는다")
+    void 단위_검증() {
+        assertThat(validator.validate(new ChargeStartRequest(13_500)))
+                .extracting(v -> v.getMessage())
+                .containsExactly("충전 금액은 10,000원 단위여야 합니다.");
+        assertThat(validator.validate(new ChargeStartRequest(20_000))).isEmpty();
+        assertThat(validator.validate(new ChargeStartRequest(2_000_000))).isEmpty();
     }
 
     private int countByOrderId(String orderId) {
