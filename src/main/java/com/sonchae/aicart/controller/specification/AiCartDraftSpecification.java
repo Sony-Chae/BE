@@ -102,7 +102,7 @@ public interface AiCartDraftSpecification {
                                               @Parameter(description = "초안 id", example = "1") Long draftId,
                                               DraftUpdateRequest request);
 
-    @Operation(summary = "대화로 장바구니 바꾸기",
+    @Operation(summary = "대화로 장바구니 바꾸기·묻기",
             description = "사용자 말 한 마디에서 LLM 이 서버가 할 수 있는 동작과 대상 이름을 고르고 (1번), 서버 코드가 지금 장바구니와 맞춰 "
                     + "PATCH 와 같은 규칙으로 바꿉니다. 대화 내용은 저장하지 않습니다.\n\n"
                     + "- 동작: EXCLUDE(재료 빼기 = 칸 OFF) · HAVE(집에 있음 = HOME) · INCLUDE(다시 넣기 = AUTO) · READY_MEAL · COOK_MYSELF · RESET · "
@@ -114,8 +114,10 @@ public interface AiCartDraftSpecification {
                     + "(\"채소 빼줘\" → 양파·대파), LLM 이 짐작했다고 표시한 동작(unsure)이 장바구니를 바꾸면, 직접 고른 상품이 있는데 완제품으로 바꾸면 바꾸지 않고 pendingChanges 를 돌려줍니다. "
                     + "사용자가 확인하면 그 목록을 그대로 PATCH\n"
                     + "- 이미 완제품이 담겼는데 완제품으로, 완제품이 없는데 직접 요리로, 이미 뺀 재료를 빼기 등은 UNCHANGED (바꾸지 않음)\n"
-                    + "- 답 문장은 화면이 actions·draft 로 만든다 (LLM 은 문장을 쓰지 않는다)")
-    @ApiResponse(responseCode = "200", description = "동작 처리 결과. 바로 적용했으면 draft, 물어봐야 하면 pendingChanges")
+                    + "- 동작을 고르면 답 문장은 화면이 actions·draft 로 만든다\n"
+                    + "- 고를 동작이 없거나 UNSUPPORTED 뿐이면 (질문·잡담·할 수 없는 요청) LLM 이 장바구니·재료 조회 도구(읽기 전용)를 보고 답 문장을 써서 answer 로 "
+                    + "돌려준다 (LLM 2번 안팎). 장바구니는 바꾸지 않는다. 답하기에 실패하면 answer 가 null 이고 화면이 안내 문장을 보여 준다")
+    @ApiResponse(responseCode = "200", description = "동작 처리 결과. 바로 적용했으면 draft, 물어봐야 하면 pendingChanges, 질문이면 answer")
     @ApiResponse(responseCode = "400", description = "version·message 누락, 300자 초과",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "401", description = "로그인 필요",

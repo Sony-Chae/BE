@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * 대화 한 마디: LLM 이 서버가 할 수 있는 동작을 고르고 (1번), {@link ChatPlan} 이 지금 장바구니와 맞춰 변경으로 바꾼다.
+ * 고를 동작이 없으면 (질문·잡담·할 수 없는 요청) {@link ChatAnswerService} 가 장바구니를 조회하는 도구로 답 문장을 쓴다.
  * 바로 적용하면 화면 버튼과 같은 입구 ({@link AiCartDraftService#updateDraft}) 로 바꾸고, 물어봐야 하면 바꾸지 않고
  * 확인 후 적용할 변경을 돌려준다 (확인하면 화면이 PATCH). 대화 내용은 저장하지 않는다.
  */
@@ -30,6 +31,7 @@ import org.springframework.stereotype.Service;
 public class AiCartChatService {
 
     private final ChatActionService actionService;
+    private final ChatAnswerService answerService;
     private final AiCartDraftService draftService;
     private final WalletMapper walletMapper;
 
@@ -43,6 +45,11 @@ public class AiCartChatService {
         List<ChatAction> actions = actionService.choose(view, request.message());
         ChatPlan plan = ChatPlan.of(view, actions, request.message(), actionService.resolveAllergies(actions));
         List<ChatActionResultResponse> results = plan.results().stream().map(ChatActionResultResponse::from).toList();
+        if (answerOnly(actions)) {
+            // 질문·잡담·할 수 없는 요청: 바꿀 것이 없다. LLM 이 장바구니를 조회해 답한다 (실패하면 answer 없이 → 화면 안내 문장)
+            String answer = answerService.answer(draftService.getDraft(userId, draftId), request.message()).orElse(null);
+            return answer == null ? ChatReplyResponse.of(results, null, List.of(), 0, null) : ChatReplyResponse.answered(results, answer);
+        }
         boolean pay = results.stream().anyMatch(r -> r.type() == ChatActionType.PAY);
         if (plan.confirm()) {
             return ChatReplyResponse.of(results, null, plan.changes().stream().map(DraftChangeRequest::from).toList(), plan.pinnedCount(),
@@ -55,6 +62,11 @@ public class AiCartChatService {
         }
         return ChatReplyResponse.of(results, draft, List.of(), 0,
                 pay ? payment(userId, draft != null ? draft : draftService.getDraft(userId, draftId)) : null);
+    }
+
+    /** 고른 동작이 없거나 할 수 없는 요청뿐이면 답하기로 넘긴다 */
+    private static boolean answerOnly(List<ChatAction> actions) {
+        return actions.stream().allMatch(a -> a.type() == ChatActionType.UNSUPPORTED);
     }
 
     /** 더한 재료 중 담을 상품이 없어 칸이 빈 것 (이름은 사용자가 말한 그대로) */

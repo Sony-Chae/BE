@@ -19,6 +19,9 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.anthropic.autoconfigure.AnthropicConnectionProperties;
+import org.springframework.ai.model.tool.ToolCallingManager;
+import org.springframework.ai.model.tool.ToolExecutionResult;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Component;
 
 /**
@@ -70,6 +73,21 @@ public class AiCartLlmClient {
      * @throws GeneralException 키가 없거나, 재시도 뒤에도 호출이 실패했거나, 답이 끝까지 오지 않았을 때
      */
     public LlmReply complete(String purpose, String system, String user, int maxTokens, String model) {
+        return call(purpose, system, user, maxTokens, model, List.of());
+    }
+
+    /**
+     * 도구를 주고 부른다. LLM 이 도구를 부르면 실행해 결과를 붙이고, 끝까지 답할 때까지 이어 부른다
+     * (한 번의 메서드 호출 안에서 LLM 호출이 여러 번, 도구 반복은 최대 {@value #MAX_TOOL_ROUNDS}번). 도구는 읽기만 해야 한다 — 트랜잭션 밖에서 돈다.
+     *
+     * @throws GeneralException 키가 없거나, 재시도 뒤에도 호출이 실패했거나, 답이 끝까지 오지 않았을 때
+     */
+    public LlmReply completeWithTools(String purpose, String system, String user, int maxTokens, String model,
+                                      List<ToolCallback> tools) {
+        return call(purpose, system, user, maxTokens, model, tools);
+    }
+
+    private LlmReply call(String purpose, String system, String user, int maxTokens, String model, List<ToolCallback> tools) {
         if (!configured) {
             throw new GeneralException(AiCartErrorCode._LLM_NOT_CONFIGURED);
         }
@@ -79,33 +97,48 @@ public class AiCartLlmClient {
                 .maxTokens(maxTokens)
                 .effort(OutputConfig.Effort.LOW)
                 .thinking(thinkingOff(model))
+                .toolCallbacks(tools)
                 .build();
         Prompt prompt = new Prompt(List.of(new SystemMessage(system), new UserMessage(user)), options);
 
-        long started = System.nanoTime();
-        ChatResponse response;
-        try {
-            response = chatModel.call(prompt);
-        } catch (AnthropicException e) {
-            log.warn("[ai-cart-llm] {} 호출 실패: {}", purpose, e.getMessage());
-            throw new GeneralException(AiCartErrorCode._LLM_UNAVAILABLE, e);
+        long inputTokens = 0;
+        long outputTokens = 0;
+        for (int round = 0; ; round++) {
+            long started = System.nanoTime();
+            ChatResponse response;
+            try {
+                response = chatModel.call(prompt);
+            } catch (AnthropicException e) {
+                log.warn("[ai-cart-llm] {} 호출 실패: {}", purpose, e.getMessage());
+                throw new GeneralException(AiCartErrorCode._LLM_UNAVAILABLE, e);
+            }
+            Generation result = response.getResult();
+            Usage usage = response.getMetadata().getUsage();
+            inputTokens += usage.getPromptTokens();
+            outputTokens += usage.getCompletionTokens();
+            String stop = result == null ? null : result.getMetadata().getFinishReason();
+            log.info("[ai-cart-llm] {} model={} in={} out={} stop={} {}ms", purpose, options.getModel(), usage.getPromptTokens(),
+                    usage.getCompletionTokens(), stop, (System.nanoTime() - started) / 1_000_000);
+            // 무엇을 묻고 무엇을 답했는지 (2026-12-21: 답을 남기지 않아 "들어간" 이 빼기로 읽힌 일을 뒤에 확인할 수 없었다).
+            // system 은 버전으로 알 수 있어 남기지 않는다. 길면 잘라서 한 줄로
+            log.info("[ai-cart-llm] {} user={} reply={}", purpose, oneLine(user), oneLine(result == null ? null : result.getOutput().getText()));
+            // 도구를 불렀으면 실행해 결과를 붙여 다시 부른다. Spring AI 2.0 의 ChatModel 은 이 반복을 하지 않는다 (ChatClient 의 몫)
+            if (!tools.isEmpty() && response.hasToolCalls() && round < MAX_TOOL_ROUNDS) {
+                ToolExecutionResult executed = TOOL_CALLING.executeToolCalls(prompt, response);
+                prompt = new Prompt(executed.conversationHistory(), options);
+                continue;
+            }
+            // max_tokens 면 JSON 이 잘렸고, refusal 이면 답이 없다. 도구를 너무 많이 불러도 여기서 끝난다
+            if (result == null || !StopReason.END_TURN.toString().equals(stop)) {
+                throw new GeneralException(AiCartErrorCode._LLM_UNAVAILABLE);
+            }
+            return new LlmReply(result.getOutput().getText(), inputTokens, outputTokens);
         }
-        Generation result = response.getResult();
-        Usage usage = response.getMetadata().getUsage();
-        long inputTokens = usage.getPromptTokens();
-        long outputTokens = usage.getCompletionTokens();
-        String stop = result == null ? null : result.getMetadata().getFinishReason();
-        log.info("[ai-cart-llm] {} model={} in={} out={} stop={} {}ms", purpose, options.getModel(), inputTokens,
-                outputTokens, stop, (System.nanoTime() - started) / 1_000_000);
-        // 무엇을 묻고 무엇을 답했는지 (2026-12-21: 답을 남기지 않아 "들어간" 이 빼기로 읽힌 일을 뒤에 확인할 수 없었다).
-        // system 은 버전으로 알 수 있어 남기지 않는다. 길면 잘라서 한 줄로
-        log.info("[ai-cart-llm] {} user={} reply={}", purpose, oneLine(user), oneLine(result == null ? null : result.getOutput().getText()));
-        // max_tokens 면 JSON 이 잘렸고, refusal 이면 답이 없다
-        if (result == null || !StopReason.END_TURN.toString().equals(stop)) {
-            throw new GeneralException(AiCartErrorCode._LLM_UNAVAILABLE);
-        }
-        return new LlmReply(result.getOutput().getText(), inputTokens, outputTokens);
     }
+
+    /** 도구 호출 반복 한도. 읽기 도구 두 개라 보통 1번이면 끝난다 */
+    private static final int MAX_TOOL_ROUNDS = 3;
+    private static final ToolCallingManager TOOL_CALLING = ToolCallingManager.builder().build();
 
     private static final int LOG_MAX = 600;
 

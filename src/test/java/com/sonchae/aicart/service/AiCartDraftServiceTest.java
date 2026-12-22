@@ -1,5 +1,6 @@
 package com.sonchae.aicart.service;
 
+import static org.mockito.ArgumentMatchers.anyList;
 import com.sonchae.global.common.CursorResponse;
 import com.sonchae.allergen.constants.AllergenSource;
 import com.sonchae.allergen.controller.dto.request.UserDietUpdateRequest;
@@ -418,9 +419,16 @@ class AiCartDraftServiceTest {
         assertThat(newMenu.actions()).extracting(ChatActionResultResponse::type, ChatActionResultResponse::status, ChatActionResultResponse::targets)
                 .containsExactly(tuple(ChatActionType.NEW_MENU, ChatActionStatus.INFO, List.of("김치찌개")));
         assertThat(newMenu.draft()).isNull();
+        // 고를 동작이 없는 말: 도구를 주고 답하게 한다 (장바구니는 그대로). 답하기가 실패하면 answer 없이 (화면 안내 문장)
+        given(llmClient.completeWithTools(eq("chat-answer"), anyString(), anyString(), anyInt(), anyString(), anyList()))
+                .willReturn(new LlmReply("안녕하세요. 재료 빼기·넣기를 말로 할 수 있어요.", 0, 0));
         ChatReplyResponse other = chat(draftId, 2L, "안녕", "[]");
         assertThat(other.draft()).isNull();
         assertThat(other.actions()).isEmpty();
+        assertThat(other.answer()).isEqualTo("안녕하세요. 재료 빼기·넣기를 말로 할 수 있어요.");
+        given(llmClient.completeWithTools(eq("chat-answer"), anyString(), anyString(), anyInt(), anyString(), anyList()))
+                .willThrow(new GeneralException(AiCartErrorCode._LLM_UNAVAILABLE));
+        assertThat(chat(draftId, 2L, "3인분으로 맞춰줘", "[{\"type\": \"UNSUPPORTED\"}]").answer()).isNull();
 
         ChatReplyResponse reset = chat(draftId, 2L, "처음으로 돌려줘", "[{\"type\": \"RESET\"}]");
         assertThat(reset.draft().menus().getFirst().items()).extracting(DraftItemResponse::name)
