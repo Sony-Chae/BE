@@ -29,6 +29,9 @@ public interface OrderMapper {
 
     int insertItems(@Param("items") List<OrderItem> items);
 
+    /** 주문에 AI 장바구니 초안을 남긴다. 그 회원의 초안일 때만 (아니면 0) */
+    int linkAiCartDraft(@Param("orderId") Long orderId, @Param("draftId") Long draftId, @Param("userId") Long userId);
+
     /** 남의 주문을 읽지 못하게 userId 를 조건에 함께 둔다. */
     Optional<OrderRow> findByIdAndUserId(@Param("orderId") Long orderId, @Param("userId") Long userId);
 

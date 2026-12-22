@@ -265,4 +265,12 @@
         WHERE id = #{orderId}
           AND status = 'PAID'
     </update>
+
+    <update id="linkAiCartDraft">
+        UPDATE orders
+        SET ai_cart_draft_id = #{draftId}
+        WHERE id = #{orderId}
+          AND user_id = #{userId}
+          AND EXISTS (SELECT 1 FROM ai_cart_draft d WHERE d.id = #{draftId} AND d.user_id = #{userId})
+    </update>
 </mapper>

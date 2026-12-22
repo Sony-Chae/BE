@@ -99,6 +99,10 @@ public class OrderService {
 
         items.forEach(item -> item.assignOrderId(order.getId()));
         orderMapper.insertItems(items);
+        // AI 장보기에서 만든 주문이면 초안을 남긴다 (결제되면 그 초안이 "결제됨"). 남의 초안 id 는 조용히 무시한다
+        if (request.aiCartDraftId() != null) {
+            orderMapper.linkAiCartDraft(order.getId(), request.aiCartDraftId(), userId);
+        }
 
         // expires_at·payable 은 DB 가 계산하므로 저장된 행을 다시 읽어 응답한다
         return getOrder(userId, order.getId());
