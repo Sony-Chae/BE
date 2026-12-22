@@ -43,11 +43,13 @@ public class SubstituteService {
     /** 이름이 짧은 순으로 이만큼만 본다 (떡볶이처럼 이름이 든 상품이 많은 메뉴의 비용 상한, 3번 호출) */
     static final int MAX_PRODUCTS = 90;
     /**
-     * 완제품·양념이 있는 소분류: 즉석·냉동 간편식(401), 카레·소스·드레싱(501), 장류(502). V2__create_category.sql 의 고정 id.
+     * 완제품·양념·믹스가 있는 소분류: 즉석·냉동 간편식(401), 카레·소스·드레싱(501), 장류(502), 기타가공품(1101).
+     * V2__create_category.sql 의 고정 id. 기타가공품에는 케익믹스·떡볶이 떡처럼 재료 여럿을 대신하는 상품이 있다
+     * (2026-12-22: 바닐라케익믹스가 여기서 빠져 케이크의 바닐라향 칸에 낱개로 담겼다).
      * 여기에 이 메뉴 필수 재료의 소분류를 더한다 — 재료 묶음(부대찌개모듬햄 → 햄·소시지 소분류)은 재료 쪽 소분류에 있다.
      * 라면·과자처럼 이름만 겹치는 다른 음식을 판정에 보내지 않으려는 것 (측정 6-2-14: 157 → 115개, 정답표 대신할 상품 0개 빠짐).
      */
-    private static final List<Long> MEAL_AND_SAUCE_CATEGORY_IDS = List.of(401L, 501L, 502L);
+    private static final List<Long> MEAL_AND_SAUCE_CATEGORY_IDS = List.of(401L, 501L, 502L, 1101L);
 
     private final AiCartLlmClient llmClient;
     private final AiCartMapper aiCartMapper;
