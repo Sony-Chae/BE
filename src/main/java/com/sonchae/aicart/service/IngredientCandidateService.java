@@ -136,8 +136,10 @@ public class IngredientCandidateService {
     }
 
     /**
-     * @param lowCalorie 열량 낮게 (다이어트 중): 추천 상품과 판정 묶음·등급이 같은 후보 중 100g당 열량이 가장 낮은 상품.
-     *                   추천 상품에 열량 표시가 없거나 견줄 후보가 없으면 그대로다 ({@link Calories#preferLower})
+     * @param lowCalorie 열량 낮게 (다이어트 중): 추천 상품과 판정 묶음이 같고 기준에 맞는 후보 (대표·맞음을 한데 묶는다 —
+     *                   저지방 같은 상품은 "가장 흔한 형태"가 아니라 맞음에 들어간다) 중 열량 표시가 있고 100g당 열량이
+     *                   가장 낮은 상품. 애매는 섞지 않는다 (대표·맞음이 없을 때만 애매끼리).
+     *                   열량 표시가 있는 후보가 없으면 그대로다 ({@link Calories#preferLower})
      */
     public Optional<Long> findRecommendedProductId(Long menuIngredientId, AllergyFilter allergyFilter, boolean lowCalorie) {
         IngredientCandidates candidates = select(menuIngredientService.get(menuIngredientId), allergyFilter, List.of());
@@ -146,8 +148,11 @@ public class IngredientCandidateService {
             return ranked.stream().findFirst().map(c -> c.product().getId());
         }
         CandidateKey top = ranked.getFirst().key();
+        int match = FitGrade.MATCH.ordinal();
         List<RankedCandidate> tier = ranked.stream()
-                .filter(c -> c.key().batch() == top.batch() && c.key().fitRank() == top.fitRank()).toList();
+                .filter(c -> c.key().batch() == top.batch()
+                        && (top.fitRank() <= match ? c.key().fitRank() <= match : c.key().fitRank() == top.fitRank()))
+                .toList();
         return Optional.of(Calories.preferLower(tier, c -> c.product().getKcalPer100()).getFirst().product().getId());
     }
 

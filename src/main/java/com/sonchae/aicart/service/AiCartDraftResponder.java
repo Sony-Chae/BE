@@ -107,7 +107,7 @@ public class AiCartDraftResponder {
 
     /**
      * 열량 낮게로 실제로 바뀐 재료: 자동으로 고른 낱개 상품마다, 열량을 안 따졌으면 담았을 상품(후보 맨 앞)과 견줘
-     * 둘 다 열량 표시가 있고 지금 상품이 더 낮을 때만. 저장된 판정만 쓴다 (LLM 없음). 직접 고른 상품(고정)은 말하지 않는다
+     * 지금 상품이 더 낮거나, 원래 상품에 열량 표시가 없어 확인할 수 있는 상품으로 바꿨을 때. 저장된 판정만 쓴다 (LLM 없음). 직접 고른 상품(고정)은 말하지 않는다
      */
     private List<CalorieSwap> calorieSwaps(DraftView view, AllergyFilter filter, Map<Long, IngredientCandidateRow> products) {
         List<CalorieSwap> swaps = new ArrayList<>();
@@ -128,15 +128,61 @@ public class AiCartDraftResponder {
                 } catch (GeneralException e) { // 재료 목록 버전이 바뀌어 그 재료가 없다
                     normal = null;
                 }
-                if (normal == null || normal.getId().equals(item.productId()) || normal.getKcalPer100() == null
-                        || normal.getKcalPer100() <= picked.getKcalPer100()) {
+                if (normal == null || normal.getId().equals(item.productId())
+                        || normal.getKcalPer100() != null && normal.getKcalPer100() <= picked.getKcalPer100()) {
                     continue;
                 }
                 swaps.add(CalorieSwap.of(menu.draftMenuId(), slot.slotId(), item.productId(), slot.ingredient(),
                         normal.getKcalPer100(), picked.getKcalPer100()));
             }
+            bundleCalorieSwaps(menu, slots, filter, products, swaps);
         }
         return swaps;
+    }
+
+    /**
+     * 열량 낮게로 바뀐 묶음 (양념·재료 묶음): 같은 재료들을 대신하고 메뉴 적합도도 같은 묶음 중, 열량을 안 따졌으면 담았을
+     * 묶음 (이름 짧은 순의 맨 앞 — 칸 채우기와 같은 순서) 과 견준다. 저장된 판정만 쓴다 (LLM 없음). 직접 고른 묶음은 말하지 않는다
+     */
+    private void bundleCalorieSwaps(DraftView.MenuView menu, Map<Long, DraftView.SlotView> slots, AllergyFilter filter,
+                                    Map<Long, IngredientCandidateRow> products, List<CalorieSwap> swaps) {
+        List<DraftView.ItemView> bundles = menu.items().stream()
+                .filter(i -> !i.pinned() && i.kind() == DraftItemKind.PARTIAL && !i.slotIds().isEmpty()
+                        && products.get(i.productId()) != null && products.get(i.productId()).getKcalPer100() != null)
+                .toList();
+        if (bundles.isEmpty()) {
+            return;
+        }
+        String menuKey = MenuIngredientService.menuKey(menu.menuName());
+        Map<Long, Substitute> substitutes = resultStore.findSubstitutes(menuKey, SubstitutePrompt.VERSION);
+        Map<Long, MenuFitJudgement> fits = resultStore.findMenuFits(menuKey, MenuFitPrompt.VERSION);
+        Function<Long, Object> fitOf = id -> fits.get(id) == null ? null : fits.get(id).fit();
+        for (DraftView.ItemView item : bundles) {
+            Substitute mine = substitutes.get(item.productId());
+            if (mine == null) {
+                continue;
+            }
+            Set<Long> covered = Set.copyOf(mine.coveredIngredientIds());
+            List<Long> rivals = substitutes.entrySet().stream()
+                    .filter(e -> e.getValue().kind() == SubstituteKind.PARTIAL
+                            && Set.copyOf(e.getValue().coveredIngredientIds()).equals(covered)
+                            && Objects.equals(fitOf.apply(e.getKey()), fitOf.apply(item.productId())))
+                    .map(Map.Entry::getKey).toList();
+            IngredientCandidateRow picked = products.get(item.productId());
+            IngredientCandidateRow normal = productMapper.findCandidatesByIds(rivals).stream()
+                    .filter(p -> p.isInStock() && filter.judge(p.getId(), p.getAllergy(), p.getRawMaterials()) == AllergyVerdict.ABSENT)
+                    .min(java.util.Comparator.comparingInt((IngredientCandidateRow p) -> p.getName().length())
+                            .thenComparing(IngredientCandidateRow::getId))
+                    .orElse(null);
+            if (normal == null || normal.getId().equals(item.productId())
+                    || normal.getKcalPer100() != null && normal.getKcalPer100() <= picked.getKcalPer100()) {
+                continue;
+            }
+            String ingredients = item.slotIds().stream().map(slots::get).filter(Objects::nonNull)
+                    .map(DraftView.SlotView::ingredient).collect(Collectors.joining("·"));
+            swaps.add(CalorieSwap.of(menu.draftMenuId(), item.slotIds().getFirst(), item.productId(), ingredients + " 묶음",
+                    normal.getKcalPer100(), picked.getKcalPer100()));
+        }
     }
 
     /**

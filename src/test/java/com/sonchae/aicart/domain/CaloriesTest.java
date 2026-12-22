@@ -32,11 +32,12 @@ class CaloriesTest {
     }
 
     @Test
-    @DisplayName("열량이 둘 다 있는 상품끼리만 낮은 순으로. 열량이 없는 상품은 제자리")
+    @DisplayName("열량을 아는 상품을 앞에 낮은 순으로. 열량이 없는 상품은 뒤로")
     void preferLower() {
         Map<String, Integer> kcal = Map.of("a", 300, "c", 100, "d", 200);
-        assertThat(Calories.preferLower(List.of("a", "b", "c", "d"), kcal::get)).containsExactly("c", "b", "d", "a");
-        assertThat(Calories.preferLower(List.of("b", "a", "c"), kcal::get)).containsExactly("b", "c", "a"); // 맨 앞에 열량이 없으면 그대로
-        assertThat(Calories.preferLower(List.of("a", "b"), kcal::get)).containsExactly("a", "b");           // 견줄 상대가 없다
+        assertThat(Calories.preferLower(List.of("a", "b", "c", "d"), kcal::get)).containsExactly("c", "d", "a", "b");
+        assertThat(Calories.preferLower(List.of("b", "a", "c"), kcal::get)).containsExactly("c", "a", "b"); // 맨 앞에 열량이 없어도 아는 상품이 앞으로
+        assertThat(Calories.preferLower(List.of("b", "a"), kcal::get)).containsExactly("a", "b");           // 아는 상품이 하나뿐이어도
+        assertThat(Calories.preferLower(List.of("b", "e"), kcal::get)).containsExactly("b", "e");           // 아는 상품이 없으면 그대로
     }
 }

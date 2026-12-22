@@ -70,22 +70,21 @@ public final class Calories {
     }
 
     /**
-     * 열량이 둘 다 있는 상품끼리만 낮은 순으로 바꾼다. 열량이 없는 상품은 제자리에 두고, 열량이 있는 상품끼리 그 자리들을
-     * 낮은 순으로 다시 채운다 (열량이 같으면 원래 순서). 그래서 맨 앞 상품에 열량이 없으면 추천 상품은 바뀌지 않는다.
+     * 열량을 확인할 수 있는 상품을 앞에, 그 안에서는 100g당 열량이 낮은 순으로 세운다 (같으면 원래 순서).
+     * 열량 표시가 없는 상품은 원래 순서대로 뒤에 둔다 — 다이어트 중인데 열량을 모르는 상품을 먼저 권하지 않는다
+     * (2026-12-22: 예전엔 표시 없는 상품을 제자리에 둬서, 맨 앞 상품에 표시가 없으면 아무것도 바뀌지 않았다).
+     * 열량을 아는 상품이 하나도 없으면 그대로다.
      *
-     * @param tier 서로 견줄 수 있는 상품 (같은 판정 등급 등), 원래 순서
+     * @param tier 서로 바꿔 담아도 되는 상품 (같은 재료에 맞는 상품들 등), 원래 순서
      */
     public static <T> List<T> preferLower(List<T> tier, Function<T, Integer> kcalPer100) {
         List<T> known = tier.stream().filter(t -> kcalPer100.apply(t) != null)
                 .sorted(Comparator.comparing(kcalPer100)).toList();
-        if (known.size() < 2) {
+        if (known.isEmpty()) {
             return tier;
         }
-        List<T> result = new ArrayList<>(tier.size());
-        int next = 0;
-        for (T item : tier) {
-            result.add(kcalPer100.apply(item) == null ? item : known.get(next++));
-        }
+        List<T> result = new ArrayList<>(known);
+        tier.stream().filter(t -> kcalPer100.apply(t) == null).forEach(result::add);
         return result;
     }
 

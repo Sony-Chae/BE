@@ -37,10 +37,11 @@ public final class DraftNotices {
 
     /**
      * 열량 낮게로 바뀐 재료 하나: 열량을 안 따졌으면 담았을 상품(fromKcal) 대신 지금 담긴 상품(toKcal). 100g당 kcal.
+     * fromKcal 이 null 이면 원래 담았을 상품에 열량 표시가 없었다 (확인할 수 있는 상품으로 바꾼 것)
      */
-    public record CalorieSwap(Long draftMenuId, Long slotId, Long productId, String ingredient, int fromKcal, int toKcal) {
+    public record CalorieSwap(Long draftMenuId, Long slotId, Long productId, String ingredient, Integer fromKcal, int toKcal) {
 
-        public static CalorieSwap of(Long draftMenuId, Long slotId, Long productId, String ingredient, int fromKcal, int toKcal) {
+        public static CalorieSwap of(Long draftMenuId, Long slotId, Long productId, String ingredient, Integer fromKcal, int toKcal) {
             return new CalorieSwap(draftMenuId, slotId, productId, ingredient, fromKcal, toKcal);
         }
     }
@@ -81,8 +82,11 @@ public final class DraftNotices {
         if (view.lowCalorie()) {
             // 재료마다: 실제로 바뀐 것만 말한다. 바뀐 게 없으면 그렇다고 한 줄
             calorieSwaps.forEach(s -> notices.add(DraftNotice.of(DraftNoticeType.LOW_CALORIE, s.draftMenuId(), List.of(s.slotId()),
-                    s.productId(), Josa.eunNeun(s.ingredient()) + " 100g당 " + s.fromKcal() + "kcal 상품 대신 " + s.toKcal()
-                            + "kcal 상품으로 골랐어요.")));
+                    s.productId(), s.fromKcal() == null
+                            ? Josa.eunNeun(s.ingredient()) + " 열량을 확인할 수 있는 상품 중 가장 낮은 100g당 " + s.toKcal()
+                                    + "kcal 상품으로 골랐어요."
+                            : Josa.eunNeun(s.ingredient()) + " 100g당 " + s.fromKcal() + "kcal 상품 대신 " + s.toKcal()
+                                    + "kcal 상품으로 골랐어요.")));
             if (calorieSwaps.isEmpty()) {
                 notices.add(DraftNotice.of(DraftNoticeType.LOW_CALORIE, null, List.of(), null,
                         "다이어트 중이라고 하셨지만 열량이 더 낮은 상품으로 바꿀 재료가 없어 그대로 담았어요. "
