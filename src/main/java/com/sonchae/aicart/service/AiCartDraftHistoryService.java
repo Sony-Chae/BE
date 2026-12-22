@@ -7,6 +7,7 @@ import com.sonchae.aicart.mapper.dto.DraftHistoryAmountRow;
 import com.sonchae.aicart.mapper.dto.DraftHistoryCursor;
 import com.sonchae.aicart.mapper.dto.DraftHistoryMenuRow;
 import com.sonchae.aicart.mapper.dto.DraftHistoryRow;
+import com.sonchae.aicart.mapper.dto.DraftPaidOrderRow;
 import com.sonchae.global.common.CursorResponse;
 import java.util.List;
 import java.util.Map;
@@ -52,8 +53,11 @@ public class AiCartDraftHistoryService {
                 DraftHistoryMenuRow::draftId, Collectors.mapping(DraftHistoryMenuRow::menuName, Collectors.toList())));
         Map<Long, DraftHistoryAmountRow> amounts = mapper.findHistoryAmounts(draftIds).stream()
                 .collect(Collectors.toMap(DraftHistoryAmountRow::draftId, Function.identity()));
+        Map<Long, Long> paidOrders = mapper.findPaidOrderIds(draftIds).stream()
+                .collect(Collectors.toMap(DraftPaidOrderRow::draftId, DraftPaidOrderRow::orderId));
         List<DraftHistoryResponse> content = page.stream()
-                .map(row -> DraftHistoryResponse.of(row, menus.getOrDefault(row.draftId(), List.of()), amounts.get(row.draftId())))
+                .map(row -> DraftHistoryResponse.of(row, menus.getOrDefault(row.draftId(), List.of()), amounts.get(row.draftId()),
+                        paidOrders.get(row.draftId())))
                 .toList();
         return CursorResponse.of(content, hasNext ? DraftHistoryCursor.from(page.getLast()).encode() : null);
     }

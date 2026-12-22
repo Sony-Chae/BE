@@ -18,10 +18,11 @@ public record DraftHistoryResponse(
         @Schema(description = "메뉴 이름 (만든 순서)", example = "[\"부대찌개\"]") List<String> menuNames,
         @Schema(description = "담긴 상품 수", example = "4") int itemCount,
         @Schema(description = "담긴 상품의 지금 판매가 × 수량 합 (표시용. 배송비 제외)", example = "32890") long amount,
-        @Schema(description = "만든 시각 (KST)", example = "2026-12-21T01:40:00") LocalDateTime createdAt
+        @Schema(description = "만든 시각 (KST)", example = "2026-12-21T01:40:00") LocalDateTime createdAt,
+        @Schema(description = "이 초안으로 결제한 주문 id. 없으면 null (결제 전)", example = "1664", nullable = true) Long paidOrderId
 ) {
-    public static DraftHistoryResponse of(DraftHistoryRow row, List<String> menuNames, DraftHistoryAmountRow amount) {
+    public static DraftHistoryResponse of(DraftHistoryRow row, List<String> menuNames, DraftHistoryAmountRow amount, Long paidOrderId) {
         return new DraftHistoryResponse(row.draftId(), row.status(), row.requestMessage(), List.copyOf(menuNames),
-                amount == null ? 0 : amount.itemCount(), amount == null ? 0 : amount.amount(), row.createdAt());
+                amount == null ? 0 : amount.itemCount(), amount == null ? 0 : amount.amount(), row.createdAt(), paidOrderId);
     }
 }

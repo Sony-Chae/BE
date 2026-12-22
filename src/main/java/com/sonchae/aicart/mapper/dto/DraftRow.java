@@ -20,4 +20,9 @@ public class DraftRow {
     public static DraftRow forInsert(Long userId, boolean lowCalorie) {
         return new DraftRow(null, userId, DraftStatus.PREPARING, 0L, lowCalorie);
     }
+
+    /** 복제본: 계산할 것이 없어 바로 작성 중 */
+    public static DraftRow forCopy(Long userId, boolean lowCalorie) {
+        return new DraftRow(null, userId, DraftStatus.DRAFTING, 0L, lowCalorie);
+    }
 }

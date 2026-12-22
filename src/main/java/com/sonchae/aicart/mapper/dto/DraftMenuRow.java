@@ -19,4 +19,9 @@ public class DraftMenuRow {
     public static DraftMenuRow forInsert(Long draftId, String menuKey, String menuName) {
         return new DraftMenuRow(null, draftId, menuKey, menuName, true);
     }
+
+    /** 복제본: 완제품 허용 여부까지 그대로 */
+    public static DraftMenuRow forCopy(Long draftId, String menuKey, String menuName, boolean readyMealAllowed) {
+        return new DraftMenuRow(null, draftId, menuKey, menuName, readyMealAllowed);
+    }
 }

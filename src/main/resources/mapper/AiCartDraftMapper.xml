@@ -189,4 +189,24 @@
         SELECT id, name FROM product WHERE id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
+
+    <!-- 결제된 초안: 이 초안에서 만든 주문 중 결제 완료인 것 (취소·결제 전은 아니다) -->
+    <select id="findPaidOrderId" resultType="long">
+        SELECT MAX(id) FROM orders WHERE ai_cart_draft_id = #{draftId} AND status = 'PAID'
+    </select>
+
+    <select id="findPaidOrderIds" resultType="com.sonchae.aicart.mapper.dto.DraftPaidOrderRow">
+        SELECT ai_cart_draft_id AS draft_id, MAX(id) AS order_id
+        FROM orders
+        WHERE status = 'PAID'
+          AND ai_cart_draft_id IN <foreach collection="draftIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        GROUP BY ai_cart_draft_id
+    </select>
+
+    <update id="copyRequestMessage">
+        UPDATE ai_cart_draft t
+        JOIN ai_cart_draft s ON s.id = #{fromDraftId}
+        SET t.request_message = s.request_message
+        WHERE t.id = #{toDraftId}
+    </update>
 </mapper>

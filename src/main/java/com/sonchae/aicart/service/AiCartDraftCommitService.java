@@ -47,6 +47,7 @@ public class AiCartDraftCommitService {
         if (!draft.status().editable()) { // 담은 뒤에도 (고쳤든 아니든) 다시 담을 수 있다
             throw new GeneralException(AiCartErrorCode._DRAFT_NOT_READY);
         }
+        draftStore.requireUnpaid(draftId);
         if (draft.version() != request.version()) {
             throw new GeneralException(AiCartErrorCode._DRAFT_VERSION_CONFLICT);
         }

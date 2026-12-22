@@ -123,6 +123,7 @@ class AiCartDraftServiceTest {
     @Autowired CartAllergyCheckService cartAllergyCheckService;
     @Autowired AiCartDraftHistoryService historyService;
     @Autowired AiCartDraftStore draftStore;
+    @Autowired AiCartDraftCopyService copyService;
 
     private Long userId;
     private Long otherUserId;
@@ -887,6 +888,48 @@ class AiCartDraftServiceTest {
         assertThat(jdbc.queryForObject("SELECT quantity FROM stock WHERE product_id = ?", Integer.class, productIds.get("테스트전골양념")))
                 .isEqualTo(stockBefore - 1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM cart_item WHERE user_id = ?", Integer.class, userId)).isZero();
+    }
+
+    @Test
+    @DisplayName("결제한 초안: 조회·내역에 결제 주문이 보이고, 바꾸기·담기는 409. 복제본은 같은 상품으로 시작하고 결제 전이라 바꿀 수 있다")
+    void 결제한_초안과_복제() {
+        Long draftId = draftService.create(userId, List.of(MENU));
+        DraftResponse before = draftService.getDraft(userId, draftId);
+        assertThat(before.paidOrderId()).isNull();
+        jdbc.update("INSERT INTO wallet (user_id, balance) VALUES (?, 100000)", userId);
+        jdbc.update("INSERT INTO wallet_ledger (user_id, type, amount, balance_after, ref_type, ref_id) "
+                + "VALUES (?, 'CHARGE', 100000, 100000, 'WALLET_CHARGE', ?)", userId, userId);
+        List<OrderItemRequest> items = before.menus().stream().flatMap(m -> m.items().stream())
+                .map(i -> new OrderItemRequest(i.productId(), i.quantity())).toList();
+
+        // 주문서만 만든 것은 결제가 아니다
+        OrderResponse order = orderService.create(userId, new OrderCreateRequest(items, draftId));
+        assertThat(draftService.getDraft(userId, draftId).paidOrderId()).isNull();
+        paymentService.pay(userId, order.orderId(), new PaymentRequest(PaymentMethod.WALLET, null));
+
+        assertThat(draftService.getDraft(userId, draftId).paidOrderId()).isEqualTo(order.orderId());
+        assertThat(historyService.getHistory(userId, new DraftHistoryRequest(null, 10)).content())
+                .filteredOn(h -> h.draftId().equals(draftId)).extracting(DraftHistoryResponse::paidOrderId).containsExactly(order.orderId());
+        assertThatThrownBy(() -> draftService.apply(userId, draftId, before.version(), List.of()))
+                .extracting(e -> ((GeneralException) e).getCode()).isEqualTo(AiCartErrorCode._DRAFT_PAID);
+        assertThatThrownBy(() -> commitService.commit(userId, draftId, new DraftCommitRequest(before.version())))
+                .extracting(e -> ((GeneralException) e).getCode()).isEqualTo(AiCartErrorCode._DRAFT_PAID);
+
+        DraftResponse copy = copyService.copy(userId, draftId);
+
+        assertThat(copy.draftId()).isNotEqualTo(draftId);
+        assertThat(copy.status()).isEqualTo(DraftStatus.DRAFTING);
+        assertThat(copy.paidOrderId()).isNull();
+        assertThat(copy.menus().stream().flatMap(m -> m.items().stream()).map(i -> i.productId() + "x" + i.quantity()).toList())
+                .containsExactlyElementsOf(before.menus().stream().flatMap(m -> m.items().stream())
+                        .map(i -> i.productId() + "x" + i.quantity()).toList());
+        assertThat(copy.menus().stream().flatMap(m -> m.ingredients().stream()).count())
+                .isEqualTo(before.menus().stream().flatMap(m -> m.ingredients().stream()).count());
+        // 복제본은 바꿀 수 있다 (변경 없이 다시 계산)
+        draftService.apply(userId, copy.draftId(), copy.version(), List.of());
+        // 남의 초안 id 는 주문에 남지 않는다
+        Long otherOrder = orderService.create(userId, new OrderCreateRequest(items, Long.MAX_VALUE)).orderId();
+        assertThat(jdbc.queryForObject("SELECT ai_cart_draft_id FROM orders WHERE id = ?", Long.class, otherOrder)).isNull();
     }
 
     @Test

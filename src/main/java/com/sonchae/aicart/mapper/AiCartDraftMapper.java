@@ -8,6 +8,7 @@ import com.sonchae.aicart.mapper.dto.DraftHistoryRow;
 import com.sonchae.aicart.mapper.dto.DraftItemRow;
 import com.sonchae.aicart.mapper.dto.DraftItemSlotRow;
 import com.sonchae.aicart.mapper.dto.DraftMenuRow;
+import com.sonchae.aicart.mapper.dto.DraftPaidOrderRow;
 import com.sonchae.aicart.mapper.dto.DraftRow;
 import com.sonchae.aicart.mapper.dto.DraftSlotRow;
 import com.sonchae.aicart.mapper.dto.ProductNameRow;
@@ -92,4 +93,12 @@ public interface AiCartDraftMapper {
     int insertItemSlots(@Param("rows") List<DraftItemSlotRow> rows);
 
     List<ProductNameRow> findProductNames(@Param("ids") Collection<Long> ids);
+
+    /** 이 초안으로 결제한 주문 (PAID). 없으면 null. 취소한 주문은 세지 않는다 */
+    Long findPaidOrderId(@Param("draftId") Long draftId);
+
+    List<DraftPaidOrderRow> findPaidOrderIds(@Param("draftIds") Collection<Long> draftIds);
+
+    /** 복제본에 원본의 요청 문장을 옮긴다 (내역 화면 제목) */
+    int copyRequestMessage(@Param("fromDraftId") Long fromDraftId, @Param("toDraftId") Long toDraftId);
 }

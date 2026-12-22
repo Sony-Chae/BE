@@ -64,6 +64,18 @@ public class AiCartDraftStore {
         return draft.getId();
     }
 
+    /** 이 초안으로 결제한 주문 id. 없으면 null */
+    public Long findPaidOrderId(Long draftId) {
+        return mapper.findPaidOrderId(draftId);
+    }
+
+    /** 결제한 초안은 바꾸지도 다시 담지도 못한다 (주문과 내용이 어긋난다). 바꾸려면 복제한다 */
+    public void requireUnpaid(Long draftId) {
+        if (mapper.findPaidOrderId(draftId) != null) {
+            throw new GeneralException(AiCartErrorCode._DRAFT_PAID);
+        }
+    }
+
     /** 초안을 만든 요청 문장 (내역 화면 제목. 요청이 300자까지라 칸에 다 들어간다) */
     @Transactional
     public void saveRequestMessage(Long draftId, String message) {

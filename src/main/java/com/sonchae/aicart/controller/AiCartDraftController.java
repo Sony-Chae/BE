@@ -15,6 +15,7 @@ import com.sonchae.aicart.controller.dto.response.DraftResponse;
 import com.sonchae.aicart.controller.specification.AiCartDraftSpecification;
 import com.sonchae.aicart.service.AiCartChatService;
 import com.sonchae.aicart.service.AiCartDraftCommitService;
+import com.sonchae.aicart.service.AiCartDraftCopyService;
 import com.sonchae.aicart.service.AiCartDraftService;
 import com.sonchae.cart.controller.dto.response.CartResponse;
 import com.sonchae.global.security.LoginUser;
@@ -41,6 +42,7 @@ public class AiCartDraftController implements AiCartDraftSpecification {
     private final AiCartDraftCommitService commitService;
     private final AiCartChatService chatService;
     private final AiCartDraftHistoryService historyService;
+    private final AiCartDraftCopyService copyService;
 
     @PostMapping
     public ResponseEntity<DraftCreateResponse> createDraft(@LoginUser Long userId, @Valid @RequestBody DraftCreateRequest request) {
@@ -74,6 +76,11 @@ public class AiCartDraftController implements AiCartDraftSpecification {
     public ResponseEntity<ChatReplyResponse> sendMessage(@LoginUser Long userId, @PathVariable Long draftId,
                                                          @Valid @RequestBody ChatMessageRequest request) {
         return ResponseEntity.ok(chatService.reply(userId, draftId, request));
+    }
+
+    @PostMapping("/{draftId}/copy")
+    public ResponseEntity<DraftResponse> copyDraft(@LoginUser Long userId, @PathVariable Long draftId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(copyService.copy(userId, draftId));
     }
 
     @PostMapping("/{draftId}/commit")

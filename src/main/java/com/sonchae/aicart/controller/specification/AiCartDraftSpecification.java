@@ -94,7 +94,7 @@ public interface AiCartDraftSpecification {
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "404", description = "없거나 남의 초안 (AICART404-DRAFT)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
-    @ApiResponse(responseCode = "409", description = "그 사이에 바뀜 (AICART409-DRAFT_VERSION) 또는 준비 중·준비 실패 초안 (AICART409-DRAFT_NOT_READY)",
+    @ApiResponse(responseCode = "409", description = "그 사이에 바뀜 (AICART409-DRAFT_VERSION) 또는 준비 중·준비 실패 초안 (AICART409-DRAFT_NOT_READY), 결제한 초안 (AICART409-DRAFT_PAID)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "503", description = "다시 계산에 필요한 LLM 응답 실패 (AICART503-LLM)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
@@ -122,13 +122,27 @@ public interface AiCartDraftSpecification {
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "404", description = "없거나 남의 초안, 지운 초안 (AICART404-DRAFT)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
-    @ApiResponse(responseCode = "409", description = "그 사이에 바뀜 (AICART409-DRAFT_VERSION) 또는 준비 중·준비 실패 초안 (AICART409-DRAFT_NOT_READY)",
+    @ApiResponse(responseCode = "409", description = "그 사이에 바뀜 (AICART409-DRAFT_VERSION) 또는 준비 중·준비 실패 초안 (AICART409-DRAFT_NOT_READY), 결제한 초안 (AICART409-DRAFT_PAID)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "503", description = "LLM 응답 실패 (AICART503-LLM)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     ResponseEntity<ChatReplyResponse> sendMessage(@Parameter(hidden = true) Long userId,
                                                   @Parameter(description = "초안 id", example = "1") Long draftId,
                                                   ChatMessageRequest request);
+
+    @Operation(summary = "장바구니 초안 복제",
+            description = "같은 내용의 새 초안(작성 중)을 만듭니다 — 메뉴·재료 상태·담긴 상품·알레르기·요청 문장을 그대로 옮깁니다. "
+                    + "LLM 을 부르지 않습니다. 결제한 초안은 바꿀 수 없어 (AICART409-DRAFT_PAID), 복제본에서 고칩니다. "
+                    + "복제본은 결제 전입니다 (paidOrderId 없음)")
+    @ApiResponse(responseCode = "201", description = "복제본 초안")
+    @ApiResponse(responseCode = "401", description = "로그인 필요",
+            content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
+    @ApiResponse(responseCode = "404", description = "없거나 남의 초안, 지운 초안 (AICART404-DRAFT)",
+            content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
+    @ApiResponse(responseCode = "409", description = "준비 중·준비 실패 초안 (AICART409-DRAFT_NOT_READY)",
+            content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
+    ResponseEntity<DraftResponse> copyDraft(@Parameter(hidden = true) Long userId,
+                                            @Parameter(description = "복제할 초안 id", example = "1") Long draftId);
 
     @Operation(summary = "장바구니 초안 지우기 (내역에서 삭제)",
             description = "작성 중·담은 초안을 내역에서 지웁니다. 지운 초안은 내역·조회에 나오지 않습니다 (이후 404). "
@@ -161,7 +175,7 @@ public interface AiCartDraftSpecification {
     @ApiResponse(responseCode = "404", description = "없거나 남의 초안, 이미 담은 초안 (AICART404-DRAFT)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "409", description = "그 사이 바뀜 (AICART409-DRAFT_VERSION), "
-            + "준비 중·실패 초안 (AICART409-DRAFT_NOT_READY), 재고 부족 (STOCK409-OUT_OF_STOCK)",
+            + "준비 중·실패 초안 (AICART409-DRAFT_NOT_READY), 결제한 초안 (AICART409-DRAFT_PAID), 재고 부족 (STOCK409-OUT_OF_STOCK)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     @ApiResponse(responseCode = "422", description = "담긴 상품이 없는 초안 (AICART422-EMPTY_DRAFT)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))

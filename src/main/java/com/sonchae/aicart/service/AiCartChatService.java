@@ -39,6 +39,7 @@ public class AiCartChatService {
         if (!view.status().editable()) {
             throw new GeneralException(AiCartErrorCode._DRAFT_NOT_READY);
         }
+        draftService.requireUnpaid(draftId); // LLM 을 부르기 전에
         List<ChatAction> actions = actionService.choose(view, request.message());
         ChatPlan plan = ChatPlan.of(view, actions, request.message(), actionService.resolveAllergies(actions));
         List<ChatActionResultResponse> results = plan.results().stream().map(ChatActionResultResponse::from).toList();

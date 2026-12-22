@@ -78,6 +78,7 @@ docker compose up -d      # MySQL, Redis
 | GET | `/api/ai-cart/drafts/{draftId}` | 🔒 초안 조회: 메뉴별 필요한 재료(구분·기준), 담긴 상품(판정·대신하는 재료·들어 있는 재료), 안내 문구 |
 | PATCH | `/api/ai-cart/drafts/{draftId}` | 🔒 초안 바꾸기 (`version`, `changes`: 칸 상태·직접 요리·고정·알레르기) 후 다시 계산 |
 | POST | `/api/ai-cart/drafts/{draftId}/commit` | 🔒 초안 담기: 초안 상품을 장바구니에 한 번에 담고 초안을 끝냄 (`version`, `onExisting`). 이미 있는 상품은 409 + `details` 로 묻고 `ADD`(더하기)·`REPLACE`(바꾸기) 로 다시 보냄 |
+| POST | `/api/ai-cart/drafts/{draftId}/copy` | 🔒 초안 복제: 같은 메뉴·재료 상태·담긴 상품으로 새 초안 (LLM 없음). 결제한 초안(`paidOrderId`)은 바꾸기·대화·담기가 409 `AICART409-DRAFT_PAID` 라 복제본에서 고친다 |
 | POST | `/dev/tokens?count=N` | 부하 테스트용 더미 회원 + 액세스 토큰 일괄 발급 (**loadtest 프로필 전용**) |
 
 🔒 는 `Authorization: Bearer {accessToken}` 이 필요합니다. 자세한 파라미터와 응답은 Swagger 를 봅니다.

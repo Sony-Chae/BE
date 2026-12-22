@@ -96,7 +96,12 @@ public class AiCartDraftService {
     }
 
     public DraftResponse getDraft(Long userId, Long draftId) {
-        return responder.respond(get(userId, draftId), List.of());
+        return responder.respond(get(userId, draftId), List.of()).withPaidOrderId(draftStore.findPaidOrderId(draftId));
+    }
+
+    /** 결제한 초안이면 409 (대화가 LLM 을 부르기 전에 먼저 막을 때 쓴다) */
+    public void requireUnpaid(Long draftId) {
+        draftStore.requireUnpaid(draftId);
     }
 
     public DraftResponse updateDraft(Long userId, Long draftId, DraftUpdateRequest request) {
@@ -240,6 +245,7 @@ public class AiCartDraftService {
         if (!draft.status().editable()) { // 담은 뒤에도 고칠 수 있다. 저장하면 작성 중으로 돌아간다
             throw new GeneralException(AiCartErrorCode._DRAFT_NOT_READY);
         }
+        draftStore.requireUnpaid(draftId);
         if (draft.version() != expectedVersion) {
             throw new GeneralException(AiCartErrorCode._DRAFT_VERSION_CONFLICT);
         }
