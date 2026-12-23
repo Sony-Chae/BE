@@ -61,4 +61,7 @@ public interface CartItemMapper {
 
     /** 결제 완료 후 정리. userId 를 함께 걸어 남의 장바구니는 지워지지 않는다. */
     int deleteByIdsAndUserId(@Param("cartItemIds") List<Long> cartItemIds, @Param("userId") Long userId);
+
+    /** 회원 탈퇴 시 전부 삭제. */
+    int deleteByUserId(@Param("userId") Long userId);
 }

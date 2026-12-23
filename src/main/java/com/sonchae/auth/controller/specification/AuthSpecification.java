@@ -35,7 +35,7 @@ public interface AuthSpecification {
     @ApiResponse(responseCode = "200", description = "재발급 성공")
     @ApiResponse(responseCode = "401",
             description = "쿠키 없음(AUTH401-EMPTY_REFRESH_TOKEN), 만료(AUTH401-EXPIRED_REFRESH_TOKEN), "
-                    + "이미 사용·로그아웃된 토큰(AUTH401-INVALID_REFRESH_TOKEN)",
+                    + "이미 사용·로그아웃된 토큰이거나 탈퇴한 회원(AUTH401-INVALID_REFRESH_TOKEN)",
             content = @Content(schema = @Schema(implementation = ReasonDTO.class)))
     ResponseEntity<TokenResponse> reissue(@Parameter(hidden = true) String refreshToken);
 

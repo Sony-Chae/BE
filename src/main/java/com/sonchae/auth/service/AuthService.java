@@ -3,7 +3,6 @@ package com.sonchae.auth.service;
 import com.sonchae.auth.kakao.KakaoClient;
 import com.sonchae.auth.kakao.KakaoUserInfo;
 import com.sonchae.global.payload.code.error.AuthErrorCode;
-import com.sonchae.global.payload.code.error.UserErrorCode;
 import com.sonchae.global.payload.exception.GeneralException;
 import com.sonchae.global.security.jwt.JwtProvider;
 import com.sonchae.global.security.jwt.JwtProvider.RefreshTokenClaims;
@@ -79,8 +78,9 @@ public class AuthService {
         }
 
         // 권한이 바뀌었을 수 있으므로 role 은 DB 에서 다시 읽는다 (요청 경로가 아니라 재발급 때만)
+        // 다른 기기에서 탈퇴한 회원이면 401 로 답해 그 기기도 로그아웃되게 한다
         User user = userMapper.findById(claims.userId())
-                .orElseThrow(() -> new GeneralException(UserErrorCode._USER_NOT_FOUND));
+                .orElseThrow(() -> new GeneralException(AuthErrorCode._INVALID_REFRESH_TOKEN));
         return issueToken(user);
     }
 

@@ -101,4 +101,7 @@ public interface AiCartDraftMapper {
 
     /** 복제본에 원본의 요청 문장을 옮긴다 (내역 화면 제목) */
     int copyRequestMessage(@Param("fromDraftId") Long fromDraftId, @Param("toDraftId") Long toDraftId);
+
+    /** 회원 탈퇴 시 전부 삭제. 메뉴·칸·상품·알레르기는 FK CASCADE 로 같이 지워지고, 주문은 연결만 끊긴다 */
+    int deleteByUserId(@Param("userId") Long userId);
 }

@@ -2,6 +2,7 @@ package com.sonchae.user.mapper;
 
 import com.sonchae.user.constants.Provider;
 import com.sonchae.user.domain.User;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;
@@ -10,6 +11,7 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface UserMapper {
 
+    /** 탈퇴한 회원은 나오지 않는다 */
     Optional<User> findById(@Param("id") Long id);
 
     Optional<User> findByProviderAndProviderId(@Param("provider") Provider provider,
@@ -17,6 +19,9 @@ public interface UserMapper {
 
     /** 생성된 PK 는 user.id 에 채워진다. */
     int insert(User user);
+
+    /** 개인정보를 비우고 탈퇴 처리한다. 없거나 이미 탈퇴했으면 0 */
+    int withdraw(@Param("id") Long id, @Param("now") LocalDateTime now);
 
     // ---- loadtest 프로필 /dev/tokens 전용 ----
 

@@ -11,6 +11,7 @@
         SELECT <include refid="userColumns"/>
         FROM users
         WHERE id = #{id}
+          AND withdrawn_at IS NULL
     </select>
 
     <!-- 로그인 시 uk_users_provider 인덱스로 단건 조회 -->
@@ -25,6 +26,21 @@
         INSERT INTO users (provider, provider_id, nickname, email, profile_image_url, role)
         VALUES (#{provider}, #{providerId}, #{nickname}, #{email}, #{profileImageUrl}, #{role})
     </insert>
+
+    <!--
+      탈퇴: 행은 남기고 개인정보만 비운다. provider_id 를 바꿔 같은 카카오 계정으로 새로 가입할 수 있게 한다.
+      withdrawn_at 조건 때문에 동시에 두 번 와도 한 번만 1 을 돌려준다.
+    -->
+    <update id="withdraw">
+        UPDATE users
+        SET provider_id       = CONCAT('withdrawn-', id),
+            nickname          = '탈퇴한 회원',
+            email             = NULL,
+            profile_image_url = NULL,
+            withdrawn_at      = #{now}
+        WHERE id = #{id}
+          AND withdrawn_at IS NULL
+    </update>
 
     <!-- ===== loadtest 프로필 /dev/tokens 전용 ===== -->
 

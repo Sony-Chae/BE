@@ -209,4 +209,8 @@
         SET t.request_message = s.request_message
         WHERE t.id = #{toDraftId}
     </update>
+
+    <delete id="deleteByUserId">
+        DELETE FROM ai_cart_draft WHERE user_id = #{userId}
+    </delete>
 </mapper>
