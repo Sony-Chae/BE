@@ -66,6 +66,19 @@ class AuthServiceTest {
     }
 
     @Test
+    void 탈퇴한_회원의_리프레시_토큰은_재발급할_수_없다() {
+        JwtToken old = jwtProvider.createToken(1L, Role.USER);
+        given(refreshTokenStore.consume(old.refreshTokenId())).willReturn("1");
+        given(userMapper.findById(1L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.reissue(old.refreshToken()))
+                .isInstanceOf(GeneralException.class)
+                .extracting(e -> ((GeneralException) e).getCode())
+                .isEqualTo(AuthErrorCode._INVALID_REFRESH_TOKEN);
+        verify(refreshTokenStore, never()).save(anyString(), anyLong(), anyLong());
+    }
+
+    @Test
     void 쿠키가_없으면_재발급은_EMPTY_REFRESH_TOKEN() {
         assertThatThrownBy(() -> authService.reissue(null))
                 .isInstanceOf(GeneralException.class)

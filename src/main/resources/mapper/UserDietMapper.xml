@@ -11,4 +11,8 @@
         INSERT INTO user_diet (user_id, low_calorie) VALUES (#{userId}, #{lowCalorie})
         ON DUPLICATE KEY UPDATE low_calorie = #{lowCalorie}
     </insert>
+
+    <delete id="deleteByUserId">
+        DELETE FROM user_diet WHERE user_id = #{userId}
+    </delete>
 </mapper>

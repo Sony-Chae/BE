@@ -32,4 +32,8 @@
         DELETE FROM restock_subscription
         WHERE product_id = #{productId}
     </delete>
+
+    <delete id="deleteByUserId">
+        DELETE FROM restock_subscription WHERE user_id = #{userId}
+    </delete>
 </mapper>

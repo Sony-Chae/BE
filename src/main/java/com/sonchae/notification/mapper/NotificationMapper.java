@@ -23,4 +23,7 @@ public interface NotificationMapper {
                  @Param("now") LocalDateTime now);
 
     int markAllRead(@Param("userId") Long userId, @Param("now") LocalDateTime now);
+
+    /** 회원 탈퇴 시 전부 삭제. */
+    int deleteByUserId(@Param("userId") Long userId);
 }

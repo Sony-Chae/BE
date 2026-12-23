@@ -12,4 +12,8 @@
         VALUES (#{userId}, #{enabled})
         ON DUPLICATE KEY UPDATE enabled = #{enabled}
     </insert>
+
+    <delete id="deleteByUserId">
+        DELETE FROM notification_setting WHERE user_id = #{userId}
+    </delete>
 </mapper>
