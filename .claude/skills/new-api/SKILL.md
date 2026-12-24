@@ -138,7 +138,7 @@ public enum OrderErrorCode implements BaseCode {
 ## 3. 마무리
 
 - `SecurityConfig` 에서 인증이 필요한지/공개인지 확인한다.
-- README 의 API 표에 한 줄 추가한다 (🔒 = 인증 필요).
+- `docs/development.md` 의 API 표에 한 줄 추가한다 (🔒 = 인증 필요).
 - `./gradlew compileJava` 로 컴파일을 확인한다.
 
 ## 체크리스트
